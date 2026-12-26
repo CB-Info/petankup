@@ -1,18 +1,18 @@
 # Spec — Poules puis phase finale (Horizon 3, chantier 1)
 
-> **Statut : à valider par Clément.** Rédigée le 2026-12-26 sur l'option recommandée du [point à trancher](#1-le-point-à-trancher). Aucun code avant validation. Ce document décrit les règles du jeu et ce que la base doit garantir ; le SQL s'écrira dans les tickets.
+> **Statut : déroulement choisi par Clément le 2026-12-26 (option A du §1).** Les règles par défaut du §2 sont validées par la fusion de ce document. Aucun code avant. Ce document décrit les règles du jeu et ce que la base doit garantir ; le SQL s'écrira dans les tickets.
 
 Le championnat (toutes les équipes se rencontrent) ne change pas. L'organisateur choisit l'un des deux formats à la création du tournoi.
 
 ---
 
-## 1. Le point à trancher
+## 1. Déroulement retenu : l'option A
 
 Exemple : le dernier tournoi de Clément, 12 doublettes, donc 3 poules de 4.
 
 | Option | En poule | Qualifiées | Ensuite | Matchs |
 | ------ | -------- | ---------- | ------- | ------ |
-| **A — recommandée** | Chacun rencontre toute sa poule : 3 matchs | 8 sur 12 : les 2 premières de chaque poule et les 2 meilleures troisièmes | Quarts, demies, finale | 26 |
+| **A — retenue** | Chacun rencontre toute sa poule : 3 matchs | 8 sur 12 : les 2 premières de chaque poule et les 2 meilleures troisièmes | Quarts, demies, finale | 26 |
 | B | Comme A | 4 sur 12 : les 3 premières et la meilleure deuxième | Demies, finale | 22 |
 | C — usage des concours officiels | 2 victoires qualifient, 2 défaites éliminent, et un barrage départage les équipes à une victoire : 2 ou 3 matchs | 6 sur 12 : 2 par poule | 2 équipes vont directement en demies, les 4 autres jouent un tour de plus | 21 |
 
@@ -20,7 +20,7 @@ Ces totaux comprennent la petite finale. Le championnat demanderait 66 matchs.
 
 L'option C est le système décrit par le règlement des championnats de France de la FFPJP. Les options A et B gardent le calcul de classement existant à l'intérieur d'une poule.
 
-**La suite décrit l'option A.** L'option B ne changerait que le §2.3. L'option C changerait les §2.3 et §2.4, et le déroulement des poules.
+**Pourquoi A** : tout le monde joue au moins 3 matchs, et 8 équipes sur 12 gardent leur chance.
 
 ---
 
