@@ -11,6 +11,7 @@ import type {
   ProfileVisibility,
   Team,
   Tournament,
+  TournamentDetailsChange,
   TournamentMatch,
   TournamentMember,
   TournamentVisibility,
@@ -59,6 +60,10 @@ export interface TournamentRepository {
   // Terminé serait rouvert).
   updateTournamentVisibility(id: string, visibility: TournamentVisibility): Promise<void>
   completeTournament(id: string): Promise<void>
+  // Nom, date, lieu et description, quel que soit le statut. Avec un format,
+  // l'écriture ne vise qu'un brouillon : lancé entre-temps, rien ne change et
+  // la promesse échoue en WriteRefusedError.
+  updateTournamentDetails(id: string, change: TournamentDetailsChange): Promise<void>
   deleteTournament(id: string): Promise<void>
   // Démarre un brouillon : passe le tournoi en cours ET insère le lot de
   // matchs en une seule transaction (RPC start_tournament, tout ou rien).

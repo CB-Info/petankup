@@ -24,6 +24,16 @@ export interface Tournament {
   updatedAt: string;
 }
 
+// Ce que l'organisateur corrige après la création. `format` n'est présent que
+// pour en changer, ce qui n'est possible que sur un brouillon.
+export interface TournamentDetailsChange {
+  name: string;
+  date: string;
+  location?: string;
+  description?: string;
+  format?: TournamentFormat;
+}
+
 export interface TeamPlayer {
   id: string;
   teamId: string;

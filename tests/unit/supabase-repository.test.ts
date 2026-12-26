@@ -314,6 +314,18 @@ describe.each([
     write: (repo: SupabaseRepository) => repo.completeTournament(TOURNAMENT_ID),
     expectedColumns: { status: 'completed' },
   },
+  {
+    method: 'updateTournamentDetails',
+    write: (repo: SupabaseRepository) =>
+      repo.updateTournamentDetails(TOURNAMENT_ID, { name: 'Tournoi de Noël', date: '2026-12-27' }),
+    // Lieu et description vidés : null, pas absents.
+    expectedColumns: {
+      name: 'Tournoi de Noël',
+      date: '2026-12-27',
+      location: null,
+      description: null,
+    },
+  },
 ])('SupabaseRepository — $method', ({ write, expectedColumns }) => {
   it('sends only its own column and targets the row by id', async () => {
     const chain = makeChainWithResult({ data: null, error: null, count: 1 })
@@ -343,6 +355,32 @@ describe.each([
     const refusal = write(repo)
     await expect(refusal).rejects.toBeInstanceOf(WriteRefusedError)
     await expect(refusal).rejects.toMatchObject({ code: 'update_refused' })
+  })
+})
+
+describe('SupabaseRepository — updateTournamentDetails, format', () => {
+  const DETAILS = { name: 'Tournoi de Noël', date: '2026-12-27', location: 'Parc' }
+
+  it('targets drafts only when the format changes', async () => {
+    const chain = makeChainWithResult({ data: null, error: null, count: 1 })
+    const { repo } = makeRepoWithChain(chain)
+
+    await repo.updateTournamentDetails(TOURNAMENT_ID, { ...DETAILS, format: 'pools' })
+
+    expect(chain.update).toHaveBeenCalledWith(
+      { ...DETAILS, description: null, format: 'pools' },
+      { count: 'exact' },
+    )
+    expect(chain.eq).toHaveBeenCalledWith('status', 'draft')
+  })
+
+  it('does not depend on the status otherwise', async () => {
+    const chain = makeChainWithResult({ data: null, error: null, count: 1 })
+    const { repo } = makeRepoWithChain(chain)
+
+    await repo.updateTournamentDetails(TOURNAMENT_ID, DETAILS)
+
+    expect(chain.eq).not.toHaveBeenCalledWith('status', 'draft')
   })
 })
 

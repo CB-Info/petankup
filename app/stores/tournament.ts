@@ -10,6 +10,7 @@ import type {
   ScoreValidationResult,
   Team,
   Tournament,
+  TournamentDetailsChange,
   TournamentMember,
   TournamentVisibility,
 } from '../types'
@@ -543,6 +544,24 @@ export const useTournamentStore = defineStore('tournament', () => {
     })
   }
 
+  async function updateTournamentDetails(
+    change: TournamentDetailsChange,
+  ): Promise<void> {
+    return withLoading(async () => {
+      const tournament = requireCurrentTournament()
+      await repository.updateTournamentDetails(tournament.id, change)
+      applyTournamentChangeLocally({
+        ...tournament,
+        name: change.name,
+        date: change.date,
+        location: change.location,
+        description: change.description,
+        format: change.format ?? tournament.format,
+        updatedAt: nowIso(),
+      })
+    })
+  }
+
   async function setTournamentVisibility(
     tournamentId: string,
     visibility: TournamentVisibility,
@@ -719,6 +738,7 @@ export const useTournamentStore = defineStore('tournament', () => {
     loadTournament,
     deleteTournament,
     setTournamentVisibility,
+    updateTournamentDetails,
     addTeam,
     updateTeam,
     deleteTeam,

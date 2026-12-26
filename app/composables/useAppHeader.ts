@@ -19,6 +19,14 @@ export interface HeaderAction {
   onClick: () => void;
 }
 
+// Entrée du menu « ⋯ », pour un écran qui a trop d'actions pour des pastilles.
+export interface HeaderMenuItem {
+  label: string;
+  icon: string;
+  isDestructive?: boolean;
+  onSelect: () => void;
+}
+
 export interface AppHeaderState {
   mode: HeaderMode;
   title?: string;
@@ -34,6 +42,7 @@ export interface AppHeaderState {
   profileInitial?: string;
   tournoi?: HeaderTournoi;
   actions?: HeaderAction[];
+  menuItems?: HeaderMenuItem[];
   // Callbacks des emits. Stockés dans le state : acceptable UNIQUEMENT parce
   // que l'app est en ssr:false (pas de sérialisation du state côté serveur).
   onProfile?: () => void;

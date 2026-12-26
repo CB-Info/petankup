@@ -176,6 +176,13 @@ function createMockRepository(): TournamentRepository {
         tournament.id === id ? { ...tournament, visibility } : tournament,
       )
     },
+    updateTournamentDetails: async (id, change) => {
+      tournaments = tournaments.map(tournament =>
+        tournament.id === id
+          ? { ...tournament, ...change, format: change.format ?? tournament.format }
+          : tournament,
+      )
+    },
     completeTournament: async (id) => {
       tournaments = tournaments.map(tournament =>
         tournament.id === id ? { ...tournament, status: 'completed' } : tournament,
@@ -938,6 +945,52 @@ describe('useTournamentStore — setTournamentVisibility', () => {
     await expect(
       store.setTournamentVisibility('does-not-exist', 'public'),
     ).rejects.toThrow('Tournoi introuvable')
+  })
+})
+
+describe('useTournamentStore — updateTournamentDetails', () => {
+  async function loadTournamentToCorrect() {
+    const store = useTournamentStore()
+    await flushPromises()
+    const created = await store.createTournament({
+      name: 'Tournois de Noel',
+      date: '2026-12-20',
+      location: 'Mauvais parc',
+      format: 'round_robin',
+    })
+    await store.loadTournament(created.id)
+    return store
+  }
+
+  it('updates the current tournament and the list, and clears an emptied field', async () => {
+    const store = await loadTournamentToCorrect()
+
+    await store.updateTournamentDetails({ name: 'Tournoi de Noël', date: '2026-12-27' })
+
+    const expected = { name: 'Tournoi de Noël', date: '2026-12-27', format: 'round_robin' }
+    expect(store.currentTournament).toMatchObject(expected)
+    expect(store.currentTournament?.location).toBeUndefined()
+    expect(store.tournaments[0]).toMatchObject(expected)
+  })
+
+  it('changes the format when asked to', async () => {
+    const store = await loadTournamentToCorrect()
+
+    await store.updateTournamentDetails({ name: 'Noël', date: '2026-12-27', format: 'pools' })
+
+    expect(store.currentTournament?.format).toBe('pools')
+  })
+
+  it('keeps the previous details when the write is refused', async () => {
+    const store = await loadTournamentToCorrect()
+    mockRepositoryRef.current!.updateTournamentDetails = async () => {
+      throw new WriteRefusedError('update_refused')
+    }
+
+    await expect(
+      store.updateTournamentDetails({ name: 'Noël', date: '2026-12-27' }),
+    ).rejects.toBeInstanceOf(WriteRefusedError)
+    expect(store.currentTournament?.name).toBe('Tournois de Noel')
   })
 })
 

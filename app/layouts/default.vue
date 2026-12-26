@@ -8,25 +8,46 @@
 // La déconnexion ne vit plus dans le layout : elle est accessible via /account
 // (page profil → « Modifier mes infos »), donc aucun bouton logout ici.
 
-import type { AppHeaderState } from "~/composables/useAppHeader";
+import type { DropdownMenuItem } from "@nuxt/ui";
+import type { AppHeaderState, HeaderMenuItem } from "~/composables/useAppHeader";
 
 const { state: header } = useAppHeader();
 
-// On retire les callbacks (on*) et `actions` avant de v-bind : les on*
-// deviendraient des listeners en double avec les @… ci-dessous, et `actions`
-// passe par le slot, pas par une prop d'AppHeader.
+// On retire les callbacks (on*), `actions` et `menuItems` avant de v-bind : les
+// on* deviendraient des listeners en double avec les @… ci-dessous, et les deux
+// autres passent par le slot, pas par une prop d'AppHeader.
 //
 // `header.value` est DeepReadonly (readonly() côté composable) alors qu'AppHeader
 // attend des props mutables (ses tableaux, ex. `tabs`). On ne fait que lire ici,
 // donc l'assertion locale vers AppHeaderState est sûre.
 const headerProps = computed(() => {
   if (!header.value) return null;
-  const { onProfile, onClose, onTabChange, onReprendre, actions, ...props } =
-    header.value as AppHeaderState;
+  const {
+    onProfile,
+    onClose,
+    onTabChange,
+    onReprendre,
+    actions,
+    menuItems,
+    ...props
+  } = header.value as AppHeaderState;
   return props;
 });
 
 const headerActions = computed(() => header.value?.actions ?? []);
+
+function toDropdownItem(menuItem: HeaderMenuItem): DropdownMenuItem {
+  return {
+    label: menuItem.label,
+    icon: menuItem.icon,
+    color: menuItem.isDestructive ? "error" : undefined,
+    onSelect: menuItem.onSelect,
+  };
+}
+
+const dropdownItems = computed(() =>
+  (header.value?.menuItems ?? []).map(toDropdownItem),
+);
 
 // Relais des emits vers les callbacks de l'état (fonctions nommées plutôt
 // qu'expressions inline : lisibilité + narrowing TS propre).
@@ -58,7 +79,7 @@ function handleReprendre() {
         @tab-change="handleTabChange"
         @reprendre="handleReprendre"
       >
-        <template v-if="headerActions.length" #actions>
+        <template v-if="headerActions.length || dropdownItems.length" #actions>
           <button
             v-for="action in headerActions"
             :key="action.id"
@@ -69,6 +90,24 @@ function handleReprendre() {
           >
             <UIcon :name="action.icon" class="size-4.5" />
           </button>
+          <UDropdownMenu
+            v-if="dropdownItems.length"
+            :items="dropdownItems"
+            :content="{ align: 'end' }"
+            :ui="{
+              content: 'min-w-56',
+              item: 'min-h-11 items-center gap-2.5 px-3 font-sans text-[15px]',
+              itemLeadingIcon: 'size-4.5',
+            }"
+          >
+            <button
+              type="button"
+              aria-label="Actions du tournoi"
+              class="inline-flex size-11 items-center justify-center rounded-(--pk-r-sm) bg-(--pk-on-navy-10) text-(--pk-on-navy)"
+            >
+              <UIcon name="i-lucide-ellipsis" class="size-5" />
+            </button>
+          </UDropdownMenu>
         </template>
       </AppHeader>
 
