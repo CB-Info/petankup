@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import type { Pool, Team, TournamentMatch } from '../../app/types'
 import {
   buildPoolSheets,
-  formatFirstFinalRound,
   formatPoolName,
   groupMatchesByRound,
   listQualifiedTeams,
@@ -83,15 +82,5 @@ describe('noms affichés', () => {
   it('nomme les poules par une lettre, puis par leur numéro', () => {
     expect([1, 3, 26, 27].map(formatPoolName))
       .toEqual(['Poule A', 'Poule C', 'Poule Z', 'Poule 27'])
-  })
-
-  it.each([
-    [4, 'Demi-finales'],
-    [8, 'Quarts de finale'],
-    [16, 'Huitièmes de finale'],
-    [32, 'Seizièmes de finale'],
-    [64, 'Tableau de 64 équipes'],
-  ])('nomme le premier tour à %i équipes', (bracketSize, expectedName) => {
-    expect(formatFirstFinalRound(bracketSize)).toBe(expectedName)
   })
 })

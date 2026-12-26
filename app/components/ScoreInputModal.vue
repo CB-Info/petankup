@@ -18,7 +18,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   (e: "update:open", value: boolean): void;
   // saved : score enregistré. refused : la base a refusé l'écriture du
-  // score (tournoi terminé ou modifié ailleurs) — la modale l'a annoncé et
+  // score (tournoi terminé ou modifié ailleurs, match suivant déjà joué) — la modale l'a annoncé et
   // s'est fermée, la page recharge le tournoi.
   (e: "saved" | "refused"): void;
 }>();
@@ -26,6 +26,7 @@ const emit = defineEmits<{
 const tournamentStore = useTournamentStore();
 const { showError } = useErrorToast();
 const { announceWriteRefusal } = useWriteRefusedFeedback();
+const { announceFinalPhaseRefusal } = useFinalPhaseFeedback();
 
 const openModel = computed({
   get: () => props.open,
@@ -120,7 +121,7 @@ async function onSubmit() {
     emit("saved");
     openModel.value = false;
   } catch (error) {
-    if (announceWriteRefusal(error)) {
+    if (announceWriteRefusal(error) || announceFinalPhaseRefusal(error)) {
       openModel.value = false;
       emit("refused");
     } else {
@@ -144,7 +145,7 @@ function close() {
              numéro de match dans la manche sera ajouté au modèle TournamentMatch
              (chantier séparé). Omission volontaire : donnée indisponible. -->
         <AppHeader
-          :kicker="`Manche ${match?.roundNumber ?? ''}`"
+          :kicker="match ? formatMatchContext(match) : ''"
           title="Saisie du score"
           closable
           @close="close"

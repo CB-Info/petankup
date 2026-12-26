@@ -325,8 +325,11 @@ useHead(() => ({
           <template v-if="currentTournament.location"
             >{{ currentTournament.location }} ·
           </template>
-          {{ completedMatchCount }} matchs joués · {{ roundCount }}
-          {{ roundCount > 1 ? "manches" : "manche" }}
+          {{ completedMatchCount }} matchs joués
+          <!-- Les manches ne se comptent pas quand elles se jouent par poule. -->
+          <template v-if="currentTournament.format === 'round_robin'">
+            · {{ roundCount }} {{ roundCount > 1 ? "manches" : "manche" }}
+          </template>
         </p>
       </div>
     </div>
