@@ -23,11 +23,13 @@ import {
   InviteMemberError,
   ProfileError,
   StartTournamentError,
+  TeamError,
   WriteRefusedError,
 } from '../types'
 import { parseFreeMatchErrorCode } from '../utils/free-match-errors'
 import { parseFriendshipErrorCode } from '../utils/friendship-errors'
 import { parseStartTournamentErrorCode } from '../utils/start-tournament-errors'
+import { parseTeamErrorCode } from '../utils/team-errors'
 import type { TournamentRepository } from './TournamentRepository'
 import {
   mapAccountMatchRowToDomain,
@@ -64,10 +66,18 @@ const KNOWN_INVITE_ERROR_CODES: readonly InviteMemberErrorCode[] = [
   'member_in_team',
 ]
 
-function parseInviteErrorCode(rawMessage: string): InviteMemberErrorCode {
+function parseInviteErrorCode(rawMessage: unknown): InviteMemberErrorCode {
+  if (typeof rawMessage !== 'string') return 'unknown'
   const matched = KNOWN_INVITE_ERROR_CODES.find(code => rawMessage.includes(code))
   return matched ?? 'unknown'
 }
+
+// Refus levés par les triggers de cycle de vie sur UPDATE tournaments : le
+// tournoi a été lancé ou terminé ailleurs, le statut renvoyé est périmé.
+const STALE_TOURNAMENT_UPDATE_CODES: readonly string[] = [
+  'tournament_started',
+  'tournament_completed',
+]
 
 // Mappe le shape domaine de l'argument createTeam/updateTeam vers le payload
 // jsonb attendu par les RPCs create_team_with_players /
@@ -102,6 +112,10 @@ function mapPlayersToRpcPayload(
 //     (parseStartTournamentErrorCode, cf. utils/start-tournament-errors). La
 //     page annonce via useStartTournamentFeedback et recharge le tournoi si
 //     le refus dit l'écran périmé.
+//   - createTeam / updateTeam : TeamError typée (parseTeamErrorCode, cf.
+//     utils/team-errors), annoncée par useTeamFeedback.
+//   - updateTournament : un refus des triggers de cycle de vie est rapporté
+//     en WriteRefusedError, comme une écriture sur zéro ligne.
 // Le store gère le toggle isLoading dans tous les cas.
 export class SupabaseRepository implements TournamentRepository {
   constructor(private readonly client: SupabaseClient<Database>) {}
@@ -150,7 +164,12 @@ export class SupabaseRepository implements TournamentRepository {
       .from('tournaments')
       .update(mapTournamentDomainToUpdate(tournament), { count: 'exact' })
       .eq('id', tournament.id)
-    if (error !== null) throw new Error(error.message)
+    if (error !== null) {
+      if (STALE_TOURNAMENT_UPDATE_CODES.includes(error.message)) {
+        throw new WriteRefusedError('update_refused')
+      }
+      throw new Error(error.message)
+    }
     SupabaseRepository.requireOneRowAffected(count, 'update_refused')
   }
 
@@ -214,7 +233,7 @@ export class SupabaseRepository implements TournamentRepository {
       'create_team_with_players',
       { p_tournament_id: tournamentId, p_name: name, p_players: playersPayload },
     )
-    if (error !== null) throw new Error(error.message)
+    if (error !== null) throw new TeamError(parseTeamErrorCode(error))
     if (createdTeamId === null) {
       throw new Error('create_team_with_players returned null')
     }
@@ -231,7 +250,7 @@ export class SupabaseRepository implements TournamentRepository {
       'update_team_with_players',
       { p_team_id: teamId, p_name: name, p_players: playersPayload },
     )
-    if (error !== null) throw new Error(error.message)
+    if (error !== null) throw new TeamError(parseTeamErrorCode(error))
     if (updatedTeamId === null) {
       throw new Error('update_team_with_players returned null')
     }

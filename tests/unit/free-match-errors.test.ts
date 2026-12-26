@@ -22,6 +22,11 @@ const ALL_CODES: FreeMatchErrorCode[] = [
 ]
 
 describe('parseFreeMatchErrorCode', () => {
+  it('falls back to unknown when the message is not a string (gateway body without message)', () => {
+    expect(parseFreeMatchErrorCode(undefined)).toBe('unknown')
+    expect(parseFreeMatchErrorCode(null)).toBe('unknown')
+  })
+
   it.each(ALL_CODES.filter(code => code !== 'unknown'))(
     'recognizes the exact RPC message "%s"',
     (code) => {

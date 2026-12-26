@@ -109,7 +109,8 @@ async function loadDetail(id: string): Promise<void> {
 // Après un refus d'écriture (WriteRefusedError : le tournoi a été terminé,
 // supprimé ou modifié ailleurs), ou un refus de démarrage qui dit l'écran
 // périmé (StartTournamentError, cf. startTournamentErrorMeansStaleScreen :
-// lancé ailleurs, matchs déjà là, plus assez d'équipes) : l'écran ne reflète
+// lancé ailleurs, matchs déjà là, équipes changées), ou un refus d'équipe de
+// même nature (TeamError, cf. teamErrorMeansStaleScreen) : l'écran ne reflète
 // plus la base. Le refus est annoncé par son composable ; ici on recharge
 // l'objet en place, même chemin que le chargement initial, pour que l'écran
 // retrouve la réalité.
@@ -823,7 +824,11 @@ useHead(() => ({
         </div>
       </div>
 
-      <TeamFormModal v-model:open="formModalOpen" :team="editingTeam" />
+      <TeamFormModal
+        v-model:open="formModalOpen"
+        :team="editingTeam"
+        @refused="reloadAfterRefusal"
+      />
 
       <TeamDeleteConfirmModal
         v-model:open="deleteModalOpen"

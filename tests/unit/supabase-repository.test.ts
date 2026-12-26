@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '../../app/types/database.types'
 import type { TournamentMatch, Tournament, TournamentMember, UserProfileBundle } from '../../app/types'
-import { InviteMemberError, ProfileError, StartTournamentError, WriteRefusedError } from '../../app/types'
+import { InviteMemberError, ProfileError, StartTournamentError, TeamError, WriteRefusedError } from '../../app/types'
 import { SupabaseRepository } from '../../app/repositories/SupabaseRepository'
 
 // Mock du client Supabase. Le builder Supabase est un objet PromiseLike :
@@ -324,6 +324,21 @@ describe('SupabaseRepository — updateTournament', () => {
     await expect(repo.updateTournament(makeTournamentDomain())).rejects.toThrow('update failed')
   })
 
+  it.each(['tournament_started', 'tournament_completed'])(
+    'reports the lifecycle refusal %s as WriteRefusedError(update_refused), never as a raw code',
+    async (lifecycleCode) => {
+      const chain = makeChainWithResult({
+        data: null,
+        error: { message: lifecycleCode, code: 'P0001' },
+      })
+      const { repo } = makeRepoWithChain(chain)
+
+      const refusal = repo.updateTournament(makeTournamentDomain())
+      await expect(refusal).rejects.toBeInstanceOf(WriteRefusedError)
+      await expect(refusal).rejects.toMatchObject({ code: 'update_refused' })
+    },
+  )
+
   // Une règle d'accès qui refuse ne lève pas : la base répond « succès,
   // zéro ligne ». Le dépôt le rapporte en refus typé, jamais en succès.
   it('throws WriteRefusedError(update_refused) when no row was affected', async () => {
@@ -440,15 +455,32 @@ describe('SupabaseRepository — createTeam', () => {
     expect(team.players).toHaveLength(1)
   })
 
-  it('throws when the RPC returns an error', async () => {
+  it('throws TeamError with the code raised by the RPC', async () => {
     const { repo } = makeRepoWithRpcAndChain(
-      { data: null, error: { message: 'not_owner raised by RPC' } },
+      { data: null, error: { message: 'not_owner', code: 'P0001' } },
       { data: null, error: null },
     )
 
-    await expect(
-      repo.createTeam(TOURNAMENT_ID, 'X', [{ userId: null, displayName: 'A' }]),
-    ).rejects.toThrow('not_owner raised by RPC')
+    const refusal = repo.createTeam(TOURNAMENT_ID, 'X', [{ userId: null, displayName: 'A' }])
+    await expect(refusal).rejects.toBeInstanceOf(TeamError)
+    await expect(refusal).rejects.toMatchObject({ code: 'not_owner' })
+  })
+
+  it('throws TeamError(team_name_taken) on a team name conflict', async () => {
+    const { repo } = makeRepoWithRpcAndChain(
+      {
+        data: null,
+        error: {
+          message: 'duplicate key value violates unique constraint "teams_unique_name_per_tournament"',
+          code: '23505',
+        },
+      },
+      { data: null, error: null },
+    )
+
+    const refusal = repo.createTeam(TOURNAMENT_ID, 'X', [{ userId: null, displayName: 'A' }])
+    await expect(refusal).rejects.toBeInstanceOf(TeamError)
+    await expect(refusal).rejects.toMatchObject({ code: 'team_name_taken' })
   })
 
   it('throws when the RPC returns a null team id', async () => {
@@ -483,15 +515,15 @@ describe('SupabaseRepository — updateTeam', () => {
     expect(team.id).toBe(TEAM_A_ID)
   })
 
-  it('throws when the RPC returns an error', async () => {
+  it('throws TeamError with the code raised by the RPC', async () => {
     const { repo } = makeRepoWithRpcAndChain(
-      { data: null, error: { message: 'team_not_found raised by RPC' } },
+      { data: null, error: { message: 'team_not_found', code: 'P0001' } },
       { data: null, error: null },
     )
 
-    await expect(
-      repo.updateTeam(TEAM_A_ID, 'X', [{ userId: null, displayName: 'A' }]),
-    ).rejects.toThrow('team_not_found raised by RPC')
+    const refusal = repo.updateTeam(TEAM_A_ID, 'X', [{ userId: null, displayName: 'A' }])
+    await expect(refusal).rejects.toBeInstanceOf(TeamError)
+    await expect(refusal).rejects.toMatchObject({ code: 'team_not_found' })
   })
 })
 
@@ -641,6 +673,7 @@ describe('SupabaseRepository — startTournament', () => {
     'not_enough_teams',
     'matches_already_generated',
     'invalid_matches',
+    'incomplete_matches',
   ] as const)('throws StartTournamentError(%s) when the RPC raises that code', async (code) => {
     const { repo } = makeRepoWithRpcResult({ data: null, error: { message: code, code: 'P0001' } })
 
@@ -871,6 +904,14 @@ describe('SupabaseRepository — removeMember', () => {
       expect((caught as InviteMemberError).code).toBe(code)
     },
   )
+
+  it('throws InviteMemberError(unknown) when the error carries no message, never a TypeError', async () => {
+    const { repo } = makeRepoWithRpcResult({ data: null, error: {} as { message: string } })
+
+    const refusal = repo.removeMember('member-id')
+    await expect(refusal).rejects.toBeInstanceOf(InviteMemberError)
+    await expect(refusal).rejects.toMatchObject({ code: 'unknown' })
+  })
 
   it('throws InviteMemberError(unknown) for an unrecognized RPC error', async () => {
     const { repo } = makeRepoWithRpcResult({

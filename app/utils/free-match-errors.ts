@@ -23,7 +23,10 @@ const KNOWN_FREE_MATCH_ERROR_CODES: readonly Exclude<FreeMatchErrorCode, 'unknow
 // Égalité stricte (après trim), PAS de recherche de sous-chaîne :
 // `invalid_side` est un préfixe de `invalid_side_count`, un `includes`
 // confondrait les deux.
-export function parseFreeMatchErrorCode(rawMessage: string): FreeMatchErrorCode {
+// Le message n'est pas garanti (passerelle en panne, corps 502) : tout ce
+// qui n'est pas une chaîne est `unknown`, jamais une exception technique.
+export function parseFreeMatchErrorCode(rawMessage: unknown): FreeMatchErrorCode {
+  if (typeof rawMessage !== 'string') return 'unknown'
   const normalizedMessage = rawMessage.trim()
   const matchedCode = KNOWN_FREE_MATCH_ERROR_CODES.find(code => code === normalizedMessage)
   return matchedCode ?? 'unknown'

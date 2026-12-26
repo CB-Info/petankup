@@ -25,6 +25,11 @@ const ALL_CODES: FriendshipErrorCode[] = [
 const KNOWN_CODES = ALL_CODES.filter(code => code !== 'unknown')
 
 describe('parseFriendshipErrorCode', () => {
+  it('falls back to unknown when the message is not a string (gateway body without message)', () => {
+    expect(parseFriendshipErrorCode(undefined)).toBe('unknown')
+    expect(parseFriendshipErrorCode(null)).toBe('unknown')
+  })
+
   it.each(KNOWN_CODES)('recognizes the exact code %s', (code) => {
     expect(parseFriendshipErrorCode(code)).toBe(code)
   })
