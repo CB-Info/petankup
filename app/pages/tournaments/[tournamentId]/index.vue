@@ -2,11 +2,11 @@
 // Pattern d'erreurs : les actions du store throw ; on attrape ici et on
 // affiche un toast via useErrorToast (voir composables/useErrorToast).
 //
-// Header (mode interne, onglets + actions owner) déclaré via useAppHeader et
+// Header (mode interne, onglets + menu owner) déclaré via useAppHeader et
 // rendu une fois par le layout. L'onglet actif reste piloté par la page :
 // activeTab est un ref local, le header le met à jour via onTabChange.
 import type { TournamentMatch, Team, TournamentStatus } from "../../../types";
-import type { HeaderAction } from "~/composables/useAppHeader";
+import type { HeaderMenuItem } from "~/composables/useAppHeader";
 import type { CarteEquipePlayer } from "~/components/CarteEquipe.vue";
 import { startTournamentErrorMeansStaleScreen } from "../../../utils/start-tournament-errors";
 
@@ -576,44 +576,45 @@ async function confirmVisibilityToggle() {
   }
 }
 
-// Boutons d'action owner du header (slot #actions). On ne pousse que les
-// boutons visibles ; le layout rend chaque entrée en pastille navy.
-function buildHeaderActions(): HeaderAction[] {
+// Menu « ⋯ » de l'organisateur. On ne pousse que les actions possibles.
+function buildHeaderMenuItems(): HeaderMenuItem[] {
   const tournament = currentTournament.value;
   if (!isOwner.value || !tournament) return [];
 
-  const actions: HeaderAction[] = [
+  const tournamentIsPublic = tournament.visibility === "public";
+  const menuItems: HeaderMenuItem[] = [
     {
-      id: "visibility",
-      icon:
-        tournament.visibility === "public" ? "i-lucide-lock" : "i-lucide-globe",
-      ariaLabel:
-        tournament.visibility === "public" ? "Rendre privé" : "Rendre public",
-      onClick: askVisibilityToggle,
+      label: "Modifier les infos",
+      icon: "i-lucide-pencil",
+      onSelect: () => void navigateTo(`/tournaments/${tournament.id}/edit`),
+    },
+    {
+      label: tournamentIsPublic ? "Rendre privé" : "Rendre public",
+      icon: tournamentIsPublic ? "i-lucide-lock" : "i-lucide-globe",
+      onSelect: askVisibilityToggle,
     },
   ];
   if (canManageMembers.value) {
-    actions.push({
-      id: "members",
+    menuItems.push({
+      label: "Gérer les invités",
       icon: "i-lucide-users",
-      ariaLabel: "Gérer les invités",
-      onClick: openMembersModal,
+      onSelect: openMembersModal,
     });
   }
   if (tournamentCanBeDeleted.value) {
-    actions.push({
-      id: "delete",
+    menuItems.push({
+      label: "Supprimer le tournoi",
       icon: "i-lucide-trash-2",
-      ariaLabel: "Supprimer le tournoi",
-      onClick: askTournamentDeleteConfirmation,
+      isDestructive: true,
+      onSelect: askTournamentDeleteConfirmation,
     });
   }
-  return actions;
+  return menuItems;
 }
 
 // Config header. Pas de header sur les états chargement / introuvable (comme
 // avant) : on mirror la condition de la branche valide du template. watchEffect
-// pour suivre statut, sous-titre, onglet actif et actions owner.
+// pour suivre statut, sous-titre, onglet actif et menu owner.
 const { set: setHeader, clear: clearHeader } = useAppHeader();
 watchEffect(() => {
   const tournament = currentTournament.value;
@@ -636,7 +637,7 @@ watchEffect(() => {
     onTabChange: (tabId) => {
       activeTab.value = tabId;
     },
-    actions: buildHeaderActions(),
+    menuItems: buildHeaderMenuItems(),
   });
 });
 

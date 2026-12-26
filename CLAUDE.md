@@ -401,9 +401,10 @@ base restent le filet, jamais la première ligne :
   `tournament_matches` : une colonne ajoutée plus tard reste fermée à
   l'application tant qu'un `GRANT` explicite ne l'ouvre pas.
 - **Mise à jour d'un tournoi** : une méthode du dépôt par intention
-  (`updateTournamentVisibility`, `completeTournament`), qui n'envoie que sa
-  colonne. Ne jamais renvoyer le tournoi entier : depuis un écran périmé,
-  l'ancien statut rouvrirait un tournoi Terminé.
+  (`updateTournamentVisibility`, `completeTournament`,
+  `updateTournamentDetails`), qui n'envoie que ses colonnes. Ne jamais
+  renvoyer le tournoi entier : depuis un écran périmé, l'ancien statut
+  rouvrirait un tournoi Terminé.
 - Deux visibilités : `private` (par défaut : owner + membres invités)
   ou `public` (visible de tous les utilisateurs authentifiés).
   Modifiable à tout moment, y compris sur un tournoi terminé

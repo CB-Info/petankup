@@ -14,6 +14,7 @@ import type {
   Pool,
   Team,
   Tournament,
+  TournamentDetailsChange,
   TournamentMatch,
   TournamentMember,
   TournamentVisibility,
@@ -47,6 +48,7 @@ import {
   mapPoolTeamRowsToDomain,
   mapProfileRowToDomain,
   mapTeamRowToDomain,
+  mapTournamentDetailsToUpdate,
   mapTournamentDomainToInsert,
   mapTournamentMemberRowToDomain,
   mapTournamentRowToDomain,
@@ -185,6 +187,19 @@ export class SupabaseRepository implements TournamentRepository {
 
   async completeTournament(id: string): Promise<void> {
     await this.updateTournamentColumns(id, { status: 'completed' })
+  }
+
+  async updateTournamentDetails(id: string, change: TournamentDetailsChange): Promise<void> {
+    const updateById = this.client
+      .from('tournaments')
+      .update(mapTournamentDetailsToUpdate(change), { count: 'exact' })
+      .eq('id', id)
+    const changesFormat = change.format !== undefined
+    const { error, count } = await (
+      changesFormat ? updateById.eq('status', 'draft') : updateById
+    )
+    if (error !== null) throw SupabaseRepository.toWriteError(error.message)
+    SupabaseRepository.requireOneRowAffected(count, 'update_refused')
   }
 
   async deleteTournament(id: string): Promise<void> {

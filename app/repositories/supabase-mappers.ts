@@ -15,6 +15,7 @@ import type {
   TeamPlayer,
   Teammate,
   Tournament,
+  TournamentDetailsChange,
   TournamentMatch,
   BracketPlace,
   TournamentMember,
@@ -31,6 +32,7 @@ import { sortFreeMatchPlayers } from '../utils/free-match'
 
 type TournamentRow = Database['public']['Tables']['tournaments']['Row']
 type TournamentInsert = Database['public']['Tables']['tournaments']['Insert']
+type TournamentUpdate = Database['public']['Tables']['tournaments']['Update']
 type TeamRow = Database['public']['Tables']['teams']['Row']
 type TeamPlayerRow = Database['public']['Tables']['team_players']['Row']
 // (pas de TeamInsert : teams n'est plus écrit en direct, cf. RPCs.)
@@ -91,6 +93,20 @@ export function mapTournamentDomainToInsert(
     status: tournament.status,
     visibility: tournament.visibility,
     owner_id: tournament.ownerId,
+  }
+}
+
+// Un lieu ou une description vidés partent en null : absents, ils garderaient
+// leur ancienne valeur.
+export function mapTournamentDetailsToUpdate(
+  change: TournamentDetailsChange,
+): TournamentUpdate {
+  return {
+    name: change.name,
+    date: change.date,
+    location: change.location ?? null,
+    description: change.description ?? null,
+    ...(change.format === undefined ? {} : { format: change.format }),
   }
 }
 
