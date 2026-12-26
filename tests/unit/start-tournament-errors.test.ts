@@ -13,6 +13,7 @@ const ALL_CODES: StartTournamentErrorCode[] = [
   'not_enough_teams',
   'matches_already_generated',
   'invalid_matches',
+  'incomplete_matches',
   'unknown',
 ]
 
@@ -83,6 +84,7 @@ describe('startTournamentErrorMeansStaleScreen', () => {
     not_enough_teams: true,
     matches_already_generated: true,
     invalid_matches: false,
+    incomplete_matches: true,
     unknown: false,
   } satisfies Record<StartTournamentErrorCode, boolean>
 
@@ -93,11 +95,16 @@ describe('startTournamentErrorMeansStaleScreen', () => {
     },
   )
 
-  it('reloads on exactly the three codes that mean the screen is lying', () => {
+  it('reloads on exactly the four codes that mean the screen is lying', () => {
     // not_owner dit qu'on n'a pas le droit, pas que l'écran est périmé ;
     // invalid_matches couvre plusieurs causes dont un lot mal formé, où
     // recharger n'a aucun sens.
     const reloadingCodes = ALL_CODES.filter(startTournamentErrorMeansStaleScreen)
-    expect(reloadingCodes).toEqual(['tournament_not_draft', 'not_enough_teams', 'matches_already_generated'])
+    expect(reloadingCodes).toEqual([
+      'tournament_not_draft',
+      'not_enough_teams',
+      'matches_already_generated',
+      'incomplete_matches',
+    ])
   })
 })

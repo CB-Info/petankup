@@ -1,7 +1,9 @@
 <script setup lang="ts">
-// Pattern d'erreurs : les actions du store throw ; on attrape ici et on
-// affiche un toast via useErrorToast (voir composables/useErrorToast).
+// Pattern d'erreurs : les actions du store throw ; on attrape ici. Un refus
+// de la base (TeamError) est annoncé traduit par useTeamFeedback ; le reste
+// passe par useErrorToast.
 import type { Team, TeamPlayer } from '../types'
+import { teamErrorMeansStaleScreen } from '../utils/team-errors'
 import { teamSchema } from '../utils/teamSchema'
 import { computeNextTeamNameDefault } from '../utils/team-defaults'
 import { computeAvailablePlayerOptions } from '../utils/team-player-options'
@@ -14,6 +16,9 @@ const props = defineProps<{
 const emit = defineEmits<{
   (e: 'update:open', value: boolean): void
   (e: 'saved', team: Team): void
+  // refused : la base a refusé parce que l'écran est périmé — la modale l'a
+  // annoncé et s'est fermée, la page recharge le tournoi.
+  (e: 'refused'): void
 }>()
 
 const tournamentStore = useTournamentStore()
@@ -22,6 +27,7 @@ const { teams, currentTournament, currentTournamentMembers }
 const profileStore = useProfileStore()
 const { profileById } = storeToRefs(profileStore)
 const { showError } = useErrorToast()
+const { announceTeamRefusal } = useTeamFeedback()
 
 const MAX_PLAYERS_PER_TEAM = 3
 
@@ -168,7 +174,15 @@ async function onSubmit() {
     openModel.value = false
   }
   catch (error) {
-    showError(error)
+    if (announceTeamRefusal(error)) {
+      if (teamErrorMeansStaleScreen(error.code)) {
+        openModel.value = false
+        emit('refused')
+      }
+    }
+    else {
+      showError(error)
+    }
   }
   finally {
     isSubmitting.value = false

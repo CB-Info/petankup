@@ -7,8 +7,8 @@
 // Pattern d'erreurs :
 // - invitation : InviteMemberError mappé en français inline sous l'input.
 //   Les erreurs hors invitation (réseau, repo) tombent dans 'unknown'.
-// - removeMember + load initial : toast via useErrorToast (la liste reste
-//   affichée, l'utilisateur retentera).
+// - removeMember : InviteMemberError traduite en toast. Load initial : toast
+//   via useErrorToast (la liste reste affichée, l'utilisateur retentera).
 import { z } from 'zod'
 import { InviteMemberError, type InviteMemberErrorCode, type TournamentMember } from '../types'
 
@@ -172,6 +172,15 @@ async function removeMemberAt(member: TournamentMember): Promise<void> {
       })
       return
     }
+    if (error instanceof InviteMemberError) {
+      const isUnexpectedFailure = error.code === 'unknown'
+      toast.add({
+        title: inviteErrorMessage(error.code),
+        color: isUnexpectedFailure ? 'error' : 'warning',
+        icon: isUnexpectedFailure ? 'i-lucide-alert-triangle' : 'i-lucide-info',
+      })
+      return
+    }
     showError(error)
   }
   finally {
@@ -194,7 +203,7 @@ function inviteErrorMessage(code: InviteMemberErrorCode): string {
     case 'already_member':
       return 'Cette personne est déjà invitée.'
     case 'tournament_completed':
-      return 'Ce tournoi est terminé, plus aucune invitation possible.'
+      return 'Ce tournoi est terminé, ses invités ne peuvent plus changer.'
     case 'member_in_team':
       // Non déclenché par l'invitation (propre au retrait de membre, traité
       // par un toast dédié dans removeMemberAt) ; présent pour l'exhaustivité.

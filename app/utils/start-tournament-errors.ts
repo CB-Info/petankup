@@ -13,6 +13,7 @@ const KNOWN_START_TOURNAMENT_ERROR_CODES: readonly Exclude<StartTournamentErrorC
   'not_enough_teams',
   'matches_already_generated',
   'invalid_matches',
+  'incomplete_matches',
 ]
 
 // Le message PostgREST d'un `raise exception 'code'` est exactement le code.
@@ -44,6 +45,8 @@ export function startTournamentErrorMessage(code: StartTournamentErrorCode): str
       return 'Les matchs de ce tournoi existent déjà.'
     case 'invalid_matches':
       return "Les matchs n'ont pas pu être enregistrés. Rechargez la page et réessayez."
+    case 'incomplete_matches':
+      return 'Les équipes ont changé entre-temps. Vérifiez-les, puis relancez le tournoi.'
     case 'unknown':
       return 'Une erreur est survenue. Réessayez.'
   }
@@ -51,20 +54,21 @@ export function startTournamentErrorMessage(code: StartTournamentErrorCode): str
 
 // Vrai pour les refus qui disent « l'écran ment » : le tournoi a été lancé
 // ou terminé ailleurs, ses matchs existent déjà, il ne reste plus assez
-// d'équipes. La page recharge alors le tournoi en place.
+// d'équipes, ou une équipe a été ajoutée ailleurs (incomplete_matches). La
+// page recharge alors le tournoi en place.
 // Faux pour not_owner (un droit refusé ; il couvre aussi un tournoi disparu
 // — anti-fuite côté base — mais recharger mènerait à une page introuvable :
 // choix assumé), pour invalid_matches (plusieurs causes, dont un lot mal
 // formé où recharger n'a aucun sens ; une équipe disparue alors qu'il en
 // reste deux tombe ici), pour une session perdue et pour une panne.
-// matches_already_generated : tant que le lot DB-2 n'a pas fermé l'état
-// « brouillon avec matchs », recharger montre le même écran ; la sortie
-// reste la suppression du tournoi.
+// matches_already_generated : la base interdit désormais un brouillon avec
+// matchs (20260925120000) ; le code reste traité tant que la RPC le lève.
 export function startTournamentErrorMeansStaleScreen(code: StartTournamentErrorCode): boolean {
   switch (code) {
     case 'tournament_not_draft':
     case 'not_enough_teams':
     case 'matches_already_generated':
+    case 'incomplete_matches':
       return true
     case 'not_authenticated':
     case 'not_owner':

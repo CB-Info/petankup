@@ -28,7 +28,10 @@ const KNOWN_FRIENDSHIP_ERROR_CODES: readonly Exclude<FriendshipErrorCode, 'unkno
 // `request_not_found` contient `not_found`, et `not_authenticated` /
 // `not_addressee` / `not_requester` partagent le préfixe `not_` — un
 // `includes` confondrait.
-export function parseFriendshipErrorCode(rawMessage: string): FriendshipErrorCode {
+// Le message n'est pas garanti (passerelle en panne, corps 502) : tout ce
+// qui n'est pas une chaîne est `unknown`, jamais une exception technique.
+export function parseFriendshipErrorCode(rawMessage: unknown): FriendshipErrorCode {
+  if (typeof rawMessage !== 'string') return 'unknown'
   const normalizedMessage = rawMessage.trim()
   const matchedCode = KNOWN_FRIENDSHIP_ERROR_CODES.find(code => code === normalizedMessage)
   return matchedCode ?? 'unknown'

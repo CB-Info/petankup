@@ -127,7 +127,8 @@ export class ProfileError extends Error {
 
 // Une écriture directe (UPDATE / DELETE) que la base a acceptée sans toucher
 // aucune ligne : une règle d'accès l'a filtrée (non-propriétaire, tournoi
-// terminé, identité changée) ou la ligne n'existe plus. Ce n'est pas une
+// terminé, identité changée) ou la ligne n'existe plus. Même refus quand un
+// trigger de cycle de vie rejette la mise à jour d'un tournoi. Ce n'est pas une
 // panne — la requête a abouti — mais un refus, et l'écran ne reflète plus
 // la base. Deux présentations : une modification refusée, ou une
 // suppression qui n'a rien supprimé — refusée OU déjà faite, l'application
@@ -346,12 +347,36 @@ export type StartTournamentErrorCode =
   | "not_enough_teams"
   | "matches_already_generated"
   | "invalid_matches"
+  | "incomplete_matches"
   | "unknown";
 
 export class StartTournamentError extends Error {
   constructor(public readonly code: StartTournamentErrorCode) {
     super(code);
     this.name = "StartTournamentError";
+  }
+}
+
+// Refus des RPC create_team_with_players et update_team_with_players : les
+// codes qu'elles lèvent, puis les deux conflits d'unicité que la base oppose
+// (nom d'équipe, joueur déjà engagé). `unknown` couvre tout le reste
+// (réseau, panne) — jamais affiché tel quel.
+export type TeamErrorCode =
+  | "not_authenticated"
+  | "not_owner"
+  | "tournament_completed"
+  | "team_not_found"
+  | "invalid_player_count"
+  | "player_not_in_tournament"
+  | "player_user_not_found"
+  | "team_name_taken"
+  | "player_already_in_team"
+  | "unknown";
+
+export class TeamError extends Error {
+  constructor(public readonly code: TeamErrorCode) {
+    super(code);
+    this.name = "TeamError";
   }
 }
 
