@@ -1,6 +1,6 @@
 # Pétankup — Roadmap
 
-> **Dernière mise à jour : 2026-09-04.** Source de vérité de la trajectoire produit. Le `cahier_des_charges.md` décrit le produit ; ce document décrit l'ordre dans lequel il se construit.
+> **Dernière mise à jour : 2026-12-26.** Source de vérité de la trajectoire produit. Le `cahier_des_charges.md` décrit le produit ; ce document décrit l'ordre dans lequel il se construit.
 >
 > **Vision** : application de gestion de parties et de tournois de pétanque, destinée au grand public (France puis international). Deux usages : les joueurs aujourd'hui, les clubs et associations à terme.
 
@@ -8,7 +8,7 @@
 
 ## État actuel
 
-**Livré et vérifié** (599 tests verts, typecheck/build OK) :
+**Livré et vérifié** (716 tests verts, lint/typecheck/build OK) :
 
 - **Tournois** : cycle complet, visibilité public/privé, invitations par pseudo, joueurs libres, gel des tournois terminés, règle de score stricte (vainqueur à exactement 13).
 - **Matchs libres** : une partie hors tournoi, enregistrée en une fois par un participant, née terminée et immuable. Création, page de détail, suppression par le créateur.
@@ -16,6 +16,9 @@
 - **Amitié** : relation mutuelle, cinq actions (demander, accepter, refuser, annuler, retirer), écran de gestion avec recherche par pseudo, compteur de demandes, statut depuis un profil.
 - **Confidentialité** : réglage public/privé sur la page de compte, contenu protégé **en base**, aperçu extérieur. La page d'un profil est ouverte à tout utilisateur connecté ; c'est son contenu qui est protégé.
 - **Architecture** : trois stores aux frontières nettes, authentification amorcée au démarrage, chaque page ne chargeant que ce qu'elle affiche, retour contextuel générique partagé par tous les domaines.
+- **Cycle de vie protégé en base** : le lancement d'un tournoi est une seule opération (tout ou rien), et aucun match ne peut exister sur un Brouillon.
+- **Refus annoncés** : une écriture refusée par la base n'est plus présentée comme un succès, et un code technique de la base ne s'affiche plus à l'écran.
+- **Intégration continue** : lint, typecheck, tests et build sur chaque PR, obligatoires pour fusionner dans `develop` et `master`.
 - **Design** : « Nuit & Corail » sur tous les écrans, en-tête unifié dans le layout.
 
 ---
@@ -28,7 +31,6 @@
 | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
 | Lire le statut d'amitié **d'une seule personne** — la page de profil charge aujourd'hui toutes les relations                                                                           | A3      |
 | Demander en ami **par identifiant** plutôt que par pseudo — un renommage entre l'affichage et le clic fait échouer                                                                     | A3      |
-| **Chargement groupé des profils depuis l'accueil**, où aucun joueur n'est affiché ni cliquable. Volume croissant avec le nombre de tournois — à déplacer vers l'ouverture d'un tournoi | H2.b    |
 | **Email des membres de tournoi** : vestige d'un système d'invitation par email abandonné. Vérifier qu'aucun consommateur ne le lit avant de retirer                                    | ancien  |
 | **Deux fenêtres de visibilité** (tournoi, profil) qui font la même chose — à unifier                                                                                                   | A4      |
 | **Pseudo figé** affiché au lieu du pseudo à jour pour un visiteur non-propriétaire sur les cartes d'équipe. Corriger exigerait une requête supplémentaire                              | ancien  |
@@ -44,7 +46,11 @@
 
 **Divergence de classement TS ↔ SQL** sur un cycle parfait entre trois équipes ou plus. Le calcul TypeScript n'est lui-même pas un ordre total dans ce cas. Fixtures partagées, divergence prouvée. Ne se lève qu'avec une décision produit : quel critère départage un cycle ?
 
-**Traitement des erreurs non unifié** : un message technique de la base a pu s'afficher à l'écran. Corrigé au cas par cas, le mécanisme demeure. Chantier prévu, avec audit préalable.
+**Traitement des erreurs non unifié** : chaque domaine traduit ses refus (tournoi, équipe, match libre, amitié) et un filet commun masque les codes de la base. Une vraie panne peut encore afficher une phrase technique en anglais. Le mécanisme unique reste à construire, avec audit préalable.
+
+**Versions majeures laissées de côté** (2026-12-26) : `typescript`, `vitest`, `pinia`, `@pinia/nuxt`, `happy-dom`. L'audit de sécurité signale encore 15 vulnérabilités, aucune critique, toutes dans les outils de test et de compilation. À traiter paquet par paquet.
+
+**Connexion impossible à tester sur un aperçu Vercel** : Supabase n'accepte le retour que vers la production et `localhost:3000`, et renvoie un aperçu vers la production. Pour tester une connexion avant fusion, lancer la branche en local.
 
 **Réouverture de tournoi** : capacité en base sans affordance dans l'interface. Choix assumé — à construire si le besoin se présente.
 
@@ -74,6 +80,10 @@ Chantier transversal, livré en six lots. Relation mutuelle et ses cinq actions 
 
 **Règle établie au passage** : _ce qui disparaît confirme, ce qui apparaît nomme._ Aucune action d'amitié n'est muette.
 
+### Fiabilisation ✅
+
+Écritures refusées signalées · intégration continue · tests typés · lancement atomique d'un tournoi · garde des matchs en base (appliquée en production le 2026-12-26) · refus traduits pour l'utilisateur · un tournoi terminé ne se rouvre plus depuis un écran périmé · dépendances remises à jour.
+
 ### Horizon 3 — Ouverture grand public
 
 Onboarding pour des utilisateurs qui ne se connaissent pas · confidentialité par défaut re-validée + conformité RGPD · modération minimale · robustesse, quotas et coûts · internationalisation.
@@ -102,9 +112,9 @@ Entité organisation (membres, rôles), tournois rattachés à un club, multi-or
 
 **Notifications** — aucune notification n'existe aujourd'hui. Le compteur de demandes d'amis a été construit délibérément minimal pour qu'une section notifications vienne par-dessus sans rien rendre obsolète.
 
-**Unification du traitement des erreurs** — jamais de message technique affiché. Audit préalable des cas existants.
+**Unification du traitement des erreurs** — un seul mécanisme pour tous les domaines, et jamais de message technique affiché, pannes comprises. Audit préalable des cas existants.
 
-**Qualité et outillage** — état des lieux à faire : intégration continue, tests de bout en bout, surveillance en production. Jamais abordé à ce jour.
+**Qualité et outillage** — l'intégration continue est en place. Restent les tests de bout en bout et la surveillance en production, jamais abordés à ce jour. Les contrôles SQL (`supabase/tests`) se lancent encore à la main.
 
 **Refonte du design** — quand l'application sera complète, décision de Clément.
 
