@@ -11,6 +11,7 @@ import type {
   Profile,
   ProfileViewpoint,
   ProfileVisibility,
+  Pool,
   Team,
   Tournament,
   TournamentMatch,
@@ -40,6 +41,7 @@ import {
   mapMatchDomainToUpdate,
   mapMatchRowToDomain,
   mapMyProfileRowToDomain,
+  mapPoolTeamRowsToDomain,
   mapProfileRowToDomain,
   mapTeamRowToDomain,
   mapTournamentDomainToInsert,
@@ -101,7 +103,7 @@ function mapPlayersToRpcPayload(
 //   - createFreeMatch : FreeMatchError typée, mappée depuis les raise
 //     exception SQL par parseFreeMatchErrorCode (égalité stricte du message,
 //     cf. utils/free-match-errors). La page dispatch via instanceof + code.
-//   - startTournament : StartTournamentError typée, même mécanisme
+//   - startTournament / startPoolTournament : StartTournamentError typée, même mécanisme
 //     (parseStartTournamentErrorCode, cf. utils/start-tournament-errors). La
 //     page annonce via useStartTournamentFeedback et recharge le tournoi si
 //     le refus dit l'écran périmé.
@@ -194,6 +196,34 @@ export class SupabaseRepository implements TournamentRepository {
     if (error !== null) {
       throw new StartTournamentError(parseStartTournamentErrorCode(error.message))
     }
+  }
+
+  // Même principe que startTournament. Les poules partent en listes d'ids,
+  // dans l'ordre du tirage : leur position donne leur numéro.
+  async startPoolTournament(
+    tournamentId: string,
+    pools: Pool[],
+    finalBracketSize: number,
+    poolMatches: TournamentMatch[],
+  ): Promise<void> {
+    const { error } = await this.client.rpc('start_pool_tournament', {
+      p_tournament_id: tournamentId,
+      p_pools: pools.map(pool => pool.teamIds),
+      p_final_bracket_size: finalBracketSize,
+      p_matches: poolMatches.map(mapMatchDomainToStartPayload),
+    })
+    if (error !== null) {
+      throw new StartTournamentError(parseStartTournamentErrorCode(error.message))
+    }
+  }
+
+  async getPoolsByTournament(tournamentId: string): Promise<Pool[]> {
+    const { data, error } = await this.client
+      .from('tournament_pool_teams')
+      .select('*')
+      .eq('tournament_id', tournamentId)
+    if (error !== null) throw new Error(error.message)
+    return mapPoolTeamRowsToDomain(data ?? [])
   }
 
   // --- Teams ---

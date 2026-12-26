@@ -133,6 +133,7 @@ function makeTournamentRow(): TournamentRow {
     created_at: NOW,
     updated_at: NOW,
     completed_at: null,
+    final_bracket_size: null,
   }
 }
 
@@ -186,6 +187,11 @@ function makeMatchRow() {
     winner_id: null,
     status: 'pending' as const,
     round_number: 1,
+    stage: 'round_robin',
+    pool_number: null,
+    teams_in_round: null,
+    bracket_position: null,
+    is_third_place_match: null,
     created_at: NOW,
     updated_at: NOW,
   }
@@ -202,6 +208,8 @@ function makeMatchDomain(): TournamentMatch {
     winnerId: null,
     status: 'pending',
     roundNumber: 1,
+    stage: 'round_robin',
+    poolNumber: null,
     createdAt: NOW,
     updatedAt: NOW,
   }
@@ -679,6 +687,69 @@ describe('SupabaseRepository — startTournament', () => {
     const refusal = repo.startTournament(TOURNAMENT_ID, [makeMatchDomain()])
     await expect(refusal).rejects.toBeInstanceOf(StartTournamentError)
     await expect(refusal).rejects.toMatchObject({ code: 'unknown' })
+  })
+})
+
+describe('SupabaseRepository — startPoolTournament', () => {
+  const POOLS = [
+    { poolNumber: 1, teamIds: ['c', 'a', 'b'] },
+    { poolNumber: 2, teamIds: ['f', 'd', 'e'] },
+  ]
+  const poolMatch: TournamentMatch = { ...makeMatchDomain(), stage: 'pool', poolNumber: 1 }
+
+  it('sends the draw, the bracket size and the matches in a single RPC call', async () => {
+    const { repo, rpc, from } = makeRepoWithRpcResult({ data: null, error: null })
+
+    await expect(
+      repo.startPoolTournament(TOURNAMENT_ID, POOLS, 4, [poolMatch]),
+    ).resolves.toBeUndefined()
+
+    expect(rpc).toHaveBeenCalledTimes(1)
+    expect(rpc).toHaveBeenCalledWith('start_pool_tournament', {
+      p_tournament_id: TOURNAMENT_ID,
+      p_pools: [['c', 'a', 'b'], ['f', 'd', 'e']],
+      p_final_bracket_size: 4,
+      p_matches: [
+        { id: MATCH_ID, team_a_id: TEAM_A_ID, team_b_id: TEAM_B_ID, round_number: 1 },
+      ],
+    })
+    expect(from).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['wrong_tournament_format', 'wrong_tournament_format'],
+    ['invalid_bracket_size', 'invalid_bracket_size'],
+    ['invalid_pools', 'invalid_pools'],
+    ['incomplete_pools', 'incomplete_pools'],
+    ['connection reset', 'unknown'],
+  ])('turns the message "%s" into StartTournamentError(%s)', async (message, code) => {
+    const { repo } = makeRepoWithRpcResult({ data: null, error: { message } })
+
+    const refusal = repo.startPoolTournament(TOURNAMENT_ID, POOLS, 4, [poolMatch])
+    await expect(refusal).rejects.toBeInstanceOf(StartTournamentError)
+    await expect(refusal).rejects.toMatchObject({ code })
+  })
+})
+
+describe('SupabaseRepository — getPoolsByTournament', () => {
+  it('reads the draw of the tournament', async () => {
+    const chain = makeChainWithResult({
+      data: [{ team_id: TEAM_A_ID, tournament_id: TOURNAMENT_ID, pool_number: 1, draw_position: 1 }],
+      error: null,
+    })
+    const { repo, from } = makeRepoWithChain(chain)
+
+    await expect(repo.getPoolsByTournament(TOURNAMENT_ID))
+      .resolves.toEqual([{ poolNumber: 1, teamIds: [TEAM_A_ID] }])
+    expect(from).toHaveBeenCalledWith('tournament_pool_teams')
+    expect(chain.eq).toHaveBeenCalledWith('tournament_id', TOURNAMENT_ID)
+  })
+
+  it('throws when Supabase returns an error', async () => {
+    const chain = makeChainWithResult({ data: null, error: { message: 'pools failed' } })
+    const { repo } = makeRepoWithChain(chain)
+
+    await expect(repo.getPoolsByTournament('any')).rejects.toThrow('pools failed')
   })
 })
 

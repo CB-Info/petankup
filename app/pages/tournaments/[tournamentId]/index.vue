@@ -329,7 +329,8 @@ const isStartingTournament = ref(false);
 // l'écran périmé (lancé ailleurs, matchs déjà là, plus assez d'équipes), on
 // recharge. showError ne reçoit plus que les erreurs étrangères au domaine.
 async function startTournament() {
-  if (isStartingTournament.value) return;
+  const tournament = currentTournament.value;
+  if (tournament === null || isStartingTournament.value) return;
   isStartingTournament.value = true;
   try {
     await tournamentStore.startTournament();
@@ -337,7 +338,7 @@ async function startTournament() {
       tabItems.findIndex((tab) => tab.slot === "matches"),
     );
   } catch (error) {
-    if (announceStartRefusal(error)) {
+    if (announceStartRefusal(error, tournament.format)) {
       if (startTournamentErrorMeansStaleScreen(error.code)) {
         await reloadAfterRefusal();
       }

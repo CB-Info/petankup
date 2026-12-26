@@ -5,6 +5,7 @@ import type { TournamentRepository } from '../repositories'
 import type { Database } from '../types/database.types'
 import type {
   TournamentMatch,
+  Pool,
   Ranking,
   ScoreValidationResult,
   Team,
@@ -16,6 +17,7 @@ import {
   computeRanking,
   generateRoundRobinMatches,
 } from '../utils/tournament'
+import { drawPools, generatePoolMatches } from '../utils/pools'
 import { validateMatchScore } from '../utils/score'
 import { useIdentityStore } from './identity'
 import { useProfileStore } from './profile'
@@ -55,6 +57,8 @@ export const useTournamentStore = defineStore('tournament', () => {
   const teams = ref<Team[]>([])
   const matches = ref<TournamentMatch[]>([])
   const ranking = ref<Ranking[]>([])
+  // Le tirage du tournoi courant ; vide pour un championnat ou un brouillon.
+  const pools = ref<Pool[]>([])
 
   // Memberships où l'utilisateur courant est invité (user_id ===
   // currentUserId). Source de vérité du sélecteur sharedTournaments
@@ -279,6 +283,7 @@ export const useTournamentStore = defineStore('tournament', () => {
       teams.value = []
       matches.value = []
       ranking.value = []
+      pools.value = []
       currentTournamentMembers.value = []
       currentTournamentMembersTournamentId.value = null
 
@@ -292,11 +297,21 @@ export const useTournamentStore = defineStore('tournament', () => {
       const loadedMatches = await repository.getMatchesByTournament(id)
       if (requestId !== lastLoadTournamentRequestId) return
 
+      const loadedPools = await loadPoolsOf(found)
+      if (requestId !== lastLoadTournamentRequestId) return
+
       currentTournament.value = found
       teams.value = loadedTeams
       matches.value = loadedMatches
+      pools.value = loadedPools
       refreshRanking()
     })
+  }
+
+  // Un championnat ou un brouillon n'a pas de tirage : aucune requête.
+  async function loadPoolsOf(tournament: Tournament): Promise<Pool[]> {
+    const drawExists = tournament.format === 'pools' && tournament.status !== 'draft'
+    return drawExists ? repository.getPoolsByTournament(tournament.id) : []
   }
 
   async function deleteTournament(id: string): Promise<void> {
@@ -310,6 +325,7 @@ export const useTournamentStore = defineStore('tournament', () => {
         teams.value = []
         matches.value = []
         ranking.value = []
+        pools.value = []
       }
     })
   }
@@ -374,16 +390,44 @@ export const useTournamentStore = defineStore('tournament', () => {
         nowIso(),
       )
       await repository.startTournament(tournament.id, generatedMatches)
-
-      const tournamentInProgress: Tournament = {
-        ...tournament,
-        status: 'in_progress',
-        updatedAt: nowIso(),
-      }
-      matches.value = generatedMatches
-      applyTournamentChangeLocally(tournamentInProgress)
-      refreshRanking()
+      applyStartLocally(tournament, generatedMatches)
     })
+  }
+
+  // Même contrat pour un tournoi en poules. Le tirage au sort a lieu ici, au
+  // moment du lancement ; sur un refus, il est perdu et le suivant sera neuf.
+  async function startPoolTournament(finalBracketSize: number): Promise<void> {
+    return withLoading(async () => {
+      const tournament = requireCurrentTournament()
+      const drawnPools = drawPools(teams.value.map(team => team.id), Math.random)
+      const poolMatches = generatePoolMatches(
+        drawnPools,
+        teams.value,
+        tournament.id,
+        nowIso(),
+      )
+      await repository.startPoolTournament(
+        tournament.id,
+        drawnPools,
+        finalBracketSize,
+        poolMatches,
+      )
+      pools.value = drawnPools
+      applyStartLocally({ ...tournament, finalBracketSize }, poolMatches)
+    })
+  }
+
+  function applyStartLocally(
+    startedTournament: Tournament,
+    generatedMatches: TournamentMatch[],
+  ): void {
+    matches.value = generatedMatches
+    applyTournamentChangeLocally({
+      ...startedTournament,
+      status: 'in_progress',
+      updatedAt: nowIso(),
+    })
+    refreshRanking()
   }
 
   async function submitScore(
@@ -606,6 +650,7 @@ export const useTournamentStore = defineStore('tournament', () => {
     teams,
     matches,
     ranking,
+    pools,
     isLoading,
     myTournaments,
     sharedTournaments,
@@ -624,6 +669,7 @@ export const useTournamentStore = defineStore('tournament', () => {
     updateTeam,
     deleteTeam,
     startTournament,
+    startPoolTournament,
     submitScore,
     refreshRanking,
     completeTournament,

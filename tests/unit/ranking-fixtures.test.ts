@@ -46,6 +46,8 @@ function makeCompletedMatch(
     winnerId: scoreA > scoreB ? teamAId : teamBId,
     status: 'completed',
     roundNumber,
+    stage: 'round_robin',
+    poolNumber: null,
     createdAt: NOW,
     updatedAt: NOW,
   }

@@ -47,6 +47,8 @@ function makeCompletedMatch(
     winnerId: scoreA > scoreB ? teamAId : teamBId,
     status: 'completed',
     roundNumber,
+    stage: 'round_robin',
+    poolNumber: null,
     createdAt: NOW,
     updatedAt: NOW,
   }
@@ -219,6 +221,8 @@ describe('computeRanking', () => {
       winnerId: null,
       status: 'pending',
       roundNumber: 1,
+      stage: 'round_robin',
+      poolNumber: null,
       createdAt: NOW,
       updatedAt: NOW,
     }
@@ -296,6 +300,8 @@ describe('tieBreak', () => {
       winnerId: null,
       status: 'pending',
       roundNumber: 1,
+      stage: 'round_robin',
+      poolNumber: null,
       createdAt: NOW,
       updatedAt: NOW,
     }

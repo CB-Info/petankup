@@ -40,6 +40,8 @@ function winAgainst(winner: string, loser: string, loserScore = 7): TournamentMa
     winnerId: winner,
     status: 'completed',
     roundNumber: 1,
+    stage: 'round_robin',
+    poolNumber: null,
     createdAt: NOW,
     updatedAt: NOW,
   }
@@ -130,14 +132,16 @@ describe('generatePoolMatches', () => {
   it('fait se rencontrer une fois toutes les équipes de chaque poule', () => {
     const teamIds = makeTeamIds(7)
     const pools = drawPools(teamIds, Math.random)
-    const matchesByPool = generatePoolMatches(
+    const poolMatches = generatePoolMatches(
       pools, teamIds.map(makeTeam), TOURNAMENT_ID, NOW,
     )
 
-    expect(matchesByPool.map(({ matches }) => matches.length)).toEqual([6, 3])
-    matchesByPool.forEach(({ poolNumber, matches }, poolIndex) => {
+    expect(poolMatches.every((match) => match.stage === 'pool')).toBe(true)
+    const matchesByPool = pools.map((pool) =>
+      poolMatches.filter((match) => match.poolNumber === pool.poolNumber))
+    expect(matchesByPool.map((matches) => matches.length)).toEqual([6, 3])
+    matchesByPool.forEach((matches, poolIndex) => {
       const pool = pools[poolIndex]!
-      expect(poolNumber).toBe(pool.poolNumber)
       const pairs = matches.map((match) => [match.teamAId, match.teamBId].toSorted().join('/'))
       expect(new Set(pairs).size).toBe(matches.length)
       for (const match of matches) {

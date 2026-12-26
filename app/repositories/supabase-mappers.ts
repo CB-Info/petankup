@@ -10,6 +10,7 @@ import type {
   Profile,
   UserFreeMatchResult,
   UserFreeMatchStats,
+  Pool,
   Team,
   TeamPlayer,
   Teammate,
@@ -36,6 +37,7 @@ type TeamPlayerRow = Database['public']['Tables']['team_players']['Row']
 type TeamRowWithPlayers = TeamRow & { team_players: TeamPlayerRow[] }
 type MatchRow = Database['public']['Tables']['tournament_matches']['Row']
 type MatchUpdate = Database['public']['Tables']['tournament_matches']['Update']
+type PoolTeamRow = Database['public']['Tables']['tournament_pool_teams']['Row']
 type TournamentMemberRow = Database['public']['Tables']['tournament_members']['Row']
 type ProfileRow = Database['public']['Tables']['profiles']['Row']
 // Colonnes de profiles réellement lisibles par authenticated depuis A2
@@ -66,6 +68,7 @@ export function mapTournamentRowToDomain(row: TournamentRow): Tournament {
     location: row.location ?? undefined,
     description: row.description ?? undefined,
     format: row.format,
+    finalBracketSize: row.final_bracket_size ?? undefined,
     status: row.status,
     visibility: row.visibility,
     ownerId: row.owner_id,
@@ -132,16 +135,18 @@ export function mapMatchRowToDomain(row: MatchRow): TournamentMatch {
     winnerId: row.winner_id,
     status: row.status,
     roundNumber: row.round_number,
+    stage: row.stage,
+    poolNumber: row.pool_number,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   }
 }
 
-// Domain → lot de démarrage : la forme exacte attendue par la RPC
-// start_tournament pour chaque match généré. Scores, vainqueur, statut et
+// Domain → lot de démarrage : la forme exacte attendue par les RPC
+// start_tournament et start_pool_tournament pour chaque match généré. Scores, vainqueur, statut et
 // tournament_id sont volontairement absents — la base fixe elle-même « en
 // attente, sans score », et l'id du tournoi est le premier argument de la
-// RPC. Alias d'objet (pas d'interface) : c'est ce qui le rend assignable au
+// RPC ; la base retrouve seule la poule d'un match. Alias d'objet (pas d'interface) : c'est ce qui le rend assignable au
 // type Json des arguments générés. Json accepte `undefined` : c'est le type
 // domaine (roundNumber: number) qui garantit la présence de chaque clé. Pas
 // de mapper Domain → Insert : les matchs ne sont plus insérés en direct.
@@ -159,6 +164,25 @@ export function mapMatchDomainToStartPayload(match: TournamentMatch): StartTourn
     team_b_id: match.teamBId,
     round_number: match.roundNumber,
   }
+}
+
+// --- Pool ---
+
+// Une ligne par équipe tirée → une poule par numéro. draw_position est le
+// rang de tirage dans tout le tournoi : l'ordre des équipes d'une poule en
+// découle, et il compte (il départage les égalités parfaites).
+export function mapPoolTeamRowsToDomain(rows: PoolTeamRow[]): Pool[] {
+  const rowsInDrawOrder = rows.toSorted(
+    (rowA, rowB) => rowA.draw_position - rowB.draw_position,
+  )
+  const teamIdsByPoolNumber = new Map<number, string[]>()
+  for (const row of rowsInDrawOrder) {
+    const teamIds = teamIdsByPoolNumber.get(row.pool_number) ?? []
+    teamIdsByPoolNumber.set(row.pool_number, [...teamIds, row.team_id])
+  }
+  return [...teamIdsByPoolNumber]
+    .map(([poolNumber, teamIds]) => ({ poolNumber, teamIds }))
+    .toSorted((poolA, poolB) => poolA.poolNumber - poolB.poolNumber)
 }
 
 // Domain → Update : uniquement les colonnes mutables d'un match (le score et

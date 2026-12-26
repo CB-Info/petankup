@@ -211,51 +211,80 @@ export type Database = {
       }
       tournament_matches: {
         Row: {
+          bracket_position: number | null
           created_at: string
           id: string
+          is_third_place_match: boolean | null
+          pool_number: number | null
           round_number: number
           score_a: number | null
           score_b: number | null
+          stage: Database["public"]["Enums"]["tournament_match_stage"]
           status: Database["public"]["Enums"]["match_status"]
           team_a_id: string
           team_b_id: string
+          teams_in_round: number | null
           tournament_id: string
           updated_at: string
           winner_id: string | null
         }
         Insert: {
+          bracket_position?: number | null
           created_at?: string
           id?: string
+          is_third_place_match?: boolean | null
+          pool_number?: number | null
           round_number: number
           score_a?: number | null
           score_b?: number | null
+          stage?: Database["public"]["Enums"]["tournament_match_stage"]
           status?: Database["public"]["Enums"]["match_status"]
           team_a_id: string
           team_b_id: string
+          teams_in_round?: number | null
           tournament_id: string
           updated_at?: string
           winner_id?: string | null
         }
         Update: {
+          bracket_position?: number | null
           created_at?: string
           id?: string
+          is_third_place_match?: boolean | null
+          pool_number?: number | null
           round_number?: number
           score_a?: number | null
           score_b?: number | null
+          stage?: Database["public"]["Enums"]["tournament_match_stage"]
           status?: Database["public"]["Enums"]["match_status"]
           team_a_id?: string
           team_b_id?: string
+          teams_in_round?: number | null
           tournament_id?: string
           updated_at?: string
           winner_id?: string | null
         }
         Relationships: [
           {
+            foreignKeyName: "tournament_matches_team_a_same_pool_fkey"
+            columns: ["tournament_id", "pool_number", "team_a_id"]
+            isOneToOne: false
+            referencedRelation: "tournament_pool_teams"
+            referencedColumns: ["tournament_id", "pool_number", "team_id"]
+          },
+          {
             foreignKeyName: "tournament_matches_team_a_same_tournament_fkey"
             columns: ["team_a_id", "tournament_id"]
             isOneToOne: false
             referencedRelation: "teams"
             referencedColumns: ["id", "tournament_id"]
+          },
+          {
+            foreignKeyName: "tournament_matches_team_b_same_pool_fkey"
+            columns: ["tournament_id", "pool_number", "team_b_id"]
+            isOneToOne: false
+            referencedRelation: "tournament_pool_teams"
+            referencedColumns: ["tournament_id", "pool_number", "team_id"]
           },
           {
             foreignKeyName: "tournament_matches_team_b_same_tournament_fkey"
@@ -315,12 +344,42 @@ export type Database = {
           },
         ]
       }
+      tournament_pool_teams: {
+        Row: {
+          draw_position: number
+          pool_number: number
+          team_id: string
+          tournament_id: string
+        }
+        Insert: {
+          draw_position: number
+          pool_number: number
+          team_id: string
+          tournament_id: string
+        }
+        Update: {
+          draw_position?: number
+          pool_number?: number
+          team_id?: string
+          tournament_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tournament_pool_teams_team_same_tournament_fkey"
+            columns: ["team_id", "tournament_id"]
+            isOneToOne: false
+            referencedRelation: "teams"
+            referencedColumns: ["id", "tournament_id"]
+          },
+        ]
+      }
       tournaments: {
         Row: {
           completed_at: string | null
           created_at: string
           date: string
           description: string | null
+          final_bracket_size: number | null
           format: Database["public"]["Enums"]["tournament_format"]
           id: string
           location: string | null
@@ -335,6 +394,7 @@ export type Database = {
           created_at?: string
           date: string
           description?: string | null
+          final_bracket_size?: number | null
           format?: Database["public"]["Enums"]["tournament_format"]
           id?: string
           location?: string | null
@@ -349,6 +409,7 @@ export type Database = {
           created_at?: string
           date?: string
           description?: string | null
+          final_bracket_size?: number | null
           format?: Database["public"]["Enums"]["tournament_format"]
           id?: string
           location?: string | null
@@ -495,6 +556,10 @@ export type Database = {
     }
     Functions: {
       accept_friendship: { Args: { p_user_id: string }; Returns: undefined }
+      cancel_final_phase: {
+        Args: { p_tournament_id: string }
+        Returns: undefined
+      }
       cancel_friendship_request: {
         Args: { p_user_id: string }
         Returns: undefined
@@ -562,6 +627,19 @@ export type Database = {
         Args: { p_display_name: string }
         Returns: Database["public"]["Enums"]["friendship_status"]
       }
+      start_final_phase: {
+        Args: { p_matches: Json; p_tournament_id: string }
+        Returns: undefined
+      }
+      start_pool_tournament: {
+        Args: {
+          p_final_bracket_size: number
+          p_matches: Json
+          p_pools: Json
+          p_tournament_id: string
+        }
+        Returns: undefined
+      }
       start_tournament: {
         Args: { p_matches: Json; p_tournament_id: string }
         Returns: undefined
@@ -581,7 +659,8 @@ export type Database = {
       friendship_status: "pending" | "accepted"
       match_status: "pending" | "completed"
       profile_visibility: "private" | "public"
-      tournament_format: "round_robin"
+      tournament_format: "round_robin" | "pools"
+      tournament_match_stage: "round_robin" | "pool" | "final_phase"
       tournament_status: "draft" | "in_progress" | "completed"
       tournament_visibility: "private" | "public"
     }
@@ -716,7 +795,8 @@ export const Constants = {
       friendship_status: ["pending", "accepted"],
       match_status: ["pending", "completed"],
       profile_visibility: ["private", "public"],
-      tournament_format: ["round_robin"],
+      tournament_format: ["round_robin", "pools"],
+      tournament_match_stage: ["round_robin", "pool", "final_phase"],
       tournament_status: ["draft", "in_progress", "completed"],
       tournament_visibility: ["private", "public"],
     },
