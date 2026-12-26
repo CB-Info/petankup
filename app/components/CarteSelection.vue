@@ -39,14 +39,15 @@ const model = defineModel<string>();
 
 const isHorizontal = computed(() => props.columns === 1);
 
-// Le sous-texte est transmis sous la clé `subtext` (≠ `description`) :
-// la clé native déclencherait le <p> séparé de URadioGroup, hors du flux
-// flex — tout le contenu de la carte est rendu dans le slot #label.
+// Le sous-texte et l'icône passent sous des clés que URadioGroup ne connaît
+// pas (`subtext` ≠ `description`, `badgeIcon` ≠ `icon`) : avec les clés
+// natives, il les rendrait lui-même en plus, hors du flux flex — tout le
+// contenu de la carte est rendu dans le slot #label.
 const radioItems = computed(() =>
   props.options.map((option) => ({
     value: option.value,
     label: option.label,
-    icon: option.icon,
+    badgeIcon: option.icon,
     subtext: option.description,
   })),
 );
@@ -86,7 +87,7 @@ const labelSizeClass = computed(() =>
         :class="isHorizontal ? 'items-center gap-2.5' : 'flex-col items-start'"
       >
         <span
-          v-if="item.icon"
+          v-if="item.badgeIcon"
           class="flex size-9 shrink-0 items-center justify-center rounded-(--pk-r-sm)"
           :class="[
             item.value === modelValue
@@ -95,7 +96,7 @@ const labelSizeClass = computed(() =>
             isHorizontal ? '' : 'mb-2.5',
           ]"
         >
-          <UIcon :name="item.icon" class="size-4.5" />
+          <UIcon :name="item.badgeIcon" class="size-4.5" />
         </span>
 
         <span class="min-w-0" :class="isHorizontal ? 'flex-1' : ''">

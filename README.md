@@ -26,6 +26,11 @@ npm run typecheck  # vérification TypeScript stricte
 npm run gen:types  # régénère app/types/database.types.ts depuis le schéma Supabase
 ```
 
+Pour ajouter ou mettre à jour une dépendance, utiliser npm 11
+(`npx npm@11 install …`) : npm 10 échoue sur l'arbre actuel avec
+`Cannot read properties of null (reading 'edgesOut')`. `npm ci` fonctionne
+avec les deux.
+
 ## Variables d'environnement
 
 Copier `.env.example` en `.env` et renseigner les variables Supabase :
