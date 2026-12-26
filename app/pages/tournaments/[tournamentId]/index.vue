@@ -474,18 +474,24 @@ async function confirmCompleteTournament() {
   }
 }
 
-// La suppression n'est possible qu'en `draft` : un tournoi `in_progress`
-// ou `completed` a une valeur historique qu'on ne veut pas perdre par
-// erreur. La cascade côté repository gère teams + matches.
-const tournamentCanBeDeleted = computed(
-  () => tournamentStatus.value === "draft",
+// La suppression reste possible à tout moment : la modale annonce ce qui sera
+// perdu. La base supprime en cascade équipes et matchs, et retire les
+// statistiques d'un tournoi terminé.
+const tournamentDeletionWarning = computed(() =>
+  currentTournament.value === null
+    ? ""
+    : describeTournamentDeletion(
+        currentTournament.value.status,
+        teams.value.length,
+        matches.value,
+      ),
 );
 
 const tournamentDeleteModalOpen = ref(false);
 const isDeletingTournament = ref(false);
 
 function askTournamentDeleteConfirmation() {
-  if (!tournamentCanBeDeleted.value) return;
+  if (!isOwner.value) return;
   tournamentDeleteModalOpen.value = true;
 }
 
@@ -601,14 +607,12 @@ function buildHeaderMenuItems(): HeaderMenuItem[] {
       onSelect: openMembersModal,
     });
   }
-  if (tournamentCanBeDeleted.value) {
-    menuItems.push({
-      label: "Supprimer le tournoi",
-      icon: "i-lucide-trash-2",
-      isDestructive: true,
-      onSelect: askTournamentDeleteConfirmation,
-    });
-  }
+  menuItems.push({
+    label: "Supprimer le tournoi",
+    icon: "i-lucide-trash-2",
+    isDestructive: true,
+    onSelect: askTournamentDeleteConfirmation,
+  });
   return menuItems;
 }
 
@@ -995,6 +999,7 @@ useHead(() => ({
       <TournamentDeleteConfirmModal
         v-model:open="tournamentDeleteModalOpen"
         :tournament-name="currentTournament.name"
+        :warning="tournamentDeletionWarning"
         :is-submitting="isDeletingTournament"
         @confirmed="confirmTournamentDelete"
       />

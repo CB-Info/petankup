@@ -2,6 +2,7 @@
 const props = defineProps<{
   open: boolean
   tournamentName: string
+  warning: string
   isSubmitting?: boolean
 }>()
 
@@ -30,10 +31,12 @@ function close() {
     title="Supprimer le tournoi"
   >
     <template #body>
-      <p class="text-sm text-default">
-        Supprimer le tournoi «&nbsp;<strong>{{ tournamentName }}</strong>&nbsp;» ?
-        Toutes les équipes et matchs seront perdus.
-      </p>
+      <div class="space-y-2 text-sm text-default">
+        <p>
+          Supprimer le tournoi «&nbsp;<strong>{{ tournamentName }}</strong>&nbsp;» ?
+        </p>
+        <p>{{ warning }}</p>
+      </div>
     </template>
 
     <template #footer>
