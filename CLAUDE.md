@@ -437,6 +437,11 @@ base restent le filet, jamais la première ligne :
 - Les statistiques de joueur (par tournoi terminé et agrégées
   globales) sont **matérialisées** dans des tables dédiées via des
   triggers Postgres à la complétion d'un tournoi.
+- Le rang final d'un tournoi en poules vient de la phase finale, pas du
+  nombre de victoires (migration `20261226180000_pool_tournament_results`).
+  Deux paires de calculs jumeaux, à modifier ensemble : `rankTeamsAfterPools`
+  et `private.rank_teams_after_pools`, `computeFinalRanking` et
+  `private.rank_pool_tournament`.
 - Pas de requêtes live qui recalculent les stats à chaque consultation
   de profil : une seule lecture par chargement de profil.
 - Les **joueurs libres sont exclus** des statistiques (pas de compte =
