@@ -3,6 +3,10 @@
 > **Dernière mise à jour : 2026-12-26.** Source de vérité de la trajectoire produit. Le `cahier_des_charges.md` décrit le produit ; ce document décrit l'ordre dans lequel il se construit.
 >
 > **Vision** : application de gestion de parties et de tournois de pétanque, destinée au grand public (France puis international). Deux usages : les joueurs aujourd'hui, les clubs et associations à terme.
+>
+> **Identité visée** (Clément, 2026-12-26) : être l'application de pétanque à la page, avec un design moderne et bien pensé, et une gamification qui apporte de l'intérêt au jeu.
+>
+> **Objectif en cours** : une application simple, facile d'accès et ouverte à tous les joueurs pour la saison qui commence en avril-mai 2027. Le plan est dans l'[Horizon 3](#horizon-3--ouverture-à-tous-les-joueurs-en-avril-2027).
 
 ---
 
@@ -52,7 +56,7 @@
 
 **Connexion impossible à tester sur un aperçu Vercel** : Supabase n'accepte le retour que vers la production et `localhost:3000`, et renvoie un aperçu vers la production. Pour tester une connexion avant fusion, lancer la branche en local.
 
-**Réouverture de tournoi** : capacité en base sans affordance dans l'interface. Choix assumé — à construire si le besoin se présente.
+**Réouverture de tournoi** : capacité en base sans bouton dans l'interface. Prévue au chantier 3 de l'Horizon 3.
 
 ---
 
@@ -84,21 +88,39 @@ Chantier transversal, livré en six lots. Relation mutuelle et ses cinq actions 
 
 Écritures refusées signalées · intégration continue · tests typés · lancement atomique d'un tournoi · garde des matchs en base (appliquée en production le 2026-12-26) · refus traduits pour l'utilisateur · un tournoi terminé ne se rouvre plus depuis un écran périmé · dépendances remises à jour.
 
-### Horizon 3 — Ouverture grand public
+### Horizon 3 — Ouverture à tous les joueurs, en avril 2027
 
-Onboarding pour des utilisateurs qui ne se connaissent pas · confidentialité par défaut re-validée + conformité RGPD · modération minimale · robustesse, quotas et coûts · internationalisation.
+Décision de Clément du 2026-12-26 : ouvrir à tout le monde dès avril, sans phase réservée aux amis. Les neuf chantiers sont donc tous nécessaires avant l'ouverture. Les mois sont des repères. Un chantier à la fois, et chacun est cadré avant d'être codé.
 
-**Peu de schéma, forte exposition** — cet horizon aura sa **propre phase de cadrage** avant lancement.
+| # | Chantier | Repère | C'est fini quand |
+| - | -------- | ------ | ---------------- |
+| 1 | **Poules puis phase finale** : un second format, qui s'ajoute au championnat sans le remplacer : l'organisateur choisit l'un ou l'autre à la création. Un tournoi à 12 équipes tient alors dans une journée | Janvier | Un tournoi de 12 équipes se joue des poules à la finale, jusqu'au podium |
+| 2 | **Faire entrer tout le monde** : connexion par email ouverte à toutes les adresses (nom de domaine requis), retour au lien d'origine après connexion | Janvier | Un nouveau joueur reçoit le lien d'un tournoi, se connecte par email et arrive sur ce tournoi |
+| 3 | **Corriger une erreur d'organisation** : modifier les infos d'un tournoi, supprimer un tournoi lancé, rouvrir un tournoi terminé | Février | Les trois actions se font depuis l'application |
+| 4 | **Suivre un tournoi en direct** : scores mis à jour sans recharger, tournoi public consultable sans compte par lien ou QR code | Février | Un score saisi sur un téléphone apparaît seul sur un autre, non connecté |
+| 5 | **Protéger les joueurs** : accord avant d'être inscrit à une partie, blocage, revue de ce que montre un profil public | Février | Les points R3 à R6 et les statistiques auto-déclarées sont tranchés, et les remèdes retenus sont livrés |
+| 6 | **Être en règle** : conditions d'utilisation, page sur les données personnelles, suppression de son compte | Mars | L'écran de connexion mène à de vraies conditions, et un compte se supprime depuis l'application |
+| 7 | **Donner envie de jouer** : un podium animé en fin de tournoi, dont chacun peut partager l'image | Mars | Le podium s'anime à la fin du tournoi et son image s'envoie depuis un téléphone |
+| 8 | **Accueillir un nouveau venu** : premier écran, premiers pas, et passe de design sur les écrans du parcours principal | Mars | Une personne qui découvre l'application crée un tournoi sans aide, et Clément valide ces écrans sur son téléphone |
+| 9 | **Répéter en conditions réelles** : un vrai tournoi, dehors, sur plusieurs téléphones | Fin mars | Le tournoi va jusqu'au podium sans intervention en base |
 
-**Cinq points à re-trancher ici :**
+**Avant d'annoncer l'ouverture**, vérifier les quotas et le coût de l'hébergement : sur l'offre gratuite, Supabase met en pause un projet peu actif pendant 7 jours.
 
-- **R3 — Enrôlement sans consentement** : on peut désigner un compte comme participant sans son accord. L'amitié fournit désormais le matériau pour le fermer.
+**À trancher au chantier 5 :**
+
+- **R3 — Enrôlement sans consentement** : on peut désigner un compte comme participant sans son accord. Un match libre naît terminé, donc une invitation au cas par cas ne convient pas ; la liste d'amis peut donner l'accord en amont.
 - **R4 — Insistance possible** : sans blocage et avec un refus qui autorise à redemander, rien n'empêche de solliciter indéfiniment.
 - **R5 — Exposition des tierces personnes** : le journal d'un profil public nomme ses partenaires, qui n'ont pas été consultés.
 - **R6 — Objets publics** : le journal d'un profil privé reste partiellement reconstructible via les tournois et matchs publics où il figure.
 - **Statistiques auto-déclarées** : pas de confirmation de l'adversaire sur un match libre.
 
-**O1 — La découverte des profils.** Trois chemins existent : un tournoi, un match, ou la recherche par pseudo exact. Aucun annuaire : impossible de découvrir quelqu'un dont on ignore le pseudo. Une recherche plus ouverte serait une capacité nouvelle, avec ses propres questions de confidentialité.
+**Pourquoi les poules en premier.** Le dernier tournoi de Clément réunissait 12 doublettes, en poules puis phase finale. Le championnat donnerait 66 matchs, soit 11 par équipe ; trois poules de quatre puis des quarts de finale en donnent 25, ou 26 avec une petite finale. C'est aussi le chantier le plus lourd : la garde en base exige aujourd'hui toutes les paires d'équipes au lancement, et les matchs de la phase finale naissent en cours de tournoi. À cadrer avant de coder : taille des poules selon le nombre d'équipes, qualifiés, égalités, petite finale, rang final et statistiques. Le championnat reste disponible, notamment pour les petits groupes.
+
+**Pourquoi un seul élément de gamification.** Neuf chantiers en trois mois sont déjà serrés. Clément a choisi le podium animé à partager, plutôt que des trophées sur le profil : il touche tous les participants, même sans compte, et chaque image fait connaître l'application. Le bouton « Partager » existe déjà sur la page de résultats, mais il est inactif. Les trophées et la suite de la gamification viennent après la saison.
+
+**Utile, si le temps le permet** : gérer l'abandon d'une équipe (aujourd'hui, il faut saisir un score pour chacun de ses matchs) · choisir un ami directement dans une équipe · installer l'application sur l'écran d'accueil · ne plus afficher de message en anglais quand le réseau tombe.
+
+**Reporté après la saison** : internationalisation · notifications · recherche ouverte de joueurs (O1 : aujourd'hui un tournoi, un match ou le pseudo exact) · surveillance en production et tests de bout en bout · suite de la gamification · refonte complète du design · petites dettes, à traiter quand on touche au code concerné.
 
 ### Horizon 4 — Clubs & associations
 
@@ -107,8 +129,6 @@ Entité organisation (membres, rôles), tournois rattachés à un club, multi-or
 ---
 
 ## Chantiers transversaux
-
-**Système d'invitation généralisé** — un joueur ne serait lié à une partie qu'après avoir accepté. Résout R3. À cadrer : le consentement par invitation est incompatible avec un match qui naît terminé ; la liste d'amis résout ce conflit en donnant le consentement en amont.
 
 **Notifications** — aucune notification n'existe aujourd'hui. Le compteur de demandes d'amis a été construit délibérément minimal pour qu'une section notifications vienne par-dessus sans rien rendre obsolète.
 
@@ -122,10 +142,10 @@ Entité organisation (membres, rôles), tournois rattachés à un club, multi-or
 
 ## Hors trajectoire
 
-Gamification · scoring mène par mène · header collant et couleur sous la barre de statut (abandon assumé) · fédérations et licences officielles · applications natives · invitation par email · blocage d'un utilisateur (reporté à l'Horizon 3).
+Scoring mène par mène · header collant et couleur sous la barre de statut (abandon assumé) · fédérations et licences officielles · applications natives · invitation par email.
 
 ## Risques permanents
 
 1. **Dispersion** (développeur solo, vision large) → un horizon actif, un ticket actif.
 2. **Construire avant de spécifier** → toute nouvelle capacité passe par une spec avant migration.
-3. **Sous-estimer l'ouverture publique** → l'Horizon 3 ne démarre qu'après son propre cadrage.
+3. **Sous-estimer l'ouverture publique** → les chantiers 5 et 6 ne se coupent pas pour tenir la date ; si le temps manque, c'est l'ouverture qui recule.
