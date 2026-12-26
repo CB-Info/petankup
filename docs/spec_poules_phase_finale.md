@@ -1,26 +1,26 @@
 # Spec — Poules puis phase finale (Horizon 3, chantier 1)
 
-> **Statut : déroulement choisi par Clément le 2026-12-26 (option A du §1).** Les règles par défaut du §2 sont validées par la fusion de ce document. Aucun code avant. Ce document décrit les règles du jeu et ce que la base doit garantir ; le SQL s'écrira dans les tickets.
+> **Statut : à valider par Clément.** Souhait du 2026-12-26 : que l'organisateur choisisse la formule dans l'application. L'option A du §1 est proposée par défaut, l'option B au choix. Les règles par défaut du §2 sont validées par la fusion de ce document. Aucun code avant. Ce document décrit les règles du jeu et ce que la base doit garantir ; le SQL s'écrira dans les tickets.
 
 Le championnat (toutes les équipes se rencontrent) ne change pas. L'organisateur choisit l'un des deux formats à la création du tournoi.
 
 ---
 
-## 1. Déroulement retenu : l'option A
+## 1. Les formules
 
 Exemple : le dernier tournoi de Clément, 12 doublettes, donc 3 poules de 4.
 
 | Option | En poule | Qualifiées | Ensuite | Matchs |
 | ------ | -------- | ---------- | ------- | ------ |
-| **A — retenue** | Chacun rencontre toute sa poule : 3 matchs | 8 sur 12 : les 2 premières de chaque poule et les 2 meilleures troisièmes | Quarts, demies, finale | 26 |
-| B | Comme A | 4 sur 12 : les 3 premières et la meilleure deuxième | Demies, finale | 22 |
-| C — usage des concours officiels | 2 victoires qualifient, 2 défaites éliminent, et un barrage départage les équipes à une victoire : 2 ou 3 matchs | 6 sur 12 : 2 par poule | 2 équipes vont directement en demies, les 4 autres jouent un tour de plus | 21 |
+| **A — par défaut** | Chacun rencontre toute sa poule : 3 matchs | 8 sur 12 : les 2 premières de chaque poule et les 2 meilleures troisièmes | Quarts, demies, finale | 26 |
+| **B — au choix de l'organisateur** | Comme A | 4 sur 12 : les 3 premières et la meilleure deuxième | Demies, finale | 22 |
+| C — poules à barrage, plus tard | 2 victoires qualifient, 2 défaites éliminent, et un barrage départage les équipes à une victoire : 2 ou 3 matchs | 6 sur 12 : 2 par poule | 2 équipes vont directement en demies, les 4 autres jouent un tour de plus | 21 |
 
 Ces totaux comprennent la petite finale. Le championnat demanderait 66 matchs.
 
-L'option C est le système décrit par le règlement des championnats de France de la FFPJP. Les options A et B gardent le calcul de classement existant à l'intérieur d'une poule.
+**A et B ne diffèrent que par la taille du tableau final.** Les poules, le classement, la phase finale et le rang final sont les mêmes. Le choix coûte donc peu : une information enregistrée au lancement, son contrôle en base et un sélecteur à l'écran.
 
-**Pourquoi A** : tout le monde joue au moins 3 matchs, et 8 équipes sur 12 gardent leur chance.
+**C est une autre mécanique**, décrite par le règlement des championnats de France de la FFPJP. Les matchs d'une poule y dépendent des résultats précédents, deux équipes peuvent s'y rencontrer deux fois, et le classement ne suit plus le calcul actuel. Elle est reportée ; le §4 évite de lui fermer la porte.
 
 ---
 
@@ -39,7 +39,11 @@ L'option C est le système décrit par le règlement des championnats de France 
 
 ### 2.3 Qualifiées
 
-- Le tableau final compte 4, 8, 16… équipes : la plus grande de ces tailles qui ne dépasse pas les deux tiers des inscrites. Aucune équipe n'est donc dispensée d'un tour.
+- Le tableau final compte 4, 8, 16… équipes, sans dépasser les deux tiers des inscrites. Aucune équipe n'est donc dispensée d'un tour.
+- Il compte au moins autant de places qu'il y a de poules : une première de poule est toujours qualifiée.
+- Quand deux tailles respectent ces règles, **l'organisateur choisit au lancement du tournoi**, car le nombre d'équipes est alors connu. L'écran annonce le nombre de matchs de chaque formule et présélectionne le plus grand tableau.
+- Quand une seule taille convient, l'application l'applique sans poser de question.
+- Le choix est fixé au lancement : personne ne change le nombre de qualifiées une fois les résultats connus.
 - Les places vont d'abord aux premières de poule, puis aux deuxièmes, puis aux troisièmes. Quand il n'y a pas assez de places pour tout un rang, les meilleures équipes de ce rang passent.
 
 | Équipes | Poules | Tableau | Qualifiées | Matchs | En championnat |
@@ -53,6 +57,13 @@ L'option C est le système décrit par le règlement des championnats de France 
 | 16 | 4 × 4 | Quarts | 2 premières de chaque poule | 32 | 120 |
 | 20 | 5 × 4 | Quarts | 5 premières et 3 meilleures deuxièmes | 38 | 190 |
 | 24 | 6 × 4 | Huitièmes | 2 premières de chaque poule et 4 meilleures troisièmes | 52 | 276 |
+
+Ce tableau donne la formule par défaut. L'organisateur a le choix dans deux cas, jusqu'à 32 équipes :
+
+| Équipes | Par défaut | Autre choix | Exemple |
+| ------- | ---------- | ----------- | ------- |
+| 12 à 16 | Quarts | Demies | À 12 équipes : 26 ou 22 matchs |
+| 24 à 32 | Huitièmes | Quarts | À 24 équipes : 52 ou 44 matchs |
 
 ### 2.4 Égalités
 
@@ -93,7 +104,7 @@ Le vainqueur du tournoi est donc celui de la finale, même si une autre équipe 
 
 ### 2.9 Hors de cette version
 
-Concours de consolation pour les éliminées, abandon d'une équipe, têtes de série, attribution des terrains, horaires. En cas d'abandon, l'organisateur saisit 13-0.
+Poules à barrage, concours de consolation pour les éliminées, abandon d'une équipe, têtes de série, attribution des terrains, horaires. En cas d'abandon, l'organisateur saisit 13-0.
 
 ---
 
@@ -122,6 +133,9 @@ Ce qui suppose aujourd'hui un championnat :
 7. Un tournoi en poules ne se termine pas sans score en finale et en petite finale.
 8. L'application et la base donnent le même rang final, prouvé par des jeux d'essai partagés, comme aujourd'hui pour le championnat.
 
+9. La taille du tableau est enregistrée au lancement, contrôlée par la base selon le §2.3, puis immuable.
+10. Les poules à barrage doivent pouvoir s'ajouter plus tard sans reprendre les tournois existants : la phase et la poule d'un match sont enregistrées, jamais déduites de son numéro de manche.
+
 ## 5. Découpage proposé
 
 Un ticket à la fois, base et interface séparées. Chaque migration en production demande l'accord explicite de Clément.
@@ -129,10 +143,10 @@ Un ticket à la fois, base et interface séparées. Chaque migration en producti
 | # | Ticket | Contenu |
 | - | ------ | ------- |
 | 1 | Calculs purs | Poules, qualifiées, tableau, égalités, rang final, testés de 6 à 32 équipes. Rien de visible |
-| 2 | Base : lancer en poules | Second format, poules et tirage enregistrés, lancement vérifié par poule |
+| 2 | Base : lancer en poules | Second format, poules, tirage et taille du tableau enregistrés, lancement vérifié par poule |
 | 3 | Base : phase finale | Création, annulation, tours suivants, verrous de correction, fin du tournoi |
 | 4 | Base : rang final et statistiques | Rang du §2.7 dans les statistiques des joueurs |
-| 5 | Écran : création et poules | Choix du format, matchs et classement par poule |
+| 5 | Écran : création et poules | Choix du format à la création, choix de la formule au lancement, matchs et classement par poule |
 | 6 | Écran : phase finale | Lancement, tableau, podium |
 
 Le choix du format n'apparaît à l'écran qu'une fois le ticket 6 prêt : un organisateur ne doit pas pouvoir commencer un tournoi qu'il ne pourrait pas finir.
@@ -145,4 +159,4 @@ Un tournoi de 12 équipes se joue des poules à la finale jusqu'au podium, avec 
 
 ---
 
-**Source** : [règlement des championnats de France 2025, FFPJP](https://ffpjp06.fr/wp-content/uploads/2025/01/REGLEMENT-DES-CHAMPIONNATS-DE-FRANCE-2025-.pdf), articles 11 et 11.1, pour l'option C.
+**Source** : [règlement des championnats de France 2025, FFPJP](https://ffpjp06.fr/wp-content/uploads/2025/01/REGLEMENT-DES-CHAMPIONNATS-DE-FRANCE-2025-.pdf), articles 11 et 11.1, pour les poules à barrage.
