@@ -279,7 +279,9 @@ supportées en fallback mais à éviter.
 3. Clic ouvre `/confirm?code=...` (configuré dans `redirectOptions.callback`)
 4. Le SDK Supabase auto-échange le code PKCE et écrit la session en
    localStorage
-5. Watcher de `confirm.vue` détecte la session et redirige vers `/`
+5. Watcher de `confirm.vue` détecte la session et redirige vers la page
+   demandée avant la connexion (retenue par le module via
+   `saveRedirectToCookie`, lue par `usePathAfterLogin`), sinon vers `/`
 
 ### Pièges connus du module @nuxtjs/supabase v2 (ne pas oublier)
 
