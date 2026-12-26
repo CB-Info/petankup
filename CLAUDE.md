@@ -379,6 +379,14 @@ base restent le filet, jamais la première ligne :
   toutes les paires d'équipes (`incomplete_matches`) — elle vérifie, elle
   ne recalcule pas. Côté application, `incomplete_matches` est traduit et
   recharge le tournoi.
+- **Poules, côté base** (migration `20261226120100_start_pool_tournament`,
+  aucun écran à ce jour) : un tournoi au format `pools` se lance par la RPC
+  `start_pool_tournament`, qui enregistre la taille du tableau final, le
+  tirage (`tournament_pool_teams`, lecture seule pour le client) et les
+  matchs de poule. `start_tournament` le refuse.
+- **Droits d'écriture par colonne** sur `tournaments` et
+  `tournament_matches` : une colonne ajoutée plus tard reste fermée à
+  l'application tant qu'un `GRANT` explicite ne l'ouvre pas.
 - **Mise à jour d'un tournoi** : une méthode du dépôt par intention
   (`updateTournamentVisibility`, `completeTournament`), qui n'envoie que sa
   colonne. Ne jamais renvoyer le tournoi entier : depuis un écran périmé,
