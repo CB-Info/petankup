@@ -5,7 +5,7 @@ import {
   formatFirstFinalRound,
   formatPoolName,
   groupMatchesByRound,
-  listQualifiedTeamIds,
+  listQualifiedTeams,
 } from '../../app/utils/pool-phase'
 import { generatePoolMatches } from '../../app/utils/pools'
 
@@ -66,15 +66,16 @@ describe('buildPoolSheets', () => {
   })
 })
 
-describe('listQualifiedTeamIds', () => {
+describe('listQualifiedTeams', () => {
   it('prend les premières, puis les deuxièmes, une fois les poules terminées', () => {
-    expect(listQualifiedTeamIds(POOLS, TEAMS, playedMatches, 4)).toEqual(['a', 'd', 'b', 'e'])
+    expect(listQualifiedTeams(POOLS, TEAMS, playedMatches, 4).map(standing => standing.teamId))
+      .toEqual(['a', 'd', 'b', 'e'])
   })
 
   it('reste vide tant qu\'un match de poule manque, ou sans aucun match', () => {
     const oneMatchLeft = [pendingMatches[0]!, ...playedMatches.slice(1)]
-    expect(listQualifiedTeamIds(POOLS, TEAMS, oneMatchLeft, 4)).toEqual([])
-    expect(listQualifiedTeamIds([], TEAMS, [], 4)).toEqual([])
+    expect(listQualifiedTeams(POOLS, TEAMS, oneMatchLeft, 4)).toEqual([])
+    expect(listQualifiedTeams([], TEAMS, [], 4)).toEqual([])
   })
 })
 

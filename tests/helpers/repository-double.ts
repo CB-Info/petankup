@@ -46,6 +46,8 @@ const UNCONFIGURED_REPOSITORY: TournamentRepository = {
   deleteTournament: unconfigured('deleteTournament'),
   startTournament: unconfigured('startTournament'),
   startPoolTournament: unconfigured('startPoolTournament'),
+  startFinalPhase: unconfigured('startFinalPhase'),
+  cancelFinalPhase: unconfigured('cancelFinalPhase'),
   getPoolsByTournament: unconfigured('getPoolsByTournament'),
 
   getTeamsByTournament: unconfigured('getTeamsByTournament'),

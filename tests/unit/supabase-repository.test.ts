@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '../../app/types/database.types'
 import type { TournamentMatch, Tournament, TournamentMember, UserProfileBundle } from '../../app/types'
-import { InviteMemberError, ProfileError, StartTournamentError, TeamError, WriteRefusedError } from '../../app/types'
+import { FinalPhaseError, InviteMemberError, ProfileError, StartTournamentError, TeamError, WriteRefusedError } from '../../app/types'
 import { SupabaseRepository } from '../../app/repositories/SupabaseRepository'
 
 // Mock du client Supabase. Le builder Supabase est un objet PromiseLike :
@@ -210,6 +210,7 @@ function makeMatchDomain(): TournamentMatch {
     roundNumber: 1,
     stage: 'round_robin',
     poolNumber: null,
+    bracketPlace: null,
     createdAt: NOW,
     updatedAt: NOW,
   }
@@ -728,6 +729,59 @@ describe('SupabaseRepository — startPoolTournament', () => {
     const refusal = repo.startPoolTournament(TOURNAMENT_ID, POOLS, 4, [poolMatch])
     await expect(refusal).rejects.toBeInstanceOf(StartTournamentError)
     await expect(refusal).rejects.toMatchObject({ code })
+  })
+})
+
+describe('SupabaseRepository — phase finale', () => {
+  const firstRoundMatch: TournamentMatch = {
+    ...makeMatchDomain(),
+    stage: 'final_phase',
+    bracketPlace: { teamsInRound: 4, position: 1, isThirdPlaceMatch: false },
+  }
+
+  it('starts it with the first round, in a single RPC call', async () => {
+    const { repo, rpc } = makeRepoWithRpcResult({ data: null, error: null })
+
+    await repo.startFinalPhase(TOURNAMENT_ID, [firstRoundMatch])
+
+    expect(rpc).toHaveBeenCalledTimes(1)
+    expect(rpc).toHaveBeenCalledWith('start_final_phase', {
+      p_tournament_id: TOURNAMENT_ID,
+      p_matches: [{ id: MATCH_ID, team_a_id: TEAM_A_ID, team_b_id: TEAM_B_ID, bracket_position: 1 }],
+    })
+  })
+
+  it('cancels it through its RPC', async () => {
+    const { repo, rpc } = makeRepoWithRpcResult({ data: null, error: null })
+
+    await repo.cancelFinalPhase(TOURNAMENT_ID)
+
+    expect(rpc).toHaveBeenCalledWith('cancel_final_phase', { p_tournament_id: TOURNAMENT_ID })
+  })
+
+  it.each([
+    ['wrong_qualified_teams', 'wrong_qualified_teams'],
+    ['connection reset', 'unknown'],
+  ])('turns the RPC message "%s" into FinalPhaseError(%s)', async (message, code) => {
+    const { repo } = makeRepoWithRpcResult({ data: null, error: { message } })
+
+    for (const refusal of [
+      repo.startFinalPhase(TOURNAMENT_ID, [firstRoundMatch]),
+      repo.cancelFinalPhase(TOURNAMENT_ID),
+    ]) {
+      await expect(refusal).rejects.toBeInstanceOf(FinalPhaseError)
+      await expect(refusal).rejects.toMatchObject({ code })
+    }
+  })
+
+  it('types the locks met by a direct write: a score, or the end of the tournament', async () => {
+    const lockedScore = makeChainWithResult({ data: null, error: { message: 'next_match_has_score' } })
+    await expect(makeRepoWithChain(lockedScore).repo.updateMatch(firstRoundMatch))
+      .rejects.toMatchObject({ name: 'FinalPhaseError', code: 'next_match_has_score' })
+
+    const missingFinal = makeChainWithResult({ data: null, error: { message: 'final_phase_not_completed' } })
+    await expect(makeRepoWithChain(missingFinal).repo.completeTournament(TOURNAMENT_ID))
+      .rejects.toMatchObject({ name: 'FinalPhaseError', code: 'final_phase_not_completed' })
   })
 })
 

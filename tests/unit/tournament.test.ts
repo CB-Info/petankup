@@ -49,6 +49,7 @@ function makeCompletedMatch(
     roundNumber,
     stage: 'round_robin',
     poolNumber: null,
+    bracketPlace: null,
     createdAt: NOW,
     updatedAt: NOW,
   }
@@ -223,6 +224,7 @@ describe('computeRanking', () => {
       roundNumber: 1,
       stage: 'round_robin',
       poolNumber: null,
+      bracketPlace: null,
       createdAt: NOW,
       updatedAt: NOW,
     }
@@ -302,6 +304,7 @@ describe('tieBreak', () => {
       roundNumber: 1,
       stage: 'round_robin',
       poolNumber: null,
+      bracketPlace: null,
       createdAt: NOW,
       updatedAt: NOW,
     }

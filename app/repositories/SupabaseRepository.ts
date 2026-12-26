@@ -20,6 +20,7 @@ import type {
   UserProfileBundle,
 } from '../types'
 import {
+  FinalPhaseError,
   FreeMatchError,
   FriendshipError,
   InviteMemberError,
@@ -28,6 +29,7 @@ import {
   TeamError,
   WriteRefusedError,
 } from '../types'
+import { parseFinalPhaseErrorCode } from '../utils/final-phase-errors'
 import { parseFreeMatchErrorCode } from '../utils/free-match-errors'
 import { parseFriendshipErrorCode } from '../utils/friendship-errors'
 import { parseStartTournamentErrorCode } from '../utils/start-tournament-errors'
@@ -37,6 +39,7 @@ import {
   mapAccountMatchRowToDomain,
   mapCreateFreeMatchInputToRpcPayload,
   mapFreeMatchRowToDomain,
+  mapMatchDomainToFinalPhasePayload,
   mapMatchDomainToStartPayload,
   mapMatchDomainToUpdate,
   mapMatchRowToDomain,
@@ -107,6 +110,9 @@ function mapPlayersToRpcPayload(
 //     (parseStartTournamentErrorCode, cf. utils/start-tournament-errors). La
 //     page annonce via useStartTournamentFeedback et recharge le tournoi si
 //     le refus dit l'écran périmé.
+//   - startFinalPhase / cancelFinalPhase : FinalPhaseError typée. updateMatch
+//     et completeTournament la lèvent aussi quand un verrou de la phase finale
+//     refuse l'écriture ; leurs autres erreurs restent des Error.
 //   - createTeam / updateTeam : TeamError typée (parseTeamErrorCode, cf.
 //     utils/team-errors), annoncée par useTeamFeedback.
 // Le store gère le toggle isLoading dans tous les cas.
@@ -162,8 +168,15 @@ export class SupabaseRepository implements TournamentRepository {
       .from('tournaments')
       .update(columns, { count: 'exact' })
       .eq('id', id)
-    if (error !== null) throw new Error(error.message)
+    if (error !== null) throw SupabaseRepository.toWriteError(error.message)
     SupabaseRepository.requireOneRowAffected(count, 'update_refused')
+  }
+
+  // Une écriture directe peut buter sur un verrou de la phase finale (trigger
+  // qui lève un code) : refus typé. Tout autre message reste une panne.
+  private static toWriteError(message: string): Error {
+    const code = parseFinalPhaseErrorCode(message)
+    return code === 'unknown' ? new Error(message) : new FinalPhaseError(code)
   }
 
   async updateTournamentVisibility(id: string, visibility: TournamentVisibility): Promise<void> {
@@ -214,6 +227,28 @@ export class SupabaseRepository implements TournamentRepository {
     })
     if (error !== null) {
       throw new StartTournamentError(parseStartTournamentErrorCode(error.message))
+    }
+  }
+
+  async startFinalPhase(
+    tournamentId: string,
+    firstRoundMatches: TournamentMatch[],
+  ): Promise<void> {
+    const { error } = await this.client.rpc('start_final_phase', {
+      p_tournament_id: tournamentId,
+      p_matches: firstRoundMatches.map(mapMatchDomainToFinalPhasePayload),
+    })
+    if (error !== null) {
+      throw new FinalPhaseError(parseFinalPhaseErrorCode(error.message))
+    }
+  }
+
+  async cancelFinalPhase(tournamentId: string): Promise<void> {
+    const { error } = await this.client.rpc('cancel_final_phase', {
+      p_tournament_id: tournamentId,
+    })
+    if (error !== null) {
+      throw new FinalPhaseError(parseFinalPhaseErrorCode(error.message))
     }
   }
 
@@ -311,7 +346,7 @@ export class SupabaseRepository implements TournamentRepository {
       .from('tournament_matches')
       .update(mapMatchDomainToUpdate(match), { count: 'exact' })
       .eq('id', match.id)
-    if (error !== null) throw new Error(error.message)
+    if (error !== null) throw SupabaseRepository.toWriteError(error.message)
     SupabaseRepository.requireOneRowAffected(count, 'update_refused')
   }
 

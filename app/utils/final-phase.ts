@@ -2,8 +2,14 @@ import type {
   FinalPhaseMatch,
   FinalPhasePairing,
   FinalRankEntry,
+  Pool,
   PoolStanding,
+  Ranking,
+  Team,
+  TournamentMatch,
 } from "../types";
+import { rankTeamsAfterPools, selectPoolMatches } from "./pools";
+import { computeRanking } from "./tournament";
 
 // Règles de la phase finale, cf. docs/spec_poules_phase_finale.md §2.5 et
 // §2.7. Les équipes qualifiées arrivent classées, de la meilleure à la moins
@@ -41,6 +47,33 @@ export function buildFirstRound(
         teamBId: opponent.teamId,
       };
     },
+  );
+}
+
+// Les matchs du premier tour, prêts à être enregistrés. La base crée elle-même
+// les tours suivants.
+export function generateFirstRoundMatches(
+  qualifiedTeams: PoolStanding[],
+  tournamentId: string,
+  now: string,
+): TournamentMatch[] {
+  return buildFirstRound(qualifiedTeams).map(
+    ({ teamAId, teamBId, ...bracketPlace }) => ({
+      id: crypto.randomUUID(),
+      tournamentId,
+      teamAId,
+      teamBId,
+      scoreA: null,
+      scoreB: null,
+      winnerId: null,
+      status: "pending",
+      roundNumber: 1,
+      stage: "final_phase",
+      poolNumber: null,
+      bracketPlace,
+      createdAt: now,
+      updatedAt: now,
+    }),
   );
 }
 
@@ -208,4 +241,37 @@ function findLastRoundReached(
     .map((match) => match.teamsInRound);
   const NOT_QUALIFIED = Number.MAX_SAFE_INTEGER;
   return Math.min(NOT_QUALIFIED, ...roundsPlayed);
+}
+
+// Le classement final prêt à afficher : les rangs viennent de la phase finale,
+// les victoires et les points comptent tous les matchs du tournoi. Vide tant
+// que la finale ou la petite finale n'a pas de vainqueur.
+export function buildFinalRanking(
+  pools: Pool[],
+  teams: Team[],
+  matches: TournamentMatch[],
+): Ranking[] {
+  const standingsAfterPools = rankTeamsAfterPools(
+    pools,
+    teams,
+    selectPoolMatches(matches),
+  );
+  const resultByTeamId = new Map(
+    computeRanking(teams, matches).map((result) => [result.teamId, result]),
+  );
+  return computeFinalRanking(
+    standingsAfterPools,
+    listFinalPhaseMatches(matches),
+  ).flatMap(({ teamId, rank }) => {
+    const result = resultByTeamId.get(teamId);
+    return result === undefined ? [] : [{ ...result, rank }];
+  });
+}
+
+function listFinalPhaseMatches(matches: TournamentMatch[]): FinalPhaseMatch[] {
+  return matches.flatMap(({ bracketPlace, teamAId, teamBId, winnerId }) =>
+    bracketPlace === null
+      ? []
+      : [{ ...bracketPlace, teamAId, teamBId, winnerId }],
+  );
 }

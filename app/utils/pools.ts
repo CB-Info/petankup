@@ -252,6 +252,12 @@ function countMatchesPlayed(standing: PoolStanding): number {
   return Math.max(1, standing.wins + standing.losses);
 }
 
+// Deux équipes d'une même poule peuvent se retrouver en phase finale : ses
+// matchs ne comptent jamais dans un classement de poule.
+export function selectPoolMatches(matches: TournamentMatch[]): TournamentMatch[] {
+  return matches.filter((match) => match.stage === "pool");
+}
+
 export function selectQualifiedTeams(
   standingsAfterPools: PoolStanding[],
   bracketSize: number,

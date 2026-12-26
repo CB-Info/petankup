@@ -291,12 +291,12 @@ const poolSheets = computed(() =>
 );
 
 const qualifiedTeamIds = computed(() =>
-  listQualifiedTeamIds(
+  listQualifiedTeams(
     pools.value,
     teams.value,
     matches.value,
     currentTournament.value?.finalBracketSize ?? 0,
-  ),
+  ).map((standing) => standing.teamId),
 );
 
 // Où en est la qualification, au-dessus des classements de poule.

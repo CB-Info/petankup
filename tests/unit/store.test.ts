@@ -3,9 +3,10 @@ import { createPinia, setActivePinia } from 'pinia'
 import { flushPromises } from '@vue/test-utils'
 import type { TournamentRepository } from '../../app/repositories/TournamentRepository'
 import type { TournamentMatch, Team, TeamPlayer, Tournament, TournamentMember } from '../../app/types'
-import { InviteMemberError, StartTournamentError, WriteRefusedError } from '../../app/types'
+import { InviteMemberError, FinalPhaseError, StartTournamentError, WriteRefusedError } from '../../app/types'
 import { useTournamentStore } from '../../app/stores/tournament'
 import { useIdentityStore } from '../../app/stores/identity'
+import { listNewPairings } from '../../app/utils/final-phase'
 import { createRepositoryDouble } from '../helpers/repository-double'
 
 const STUB_USER_ID = '99999999-9999-4999-8999-999999999999'
@@ -245,8 +246,33 @@ function createMockRepository(): TournamentRepository {
     },
 
     getMatchesByTournament: async tournamentId => matches.filter(match => match.tournamentId === tournamentId),
+    // Comme la base : un score de phase finale crée les matchs du tour suivant
+    // dès que leurs deux équipes sont connues.
     updateMatch: async (match) => {
       matches = upsertById(matches, match)
+      if (match.stage !== 'final_phase') return
+      const finalPhaseMatches = matches.flatMap(({ bracketPlace, teamAId, teamBId, winnerId }) =>
+        bracketPlace === null ? [] : [{ ...bracketPlace, teamAId, teamBId, winnerId }])
+      for (const { teamAId, teamBId, ...bracketPlace } of listNewPairings(finalPhaseMatches)) {
+        matches = [...matches, {
+          ...match,
+          id: crypto.randomUUID(),
+          teamAId,
+          teamBId,
+          bracketPlace,
+          scoreA: null,
+          scoreB: null,
+          winnerId: null,
+          status: 'pending',
+        }]
+      }
+    },
+    startFinalPhase: async (_tournamentId, firstRoundMatches) => {
+      matches = [...matches, ...firstRoundMatches]
+    },
+    cancelFinalPhase: async (tournamentId) => {
+      matches = matches.filter(match =>
+        match.tournamentId !== tournamentId || match.stage !== 'final_phase')
     },
 
     getMembersByTournament: async tournamentId =>
@@ -655,6 +681,67 @@ describe('useTournamentStore — tournoi en poules', () => {
     expect(store.currentTournament?.status).toBe('draft')
     expect(store.currentTournament?.finalBracketSize).toBeUndefined()
     expect(store.isLoading).toBe(false)
+  })
+
+  async function setupWithPoolsCompleted() {
+    const { store, tournamentId } = await setupPoolDraftWithTwelveTeams()
+    await store.startPoolTournament(8)
+    for (const match of store.matches) await store.submitScore(match.id, 13, 7)
+    return { store, tournamentId }
+  }
+
+  function finalPhaseMatchesOf(store: ReturnType<typeof useTournamentStore>) {
+    return store.matches.filter(match => match.stage === 'final_phase')
+  }
+
+  it('startFinalPhase: refuses while a pool match has no score, without calling the repository', async () => {
+    const { store } = await setupPoolDraftWithTwelveTeams()
+    await store.startPoolTournament(8)
+    const startFinalPhaseSpy = vi.spyOn(mockRepositoryRef.current!, 'startFinalPhase')
+
+    await expect(store.startFinalPhase()).rejects.toMatchObject({ code: 'pool_matches_not_completed' })
+    expect(startFinalPhaseSpy).not.toHaveBeenCalled()
+  })
+
+  it('startFinalPhase then cancelFinalPhase: adds the four quarter-finals, then removes them', async () => {
+    const { store } = await setupWithPoolsCompleted()
+    expect(store.ranking).toEqual([])
+
+    await store.startFinalPhase()
+    expect(finalPhaseMatchesOf(store)).toHaveLength(4)
+    expect(store.matches).toHaveLength(22)
+
+    await store.cancelFinalPhase()
+    expect(finalPhaseMatchesOf(store)).toHaveLength(0)
+    expect(store.matches).toHaveLength(18)
+  })
+
+  it('startFinalPhase: a refusal leaves the matches untouched', async () => {
+    const { store } = await setupWithPoolsCompleted()
+    vi.spyOn(mockRepositoryRef.current!, 'startFinalPhase').mockRejectedValue(
+      new FinalPhaseError('wrong_qualified_teams'),
+    )
+
+    await expect(store.startFinalPhase()).rejects.toMatchObject({ code: 'wrong_qualified_teams' })
+    expect(store.matches).toHaveLength(18)
+    expect(store.isLoading).toBe(false)
+  })
+
+  it('submitScore: brings the next rounds in, up to the final ranking of the 12 teams', async () => {
+    const { store } = await setupWithPoolsCompleted()
+    await store.startFinalPhase()
+
+    for (const expectedMatchCountAfterRound of [6, 8, 8]) {
+      const pendingMatches = finalPhaseMatchesOf(store).filter(match => match.status === 'pending')
+      for (const match of pendingMatches) await store.submitScore(match.id, 13, 9)
+      expect(finalPhaseMatchesOf(store)).toHaveLength(expectedMatchCountAfterRound)
+    }
+
+    const final = finalPhaseMatchesOf(store).find(({ bracketPlace }) =>
+      bracketPlace?.teamsInRound === 2 && !bracketPlace.isThirdPlaceMatch)
+    expect(store.ranking.map(entry => entry.rank)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12])
+    expect(store.ranking[0]?.teamId).toBe(final?.winnerId)
+    await expect(store.completeTournament()).resolves.toBe(true)
   })
 
   it('loadTournament: reads the draw back once started, and forgets it on another tournament', async () => {
