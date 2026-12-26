@@ -17,6 +17,7 @@ const {
   teams,
   matches,
   ranking,
+  pools,
   isOwnerOfCurrentTournament,
 } = storeToRefs(tournamentStore);
 const profileStore = useProfileStore();
@@ -281,23 +282,31 @@ function teamCardPlayers(team: Team): CarteEquipePlayer[] {
   }));
 }
 
-type RoundGroup = { roundNumber: number; matches: TournamentMatch[] };
+const tournamentHasPools = computed(
+  () => currentTournament.value?.format === "pools",
+);
 
-// Les matchs sont stockés à plat avec un champ `roundNumber` ; on les regroupe
-// pour l'affichage par manche, en triant par numéro de manche croissant.
-const matchesByRound = computed<RoundGroup[]>(() => {
-  const groupedMatches = new Map<number, TournamentMatch[]>();
-  for (const match of matches.value) {
-    const existingMatchesInRound = groupedMatches.get(match.roundNumber) ?? [];
-    existingMatchesInRound.push(match);
-    groupedMatches.set(match.roundNumber, existingMatchesInRound);
-  }
-  return [...groupedMatches.entries()]
-    .sort(([roundNumberA], [roundNumberB]) => roundNumberA - roundNumberB)
-    .map(([roundNumber, matchesInRound]) => ({
-      roundNumber,
-      matches: matchesInRound,
-    }));
+const poolSheets = computed(() =>
+  buildPoolSheets(pools.value, teams.value, matches.value),
+);
+
+const qualifiedTeamIds = computed(() =>
+  listQualifiedTeamIds(
+    pools.value,
+    teams.value,
+    matches.value,
+    currentTournament.value?.finalBracketSize ?? 0,
+  ),
+);
+
+// Où en est la qualification, au-dessus des classements de poule.
+const qualificationMessage = computed(() => {
+  const bracketSize = currentTournament.value?.finalBracketSize;
+  if (bracketSize === undefined) return "";
+  const poolsAreCompleted = qualifiedTeamIds.value.length > 0;
+  return poolsAreCompleted
+    ? `Poules terminées : ${bracketSize} équipes sont qualifiées.`
+    : `${bracketSize} équipes se qualifient à la fin des poules.`;
 });
 
 const tournamentStatus = computed(() => currentTournament.value?.status);
@@ -320,11 +329,33 @@ const showsTeamActions = computed(
   () => isOwner.value && !tournamentIsCompleted.value,
 );
 
-const hasEnoughTeamsToStart = computed(() => teams.value.length >= 2);
+const minimumTeamCount = computed(() =>
+  tournamentHasPools.value ? MIN_TEAMS_FOR_POOLS : 2,
+);
+
+const hasEnoughTeamsToStart = computed(
+  () => teams.value.length >= minimumTeamCount.value,
+);
+
+// Tailles de tableau final possibles, la recommandée en premier. Le choix de
+// l'organisateur ne tient que s'il convient encore au nombre d'équipes.
+const bracketSizes = computed(() => listBracketSizes(teams.value.length));
+const chosenBracketSize = ref<number | null>(null);
+const finalBracketSize = computed({
+  get: () => {
+    const choice = chosenBracketSize.value;
+    const choiceStillFits =
+      choice !== null && bracketSizes.value.includes(choice);
+    return choiceStillFits ? choice : (bracketSizes.value[0] ?? 0);
+  },
+  set: (bracketSize: number) => {
+    chosenBracketSize.value = bracketSize;
+  },
+});
 
 const isStartingTournament = ref(false);
 
-// Démarrage : une seule écriture (RPC start_tournament, statut puis matchs
+// Démarrage : une seule écriture (une RPC par format, statut puis matchs
 // dans une transaction). Un refus typé est annoncé traduit ; s'il dit
 // l'écran périmé (lancé ailleurs, matchs déjà là, plus assez d'équipes), on
 // recharge. showError ne reçoit plus que les erreurs étrangères au domaine.
@@ -333,7 +364,11 @@ async function startTournament() {
   if (tournament === null || isStartingTournament.value) return;
   isStartingTournament.value = true;
   try {
-    await tournamentStore.startTournament();
+    if (tournamentHasPools.value) {
+      await tournamentStore.startPoolTournament(finalBracketSize.value);
+    } else {
+      await tournamentStore.startTournament();
+    }
     activeTab.value = String(
       tabItems.findIndex((tab) => tab.slot === "matches"),
     );
@@ -366,13 +401,6 @@ const matchBeingScoredTeamB = computed(() =>
   matchBeingScored.value ? getTeamById(matchBeingScored.value.teamBId) : null,
 );
 
-// Côté gagnant d'un match pour ScoreboardEquipe (présentation pure :
-// simple traduction du winnerId stocké vers 'A'/'B', aucun calcul).
-function matchWinnerSide(match: TournamentMatch): "A" | "B" | null {
-  if (match.winnerId === null) return null;
-  return match.winnerId === match.teamAId ? "A" : "B";
-}
-
 // Le classement est calculé par le store via computeRanking et affiché
 // par la page — pas de logique métier ici.
 
@@ -384,12 +412,21 @@ const hasAnyCompletedMatch = computed(() =>
   matches.value.some((match) => match.status === "completed"),
 );
 
+// En poules, le classement s'affiche dès le tirage : il en montre d'abord la
+// composition.
+const showsRanking = computed(
+  () => hasAnyCompletedMatch.value || pools.value.length > 0,
+);
+
 const allMatchesAreCompleted = computed(
   () => matches.value.length > 0 && pendingMatchCount.value === 0,
 );
 
+// Un tournoi en poules ne se termine qu'après sa phase finale, qui n'a pas
+// encore d'écran.
 const canCompleteTournament = computed(
   () =>
+    !tournamentHasPools.value &&
     tournamentStatus.value === "in_progress" && allMatchesAreCompleted.value,
 );
 
@@ -685,6 +722,13 @@ useHead(() => ({
           "
           class="space-y-2.5 pt-2"
         >
+          <ChoixPhaseFinale
+            v-if="tournamentHasPools"
+            v-model="finalBracketSize"
+            :team-count="teams.length"
+            :bracket-sizes="bracketSizes"
+            class="pb-2"
+          />
           <UButton
             color="primary"
             block
@@ -695,9 +739,23 @@ useHead(() => ({
             Lancer le tournoi
           </UButton>
           <p class="text-center font-sans text-xs text-(--pk-muted)">
-            Une fois lancé, les équipes sont verrouillées.
+            {{
+              tournamentHasPools
+                ? "Les poules sont tirées au sort au lancement. Les équipes sont ensuite verrouillées."
+                : "Une fois lancé, les équipes sont verrouillées."
+            }}
           </p>
         </div>
+
+        <p
+          v-else-if="
+            tournamentStatus === 'draft' && isOwner && tournamentHasPools
+          "
+          class="text-center font-sans text-sm text-(--pk-subtle)"
+        >
+          Un tournoi en poules se lance à partir de
+          {{ minimumTeamCount }} équipes.
+        </p>
       </div>
 
       <!-- ───── Onglet Matchs ───── -->
@@ -711,7 +769,7 @@ useHead(() => ({
           class="rounded-(--pk-r-card) border border-dashed border-(--pk-line) bg-(--pk-card) p-6 text-center"
         >
           <p class="font-sans text-sm text-(--pk-subtle)">
-            Ajoutez au moins 2 équipes pour lancer le tournoi.
+            Ajoutez au moins {{ minimumTeamCount }} équipes pour lancer le tournoi.
           </p>
         </div>
 
@@ -724,39 +782,38 @@ useHead(() => ({
           </p>
         </div>
 
-        <div v-else class="space-y-6">
+        <div v-else-if="tournamentHasPools" class="space-y-8">
           <section
-            v-for="roundGroup in matchesByRound"
-            :key="roundGroup.roundNumber"
-            class="space-y-2.75"
+            v-for="sheet in poolSheets"
+            :key="sheet.poolNumber"
+            class="space-y-3"
           >
-            <h2
-              class="font-disp text-[10px] font-extrabold tracking-widest uppercase text-(--pk-muted)"
-            >
-              Manche {{ roundGroup.roundNumber }}
+            <h2 class="font-disp text-[16.5px] font-extrabold text-(--pk-ink)">
+              {{ formatPoolName(sheet.poolNumber) }}
             </h2>
-            <ul class="space-y-2.75">
-              <li v-for="match in roundGroup.matches" :key="match.id">
-                <ScoreboardEquipe
-                  mode="liste"
-                  :team-a-name="getTeamById(match.teamAId)?.name ?? '—'"
-                  :team-b-name="getTeamById(match.teamBId)?.name ?? '—'"
-                  :score-a="match.scoreA"
-                  :score-b="match.scoreB"
-                  :winner-side="matchWinnerSide(match)"
-                  :can-score="canScore"
-                  @score="openScoreModal(match)"
-                />
-              </li>
-            </ul>
+            <ManchesMatchs
+              :matches="sheet.matches"
+              :teams="teams"
+              :can-score="canScore"
+              heading-tag="h3"
+              @score="openScoreModal"
+            />
           </section>
         </div>
+
+        <ManchesMatchs
+          v-else
+          :matches="matches"
+          :teams="teams"
+          :can-score="canScore"
+          @score="openScoreModal"
+        />
       </div>
 
       <!-- ───── Onglet Classement ───── -->
       <div v-else-if="activeTab === '2'" class="space-y-4">
         <div
-          v-if="!hasAnyCompletedMatch"
+          v-if="!showsRanking"
           class="rounded-(--pk-r-card) border border-dashed border-(--pk-line) bg-(--pk-card) p-6 text-center"
         >
           <p class="font-sans text-sm text-(--pk-subtle)">
@@ -765,7 +822,20 @@ useHead(() => ({
         </div>
 
         <div v-else class="space-y-4">
-          <div class="space-y-2">
+          <div v-if="tournamentHasPools" class="space-y-6">
+            <p class="font-sans text-sm text-(--pk-subtle)">
+              {{ qualificationMessage }}
+            </p>
+            <ClassementPoule
+              v-for="sheet in poolSheets"
+              :key="sheet.poolNumber"
+              :sheet="sheet"
+              :teams="teams"
+              :qualified-team-ids="qualifiedTeamIds"
+            />
+          </div>
+
+          <div v-else class="space-y-2">
             <LigneClassementEntete />
             <LigneClassement
               v-for="entry in ranking"

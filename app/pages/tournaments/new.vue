@@ -31,8 +31,6 @@ const state = reactive({
   location: "",
   description: "",
   visibility: "private" as TournamentVisibility,
-  // Une seule option aujourd'hui : la carte Format est sélectionnable
-  // pour préparer les futurs formats, le payload reste identique.
   format: "round_robin" as TournamentFormat,
 });
 
@@ -53,6 +51,10 @@ const visibilityOptions = [
   },
 ];
 
+// Le format « poules » n'est proposé que lorsque l'application tourne en
+// local : la phase finale n'a pas encore d'écran. À ouvrir à tous avec elle.
+const offersPoolFormat = import.meta.dev;
+
 const formatOptions = [
   {
     value: "round_robin",
@@ -60,6 +62,16 @@ const formatOptions = [
     description: "Toutes les équipes se rencontrent",
     icon: "i-lucide-target",
   },
+  ...(offersPoolFormat
+    ? [
+        {
+          value: "pools",
+          label: "Poules puis phase finale",
+          description: `De petits groupes, puis des matchs à élimination jusqu'à la finale. À partir de ${MIN_TEAMS_FOR_POOLS} équipes`,
+          icon: "i-lucide-trophy",
+        },
+      ]
+    : []),
 ];
 
 const isSubmitting = ref(false);
