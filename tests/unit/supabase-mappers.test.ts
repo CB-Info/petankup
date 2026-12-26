@@ -21,7 +21,6 @@ import {
   mapTeamPlayerRowToDomain,
   mapTeamRowToDomain,
   mapTournamentDomainToInsert,
-  mapTournamentDomainToUpdate,
   mapTournamentMemberRowToDomain,
   mapTournamentRowToDomain,
   mapUserProfileBundleJsonToDomain,
@@ -883,53 +882,6 @@ describe('mapUserProfileBundleJsonToDomain', () => {
     expect(
       asFullBundle(mapUserProfileBundleJsonToDomain(raw)).stats?.lastTournamentAt,
     ).toBeNull()
-  })
-})
-
-describe('mapTournamentDomainToUpdate', () => {
-  const tournament: Tournament = {
-    id: TOURNAMENT_ID,
-    name: 'Tournoi',
-    date: '2026-05-10',
-    location: 'Parc Bordelais',
-    description: 'Tournoi entre amis',
-    format: 'round_robin',
-    status: 'in_progress',
-    visibility: 'public',
-    ownerId: OWNER_ID,
-    createdAt: NOW,
-    updatedAt: NOW,
-  }
-
-  it('emits only the mutable columns', () => {
-    expect(mapTournamentDomainToUpdate(tournament)).toEqual({
-      name: 'Tournoi',
-      date: '2026-05-10',
-      location: 'Parc Bordelais',
-      description: 'Tournoi entre amis',
-      status: 'in_progress',
-      visibility: 'public',
-    })
-  })
-
-  it('omits id, immutable and DB-managed columns', () => {
-    const update = mapTournamentDomainToUpdate(tournament)
-    expect(update).not.toHaveProperty('id')
-    expect(update).not.toHaveProperty('owner_id')
-    expect(update).not.toHaveProperty('format')
-    expect(update).not.toHaveProperty('created_at')
-    expect(update).not.toHaveProperty('updated_at')
-    expect(update).not.toHaveProperty('completed_at')
-  })
-
-  it('maps absent location/description to null', () => {
-    const update = mapTournamentDomainToUpdate({
-      ...tournament,
-      location: undefined,
-      description: undefined,
-    })
-    expect(update.location).toBeNull()
-    expect(update.description).toBeNull()
   })
 })
 

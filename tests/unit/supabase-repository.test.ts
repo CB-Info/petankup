@@ -292,69 +292,46 @@ describe('SupabaseRepository — createTournament', () => {
   })
 })
 
-describe('SupabaseRepository — updateTournament', () => {
-  it('updates only mutable columns and targets the row by id', async () => {
+// Chaque écriture n'envoie que sa colonne. Renvoyer aussi le statut local
+// depuis un écran périmé rouvrirait un tournoi Terminé.
+describe.each([
+  {
+    method: 'updateTournamentVisibility',
+    write: (repo: SupabaseRepository) => repo.updateTournamentVisibility(TOURNAMENT_ID, 'public'),
+    expectedColumns: { visibility: 'public' },
+  },
+  {
+    method: 'completeTournament',
+    write: (repo: SupabaseRepository) => repo.completeTournament(TOURNAMENT_ID),
+    expectedColumns: { status: 'completed' },
+  },
+])('SupabaseRepository — $method', ({ write, expectedColumns }) => {
+  it('sends only its own column and targets the row by id', async () => {
     const chain = makeChainWithResult({ data: null, error: null, count: 1 })
     const { repo, from } = makeRepoWithChain(chain)
 
-    await repo.updateTournament(makeTournamentDomain())
+    await write(repo)
 
     expect(from).toHaveBeenCalledWith('tournaments')
-    expect(chain.update).toHaveBeenCalledWith(
-      expect.objectContaining({
-        name: 'Tournoi',
-        status: 'draft',
-        visibility: 'private',
-      }),
-      { count: 'exact' },
-    )
+    expect(chain.update).toHaveBeenCalledTimes(1)
+    expect(chain.update).toHaveBeenCalledWith(expectedColumns, { count: 'exact' })
     expect(chain.eq).toHaveBeenCalledWith('id', TOURNAMENT_ID)
-    // Colonnes immutables / pilotées par la DB jamais émises.
-    const updatePayload = chain.update.mock.calls[0]![0] as Record<string, unknown>
-    expect(updatePayload).not.toHaveProperty('id')
-    expect(updatePayload).not.toHaveProperty('owner_id')
-    expect(updatePayload).not.toHaveProperty('format')
-    expect(updatePayload).not.toHaveProperty('completed_at')
   })
 
   it('throws when Supabase returns an error', async () => {
     const chain = makeChainWithResult({ data: null, error: { message: 'update failed' } })
     const { repo } = makeRepoWithChain(chain)
 
-    await expect(repo.updateTournament(makeTournamentDomain())).rejects.toThrow('update failed')
+    await expect(write(repo)).rejects.toThrow('update failed')
   })
-
-  it.each(['tournament_started', 'tournament_completed'])(
-    'reports the lifecycle refusal %s as WriteRefusedError(update_refused), never as a raw code',
-    async (lifecycleCode) => {
-      const chain = makeChainWithResult({
-        data: null,
-        error: { message: lifecycleCode, code: 'P0001' },
-      })
-      const { repo } = makeRepoWithChain(chain)
-
-      const refusal = repo.updateTournament(makeTournamentDomain())
-      await expect(refusal).rejects.toBeInstanceOf(WriteRefusedError)
-      await expect(refusal).rejects.toMatchObject({ code: 'update_refused' })
-    },
-  )
 
   // Une règle d'accès qui refuse ne lève pas : la base répond « succès,
-  // zéro ligne ». Le dépôt le rapporte en refus typé, jamais en succès.
-  it('throws WriteRefusedError(update_refused) when no row was affected', async () => {
-    const chain = makeChainWithResult({ data: null, error: null, count: 0 })
+  // zéro ligne ». Un compte absent n'est pas non plus un signal de succès.
+  it.each([0, null])('throws WriteRefusedError(update_refused) when the row count is %s', async (count) => {
+    const chain = makeChainWithResult({ data: null, error: null, count })
     const { repo } = makeRepoWithChain(chain)
 
-    const refusal = repo.updateTournament(makeTournamentDomain())
-    await expect(refusal).rejects.toBeInstanceOf(WriteRefusedError)
-    await expect(refusal).rejects.toMatchObject({ code: 'update_refused' })
-  })
-
-  it('throws WriteRefusedError when the row count is missing (no success signal)', async () => {
-    const chain = makeChainWithResult({ data: null, error: null, count: null })
-    const { repo } = makeRepoWithChain(chain)
-
-    const refusal = repo.updateTournament(makeTournamentDomain())
+    const refusal = write(repo)
     await expect(refusal).rejects.toBeInstanceOf(WriteRefusedError)
     await expect(refusal).rejects.toMatchObject({ code: 'update_refused' })
   })

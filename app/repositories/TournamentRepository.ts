@@ -12,6 +12,7 @@ import type {
   Tournament,
   TournamentMatch,
   TournamentMember,
+  TournamentVisibility,
   UserProfileBundle,
 } from '../types'
 
@@ -52,7 +53,11 @@ export interface TournamentRepository {
   getAllTournaments(): Promise<Tournament[]>
   getTournamentById(id: string): Promise<Tournament | undefined>
   createTournament(tournament: Tournament): Promise<void>
-  updateTournament(tournament: Tournament): Promise<void>
+  // Une écriture par intention, limitée à sa colonne : renvoyer le tournoi
+  // entier depuis un écran périmé réécrirait un statut ancien (un tournoi
+  // Terminé serait rouvert).
+  updateTournamentVisibility(id: string, visibility: TournamentVisibility): Promise<void>
+  completeTournament(id: string): Promise<void>
   deleteTournament(id: string): Promise<void>
   // Démarre un brouillon : passe le tournoi en cours ET insère le lot de
   // matchs en une seule transaction (RPC start_tournament, tout ou rien).
