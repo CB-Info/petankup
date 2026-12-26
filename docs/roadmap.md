@@ -88,21 +88,22 @@ Chantier transversal, livré en six lots. Relation mutuelle et ses cinq actions 
 
 ### Horizon 3 — Ouverture à tous les joueurs, en avril 2027
 
-Décision de Clément du 2026-12-26 : ouvrir à tout le monde dès avril, sans phase réservée aux amis. Les sept chantiers sont donc tous nécessaires avant l'ouverture. Les mois sont des repères. Un chantier à la fois, et chacun est cadré avant d'être codé.
+Décision de Clément du 2026-12-26 : ouvrir à tout le monde dès avril, sans phase réservée aux amis. Les huit chantiers sont donc tous nécessaires avant l'ouverture. Les mois sont des repères. Un chantier à la fois, et chacun est cadré avant d'être codé.
 
 | # | Chantier | Repère | C'est fini quand |
 | - | -------- | ------ | ---------------- |
 | 1 | **Faire entrer tout le monde** : connexion par email ouverte à toutes les adresses (nom de domaine requis), retour au lien d'origine après connexion | Janvier | Un nouveau joueur reçoit le lien d'un tournoi, se connecte par email et arrive sur ce tournoi |
 | 2 | **Corriger une erreur d'organisation** : modifier les infos d'un tournoi, supprimer un tournoi lancé, rouvrir un tournoi terminé | Janvier | Les trois actions se font depuis l'application |
-| 3 | **Suivre un tournoi en direct** : scores mis à jour sans recharger, tournoi public consultable sans compte par lien ou QR code | Février | Un score saisi sur un téléphone apparaît seul sur un autre, non connecté |
-| 4 | **Protéger les joueurs** : accord avant d'être inscrit à une partie, blocage, revue de ce que montre un profil public | Février | Les points R3 à R6 et les statistiques auto-déclarées sont tranchés, et les remèdes retenus sont livrés |
-| 5 | **Être en règle** : conditions d'utilisation, page sur les données personnelles, suppression de son compte | Mars | L'écran de connexion mène à de vraies conditions, et un compte se supprime depuis l'application |
-| 6 | **Accueillir un nouveau venu** : premier écran et premiers pas pour quelqu'un qui ne connaît pas Pétankup | Mars | Une personne qui découvre l'application crée un tournoi sans aide |
-| 7 | **Répéter en conditions réelles** : un vrai tournoi, dehors, sur plusieurs téléphones | Fin mars | Le tournoi va jusqu'au podium sans intervention en base |
+| 3 | **Un format plus court** : un tournoi à 12 équipes doit tenir dans une journée, avec un nombre de matchs raisonnable par équipe | Février | Un tournoi de 12 équipes se joue jusqu'au podium sans que toutes les équipes se rencontrent |
+| 4 | **Suivre un tournoi en direct** : scores mis à jour sans recharger, tournoi public consultable sans compte par lien ou QR code | Février | Un score saisi sur un téléphone apparaît seul sur un autre, non connecté |
+| 5 | **Protéger les joueurs** : accord avant d'être inscrit à une partie, blocage, revue de ce que montre un profil public | Février | Les points R3 à R6 et les statistiques auto-déclarées sont tranchés, et les remèdes retenus sont livrés |
+| 6 | **Être en règle** : conditions d'utilisation, page sur les données personnelles, suppression de son compte | Mars | L'écran de connexion mène à de vraies conditions, et un compte se supprime depuis l'application |
+| 7 | **Accueillir un nouveau venu** : premier écran et premiers pas pour quelqu'un qui ne connaît pas Pétankup | Mars | Une personne qui découvre l'application crée un tournoi sans aide |
+| 8 | **Répéter en conditions réelles** : un vrai tournoi, dehors, sur plusieurs téléphones | Fin mars | Le tournoi va jusqu'au podium sans intervention en base |
 
 **Avant d'annoncer l'ouverture**, vérifier les quotas et le coût de l'hébergement : sur l'offre gratuite, Supabase met en pause un projet peu actif pendant 7 jours.
 
-**À trancher au chantier 4 :**
+**À trancher au chantier 5 :**
 
 - **R3 — Enrôlement sans consentement** : on peut désigner un compte comme participant sans son accord. Un match libre naît terminé, donc une invitation au cas par cas ne convient pas ; la liste d'amis peut donner l'accord en amont.
 - **R4 — Insistance possible** : sans blocage et avec un refus qui autorise à redemander, rien n'empêche de solliciter indéfiniment.
@@ -110,7 +111,7 @@ Décision de Clément du 2026-12-26 : ouvrir à tout le monde dès avril, sans p
 - **R6 — Objets publics** : le journal d'un profil privé reste partiellement reconstructible via les tournois et matchs publics où il figure.
 - **Statistiques auto-déclarées** : pas de confirmation de l'adversaire sur un match libre.
 
-**Décision ouverte — un format plus court.** À 8 équipes, le championnat donne 28 matchs en 7 manches. Si les tournois visés dépassent souvent 6 équipes, un format à nombre de manches limité entre dans cet horizon. Cela modifierait la règle « round-robin uniquement » : accord de Clément requis.
+**Pourquoi un format plus court.** Le dernier tournoi de Clément réunissait 12 doublettes. Le championnat donnerait 66 matchs en 11 manches, soit 11 matchs par équipe. Le format précis reste à choisir par Clément. Ce chantier fera évoluer la règle « round-robin uniquement » de `CLAUDE.md` et la garde en base qui exige toutes les paires au lancement ; le championnat reste disponible pour les petits groupes.
 
 **Utile, si le temps le permet** : gérer l'abandon d'une équipe (aujourd'hui, il faut saisir un score pour chacun de ses matchs) · choisir un ami directement dans une équipe · installer l'application sur l'écran d'accueil · ne plus afficher de message en anglais quand le réseau tombe.
 
@@ -142,4 +143,4 @@ Gamification · scoring mène par mène · header collant et couleur sous la bar
 
 1. **Dispersion** (développeur solo, vision large) → un horizon actif, un ticket actif.
 2. **Construire avant de spécifier** → toute nouvelle capacité passe par une spec avant migration.
-3. **Sous-estimer l'ouverture publique** → les chantiers 4 et 5 ne se coupent pas pour tenir la date ; si le temps manque, c'est l'ouverture qui recule.
+3. **Sous-estimer l'ouverture publique** → les chantiers 5 et 6 ne se coupent pas pour tenir la date ; si le temps manque, c'est l'ouverture qui recule.
