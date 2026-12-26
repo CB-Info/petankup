@@ -554,7 +554,7 @@ PAS pour la concision ni pour la performance d'écriture.
 - Autres formats de tournoi (élimination directe seule,
   double-élimination)
 - Statistiques avancées de confrontation, duos préférés, ELO (V2+)
-- Gamification au-delà de l'élément unique prévu dans `docs/roadmap.md`
-  (Horizon 3)
-- Export PDF, partage social
+- Gamification au-delà du podium animé à partager (`docs/roadmap.md`,
+  Horizon 3)
+- Export PDF, partage social au-delà de l'image du podium
 - Chat, notifications push
