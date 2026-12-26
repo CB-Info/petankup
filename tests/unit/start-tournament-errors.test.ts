@@ -10,8 +10,12 @@ const ALL_CODES: StartTournamentErrorCode[] = [
   'not_authenticated',
   'not_owner',
   'tournament_not_draft',
+  'wrong_tournament_format',
   'not_enough_teams',
   'matches_already_generated',
+  'invalid_bracket_size',
+  'invalid_pools',
+  'incomplete_pools',
   'invalid_matches',
   'incomplete_matches',
   'unknown',
@@ -56,21 +60,26 @@ describe('parseStartTournamentErrorCode', () => {
 
 describe('startTournamentErrorMessage', () => {
   it.each(ALL_CODES)('gives "%s" a French message that never contains the raw code', (code) => {
-    const message = startTournamentErrorMessage(code)
-    expect(message.length).toBeGreaterThan(0)
-    expect(message).not.toContain(code)
-    expect(message).not.toContain('_')
-    expect(message).not.toMatch(/error|row|rpc|sql/i)
+    for (const format of ['round_robin', 'pools'] as const) {
+      const message = startTournamentErrorMessage(code, format)
+      expect(message.length).toBeGreaterThan(0)
+      expect(message).not.toContain(code)
+      expect(message).not.toContain('_')
+      expect(message).not.toMatch(/error|row|rpc|sql/i)
+    }
   })
 
-  it('states the two-team rule', () => {
-    expect(startTournamentErrorMessage('not_enough_teams')).toBe(
+  it('states the minimum team count of the format', () => {
+    expect(startTournamentErrorMessage('not_enough_teams', 'round_robin')).toBe(
       'Il faut au moins deux équipes pour lancer le tournoi.',
+    )
+    expect(startTournamentErrorMessage('not_enough_teams', 'pools')).toBe(
+      'Il faut au moins 6 équipes pour lancer un tournoi en poules.',
     )
   })
 
   it('says the tournament was already started, whether it is in progress or completed', () => {
-    expect(startTournamentErrorMessage('tournament_not_draft')).toBe('Ce tournoi a déjà été lancé.')
+    expect(startTournamentErrorMessage('tournament_not_draft', 'round_robin')).toBe('Ce tournoi a déjà été lancé.')
   })
 })
 
@@ -81,8 +90,12 @@ describe('startTournamentErrorMeansStaleScreen', () => {
     not_authenticated: false,
     not_owner: false,
     tournament_not_draft: true,
+    wrong_tournament_format: true,
     not_enough_teams: true,
     matches_already_generated: true,
+    invalid_bracket_size: true,
+    invalid_pools: true,
+    incomplete_pools: true,
     invalid_matches: false,
     incomplete_matches: true,
     unknown: false,
@@ -95,15 +108,19 @@ describe('startTournamentErrorMeansStaleScreen', () => {
     },
   )
 
-  it('reloads on exactly the four codes that mean the screen is lying', () => {
+  it('reloads on exactly the codes that mean the screen is lying', () => {
     // not_owner dit qu'on n'a pas le droit, pas que l'écran est périmé ;
     // invalid_matches couvre plusieurs causes dont un lot mal formé, où
     // recharger n'a aucun sens.
     const reloadingCodes = ALL_CODES.filter(startTournamentErrorMeansStaleScreen)
     expect(reloadingCodes).toEqual([
       'tournament_not_draft',
+      'wrong_tournament_format',
       'not_enough_teams',
       'matches_already_generated',
+      'invalid_bracket_size',
+      'invalid_pools',
+      'incomplete_pools',
       'incomplete_matches',
     ])
   })

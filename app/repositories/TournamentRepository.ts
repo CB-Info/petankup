@@ -5,6 +5,7 @@ import type {
   FriendshipBundle,
   FriendshipRequestOutcome,
   MyProfile,
+  Pool,
   Profile,
   ProfileViewpoint,
   ProfileVisibility,
@@ -66,6 +67,17 @@ export interface TournamentRepository {
   // tournoi, pas de paire ni d'id en double, manche ≥ 1 — aucun contrôle de
   // complétude) et refuse en StartTournamentError typée.
   startTournament(tournamentId: string, matches: TournamentMatch[]): Promise<void>
+  // Même contrat pour un tournoi en poules (RPC start_pool_tournament) : la
+  // taille du tableau final, le tirage et les matchs de poule partent
+  // ensemble. Le tirage est fait par l'application (drawPools).
+  startPoolTournament(
+    tournamentId: string,
+    pools: Pool[],
+    finalBracketSize: number,
+    poolMatches: TournamentMatch[],
+  ): Promise<void>
+  // Le tirage enregistré ; vide pour un championnat ou un brouillon.
+  getPoolsByTournament(tournamentId: string): Promise<Pool[]>
 
   getTeamsByTournament(tournamentId: string): Promise<Team[]>
   createTeam(

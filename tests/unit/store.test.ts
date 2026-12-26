@@ -145,6 +145,7 @@ function createMockRepository(): TournamentRepository {
   let teams: Team[] = []
   let matches: TournamentMatch[] = []
   let tournamentMembers: TournamentMember[] = []
+  const poolsByTournamentId = new Map<string, Pool[]>()
 
   function upsertById<T extends { id: string }>(items: T[], itemToUpsert: T): T[] {
     const existingIndex = items.findIndex(existing => existing.id === itemToUpsert.id)
@@ -199,6 +200,16 @@ function createMockRepository(): TournamentRepository {
         matches = upsertById(matches, matchToSave)
       }
     },
+    startPoolTournament: async (tournamentId, pools, finalBracketSize, poolMatches) => {
+      tournaments = tournaments.map(tournament =>
+        tournament.id === tournamentId
+          ? { ...tournament, status: 'in_progress', finalBracketSize }
+          : tournament,
+      )
+      poolsByTournamentId.set(tournamentId, pools)
+      matches = [...matches, ...poolMatches]
+    },
+    getPoolsByTournament: async tournamentId => poolsByTournamentId.get(tournamentId) ?? [],
 
     getTeamsByTournament: async tournamentId => teams.filter(team => team.tournamentId === tournamentId),
     createTeam: async (tournamentId, name, players) => {
@@ -592,6 +603,88 @@ describe('useTournamentStore — matches', () => {
     expect(unchangedMatch.status).toBe('pending')
     expect(unchangedMatch.scoreA).toBeNull()
     expect(unchangedMatch.scoreB).toBeNull()
+  })
+})
+
+describe('useTournamentStore — tournoi en poules', () => {
+  async function setupPoolDraftWithTwelveTeams() {
+    const store = useTournamentStore()
+    const created = await store.createTournament({
+      name: 'Tournoi en poules',
+      date: NOW,
+      format: 'pools',
+    })
+    await store.loadTournament(created.id)
+    for (let teamNumber = 1; teamNumber <= 12; teamNumber++) {
+      await store.addTeam({
+        name: `Équipe ${teamNumber}`,
+        players: [{ userId: null, displayName: `Joueur ${teamNumber}` }],
+      })
+    }
+    return { store, tournamentId: created.id }
+  }
+
+  it('startPoolTournament: 12 teams → 3 pools of 4 and 18 pool matches, sent in one call', async () => {
+    const { store, tournamentId } = await setupPoolDraftWithTwelveTeams()
+    const startPoolTournamentSpy = vi.spyOn(mockRepositoryRef.current!, 'startPoolTournament')
+
+    await store.startPoolTournament(8)
+
+    expect(startPoolTournamentSpy).toHaveBeenCalledTimes(1)
+    expect(startPoolTournamentSpy)
+      .toHaveBeenCalledWith(tournamentId, store.pools, 8, store.matches)
+    expect(store.pools.map(pool => pool.teamIds.length)).toEqual([4, 4, 4])
+    expect(new Set(store.pools.flatMap(pool => pool.teamIds)))
+      .toEqual(new Set(store.teams.map(team => team.id)))
+    expect(store.matches).toHaveLength(18)
+    expect(store.matches.every(match => match.stage === 'pool')).toBe(true)
+    expect(store.currentTournament).toMatchObject({ status: 'in_progress', finalBracketSize: 8 })
+    expect(store.tournaments[0]).toMatchObject({ status: 'in_progress', finalBracketSize: 8 })
+  })
+
+  it('startPoolTournament: a refusal leaves the draft untouched, without a draw', async () => {
+    const { store } = await setupPoolDraftWithTwelveTeams()
+    vi.spyOn(mockRepositoryRef.current!, 'startPoolTournament').mockRejectedValue(
+      new StartTournamentError('incomplete_pools'),
+    )
+
+    await expect(store.startPoolTournament(8)).rejects.toMatchObject({ code: 'incomplete_pools' })
+
+    expect(store.pools).toEqual([])
+    expect(store.matches).toEqual([])
+    expect(store.currentTournament?.status).toBe('draft')
+    expect(store.currentTournament?.finalBracketSize).toBeUndefined()
+    expect(store.isLoading).toBe(false)
+  })
+
+  it('loadTournament: reads the draw back once started, and forgets it on another tournament', async () => {
+    const { store, tournamentId } = await setupPoolDraftWithTwelveTeams()
+    await store.startPoolTournament(8)
+    const drawnPools = store.pools
+
+    await store.loadTournament(tournamentId)
+    expect(store.pools).toEqual(drawnPools)
+
+    const championship = await store.createTournament({
+      name: 'Championnat',
+      date: NOW,
+      format: 'round_robin',
+    })
+    await store.loadTournament(championship.id)
+    expect(store.pools).toEqual([])
+  })
+
+  it('loadTournament: asks for no draw on a draft or a championship', async () => {
+    const getPoolsSpy = vi.spyOn(mockRepositoryRef.current!, 'getPoolsByTournament')
+    const { store } = await setupPoolDraftWithTwelveTeams()
+    const championship = await store.createTournament({
+      name: 'Championnat',
+      date: NOW,
+      format: 'round_robin',
+    })
+    await store.loadTournament(championship.id)
+
+    expect(getPoolsSpy).not.toHaveBeenCalled()
   })
 })
 

@@ -69,12 +69,11 @@ function standingsAfterPoolsOf(vector: PoolTournamentVector): PoolStanding[] {
   }))
   const teams = vector.pools.flat().map(makeTeam)
   const playedMatches = generatePoolMatches(pools, teams, TOURNAMENT_ID, NOW)
-    .flatMap(({ matches }, poolIndex) =>
-      matches.map((match) => {
-        const [strongestTeamId] = [match.teamAId, match.teamBId].toSorted()
-        return playMatch(match, strongestTeamId!, vector.loserScoreByPool[poolIndex]!)
-      }),
-    )
+    .map((match) => {
+      const [strongestTeamId] = [match.teamAId, match.teamBId].toSorted()
+      const loserScore = vector.loserScoreByPool[match.poolNumber! - 1]!
+      return playMatch(match, strongestTeamId!, loserScore)
+    })
   return rankTeamsAfterPools(pools, teams, playedMatches)
 }
 
@@ -185,7 +184,6 @@ describe('tournois au hasard, de 6 à 32 équipes', () => {
         const teams = Array.from({ length: teamCount }, (_, index) => makeTeam(`team-${index}`))
         const pools = drawPools(teams.map((team) => team.id), random)
         const poolMatches = generatePoolMatches(pools, teams, TOURNAMENT_ID, NOW)
-          .flatMap(({ matches }) => matches)
           .map((match) =>
             playMatch(
               match,

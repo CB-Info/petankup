@@ -1,6 +1,5 @@
 import type {
   Pool,
-  PoolMatches,
   PoolStanding,
   Ranking,
   Team,
@@ -110,15 +109,18 @@ export function generatePoolMatches(
   teams: Team[],
   tournamentId: string,
   now: string,
-): PoolMatches[] {
-  return pools.map((pool) => ({
-    poolNumber: pool.poolNumber,
-    matches: generateRoundRobinMatches(
+): TournamentMatch[] {
+  return pools.flatMap((pool) =>
+    generateRoundRobinMatches(
       selectTeamsOfPool(pool, teams),
       tournamentId,
       now,
-    ),
-  }));
+    ).map((match) => ({
+      ...match,
+      stage: "pool" as const,
+      poolNumber: pool.poolNumber,
+    })),
+  );
 }
 
 function selectTeamsOfPool(pool: Pool, teams: Team[]): Team[] {

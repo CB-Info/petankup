@@ -61,6 +61,8 @@ function buildPendingMatch(
     winnerId: null,
     status: "pending",
     roundNumber,
+    stage: "round_robin",
+    poolNumber: null,
     createdAt: now,
     updatedAt: now,
   };

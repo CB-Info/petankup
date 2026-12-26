@@ -1,6 +1,9 @@
-export type TournamentFormat = "round_robin";
+export type TournamentFormat = "round_robin" | "pools";
 export type TournamentStatus = "draft" | "in_progress" | "completed";
 export type TournamentVisibility = "private" | "public";
+// Phase d'un match : championnat, poule ou phase finale. Enregistrée en base,
+// jamais déduite du numéro de manche.
+export type TournamentMatchStage = "round_robin" | "pool" | "final_phase";
 export type MatchStatus = "pending" | "completed";
 export type ScoreValidationResult = { valid: boolean; error?: string };
 
@@ -11,6 +14,9 @@ export interface Tournament {
   location?: string;
   description?: string;
   format: TournamentFormat;
+  // Nombre d'équipes du tableau final (4, 8, 16…), fixé au lancement d'un
+  // tournoi en poules. Absent d'un championnat et d'un brouillon.
+  finalBracketSize?: number;
   status: TournamentStatus;
   visibility: TournamentVisibility;
   ownerId: string;
@@ -52,6 +58,9 @@ export interface TournamentMatch {
   winnerId: string | null;
   status: MatchStatus;
   roundNumber: number;
+  stage: TournamentMatchStage;
+  // Renseigné pour un match de poule, null pour tous les autres.
+  poolNumber: number | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -74,11 +83,6 @@ export interface Ranking {
 export interface Pool {
   poolNumber: number;
   teamIds: string[];
-}
-
-export interface PoolMatches {
-  poolNumber: number;
-  matches: TournamentMatch[];
 }
 
 // Bilan d'une équipe à l'issue des poules.
@@ -394,8 +398,12 @@ export type StartTournamentErrorCode =
   | "not_authenticated"
   | "not_owner"
   | "tournament_not_draft"
+  | "wrong_tournament_format"
   | "not_enough_teams"
   | "matches_already_generated"
+  | "invalid_bracket_size"
+  | "invalid_pools"
+  | "incomplete_pools"
   | "invalid_matches"
   | "incomplete_matches"
   | "unknown";

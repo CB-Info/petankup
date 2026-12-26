@@ -16,6 +16,7 @@ import {
   mapMatchDomainToStartPayload,
   mapMatchDomainToUpdate,
   mapMatchRowToDomain,
+  mapPoolTeamRowsToDomain,
   mapMyProfileRowToDomain,
   mapProfileRowToDomain,
   mapTeamPlayerRowToDomain,
@@ -66,6 +67,7 @@ describe('mapTournamentRowToDomain', () => {
       created_at: NOW,
       updated_at: NOW,
       completed_at: null,
+      final_bracket_size: null,
     }
 
     expect(mapTournamentRowToDomain(row)).toEqual<Tournament>({
@@ -97,6 +99,7 @@ describe('mapTournamentRowToDomain', () => {
       created_at: NOW,
       updated_at: NOW,
       completed_at: null,
+      final_bracket_size: null,
     }
 
     const tournament = mapTournamentRowToDomain(row)
@@ -118,9 +121,32 @@ describe('mapTournamentRowToDomain', () => {
       created_at: NOW,
       updated_at: NOW,
       completed_at: null,
+      final_bracket_size: null,
     }
 
     expect(mapTournamentRowToDomain(row).visibility).toBe('public')
+  })
+})
+
+describe('mapTournamentRowToDomain — tournoi en poules', () => {
+  it('keeps the format and the final bracket size', () => {
+    const row: TournamentRow = {
+      id: TOURNAMENT_ID,
+      name: 'Tournoi en poules',
+      date: '2026-05-10',
+      location: null,
+      description: null,
+      format: 'pools',
+      status: 'in_progress',
+      visibility: 'private',
+      owner_id: OWNER_ID,
+      created_at: NOW,
+      updated_at: NOW,
+      completed_at: null,
+      final_bracket_size: 8,
+    }
+
+    expect(mapTournamentRowToDomain(row)).toMatchObject({ format: 'pools', finalBracketSize: 8 })
   })
 })
 
@@ -311,6 +337,11 @@ describe('mapMatchRowToDomain', () => {
       winner_id: TEAM_A_ID,
       status: 'completed',
       round_number: 2,
+      stage: 'round_robin',
+      pool_number: null,
+      teams_in_round: null,
+      bracket_position: null,
+      is_third_place_match: null,
       created_at: NOW,
       updated_at: NOW,
     }
@@ -325,6 +356,8 @@ describe('mapMatchRowToDomain', () => {
       winnerId: TEAM_A_ID,
       status: 'completed',
       roundNumber: 2,
+      stage: 'round_robin',
+      poolNumber: null,
       createdAt: NOW,
       updatedAt: NOW,
     })
@@ -341,6 +374,11 @@ describe('mapMatchRowToDomain', () => {
       winner_id: null,
       status: 'pending',
       round_number: 1,
+      stage: 'round_robin',
+      pool_number: null,
+      teams_in_round: null,
+      bracket_position: null,
+      is_third_place_match: null,
       created_at: NOW,
       updated_at: NOW,
     }
@@ -350,6 +388,58 @@ describe('mapMatchRowToDomain', () => {
     expect(match.scoreB).toBeNull()
     expect(match.winnerId).toBeNull()
     expect(match.status).toBe('pending')
+  })
+})
+
+describe('mapMatchRowToDomain — match de poule', () => {
+  it('keeps the stage and the pool number', () => {
+    const row: MatchRow = {
+      id: MATCH_ID,
+      tournament_id: TOURNAMENT_ID,
+      team_a_id: TEAM_A_ID,
+      team_b_id: TEAM_B_ID,
+      score_a: null,
+      score_b: null,
+      winner_id: null,
+      status: 'pending',
+      round_number: 1,
+      stage: 'pool',
+      pool_number: 2,
+      teams_in_round: null,
+      bracket_position: null,
+      is_third_place_match: null,
+      created_at: NOW,
+      updated_at: NOW,
+    }
+
+    expect(mapMatchRowToDomain(row)).toMatchObject({ stage: 'pool', poolNumber: 2 })
+  })
+})
+
+describe('mapPoolTeamRowsToDomain', () => {
+  it('groups teams by pool, in draw order, whatever the order of the rows', () => {
+    const makeRow = (teamId: string, poolNumber: number, drawPosition: number) => ({
+      team_id: teamId,
+      tournament_id: TOURNAMENT_ID,
+      pool_number: poolNumber,
+      draw_position: drawPosition,
+    })
+
+    expect(mapPoolTeamRowsToDomain([
+      makeRow('e', 2, 5),
+      makeRow('b', 1, 2),
+      makeRow('d', 2, 4),
+      makeRow('a', 1, 3),
+      makeRow('c', 1, 1),
+      makeRow('f', 2, 6),
+    ])).toEqual([
+      { poolNumber: 1, teamIds: ['c', 'b', 'a'] },
+      { poolNumber: 2, teamIds: ['d', 'e', 'f'] },
+    ])
+  })
+
+  it('returns no pool when there is no draw', () => {
+    expect(mapPoolTeamRowsToDomain([])).toEqual([])
   })
 })
 
@@ -365,6 +455,8 @@ describe('mapMatchDomainToStartPayload', () => {
       winnerId: null,
       status: 'pending',
       roundNumber: 1,
+      stage: 'round_robin',
+      poolNumber: null,
       createdAt: NOW,
       updatedAt: NOW,
     }
@@ -391,6 +483,8 @@ describe('mapMatchDomainToStartPayload', () => {
       winnerId: TEAM_A_ID,
       status: 'completed',
       roundNumber: 2,
+      stage: 'round_robin',
+      poolNumber: null,
       createdAt: NOW,
       updatedAt: NOW,
     }
@@ -896,6 +990,8 @@ describe('mapMatchDomainToUpdate', () => {
     winnerId: TEAM_A_ID,
     status: 'completed',
     roundNumber: 1,
+    stage: 'round_robin',
+    poolNumber: null,
     createdAt: NOW,
     updatedAt: NOW,
   }
