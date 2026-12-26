@@ -682,7 +682,8 @@ Synthèse :
 - **Horizon 4 — Clubs & associations** : entité organisation,
   multi-organisateurs.
 
-Sans dates ni engagements de calendrier.
+L'Horizon 3 vise la saison qui commence en avril-mai 2027 ; les autres
+horizons n'ont pas de date.
 
 ### Réalisé
 
