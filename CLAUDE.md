@@ -379,9 +379,10 @@ base restent le filet, jamais la première ligne :
   toutes les paires d'équipes (`incomplete_matches`) — elle vérifie, elle
   ne recalcule pas. Côté application, `incomplete_matches` est traduit et
   recharge le tournoi.
-- **Poules, côté base** (migration `20261226120100_start_pool_tournament`,
-  aucun écran à ce jour) : un tournoi au format `pools` se lance par la RPC
-  `start_pool_tournament`, qui enregistre la taille du tableau final, le
+- **Poules** (migration `20261226120100_start_pool_tournament`) : le format
+  n'est proposé à la création que lorsque l'application tourne en local
+  (`import.meta.dev`), tant que la phase finale n'a pas d'écran. Un tournoi
+  au format `pools` se lance par la RPC `start_pool_tournament`, qui enregistre la taille du tableau final, le
   tirage (`tournament_pool_teams`, lecture seule pour le client) et les
   matchs de poule. `start_tournament` le refuse.
 - **Phase finale, côté base** (migration `20261226150000_final_phase`, aucun

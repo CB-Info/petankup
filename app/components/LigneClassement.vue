@@ -12,6 +12,8 @@ const props = defineProps<{
   wins: number;
   losses: number;
   diff: number;
+  /** Équipe qualifiée pour la phase finale (classement de poule). */
+  isQualified?: boolean;
 }>();
 
 const isLeader = computed(() => props.rank === 1);
@@ -71,12 +73,21 @@ const diffClass = computed(() => {
       <BouleAvatar :tone="tone" :size="32" />
     </span>
 
-    <h3
-      class="min-w-0 flex-1 truncate font-disp text-[15px] font-bold tracking-[-0.01em]"
-      :class="isLeader ? 'text-(--pk-navy)' : 'text-(--pk-ink)'"
-    >
-      {{ teamName }}
-    </h3>
+    <div class="min-w-0 flex-1">
+      <h3
+        class="truncate font-disp text-[15px] font-bold tracking-[-0.01em]"
+        :class="isLeader ? 'text-(--pk-navy)' : 'text-(--pk-ink)'"
+      >
+        {{ teamName }}
+      </h3>
+      <p
+        v-if="isQualified"
+        class="font-sans text-sm font-semibold"
+        :class="isLeader ? 'text-(--pk-navy)' : 'text-success'"
+      >
+        Qualifiée
+      </p>
+    </div>
 
     <span
       class="w-7 text-center font-num text-base font-bold"
