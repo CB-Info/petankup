@@ -33,11 +33,20 @@ export default defineNuxtConfig({
     // Mais createClient sans override force flowType: 'implicit' → on
     // override explicitement pour conserver PKCE.
     //
-    // Les autres options Supabase (redirect, redirectOptions.login,
-    // redirectOptions.callback, redirectOptions.exclude) sont laissées
-    // implicites : leurs defaults (true, '/login', '/confirm', []) matchent
-    // exactement notre conf.
+    // `redirect` et `redirectOptions.exclude` sont laissées implicites :
+    // leurs defaults (true, []) conviennent. `login` et `callback` gardent
+    // leurs valeurs par défaut, mais le typage du module les exige dès
+    // qu'on précise `redirectOptions`.
+    //
+    // saveRedirectToCookie : quand un visiteur non connecté ouvre une page,
+    // le module retient son adresse avant de l'envoyer sur /login. Les pages
+    // /login et /confirm l'y ramènent une fois connecté.
     useSsrCookies: false,
+    redirectOptions: {
+      login: "/login",
+      callback: "/confirm",
+      saveRedirectToCookie: true,
+    },
     clientOptions: {
       auth: {
         flowType: "pkce",

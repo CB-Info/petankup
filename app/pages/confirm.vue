@@ -21,6 +21,7 @@ definePageMeta({ layout: false });
 
 const session = useSupabaseSession();
 const client = useSupabaseClient();
+const { takePathAfterLogin } = usePathAfterLogin();
 
 type PageState = "loading" | "error";
 const pageState = ref<PageState>("loading");
@@ -58,7 +59,7 @@ onMounted(async () => {
 watch(
   session,
   (currentSession) => {
-    if (currentSession) navigateTo("/", { replace: true });
+    if (currentSession) navigateTo(takePathAfterLogin(), { replace: true });
   },
   { immediate: true },
 );

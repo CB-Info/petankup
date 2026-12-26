@@ -23,12 +23,15 @@ const state = reactive({ email: "" });
 const isSubmitting = ref(false);
 const linkSent = ref(false);
 
+const { takePathAfterLogin } = usePathAfterLogin();
+
 // Si l'utilisateur est déjà authentifié (ex : il revient sur /login après
-// connexion), redirection automatique vers la home.
+// connexion), redirection automatique vers la page qu'il voulait ouvrir,
+// ou vers l'accueil.
 watch(
   session,
   (currentSession) => {
-    if (currentSession) navigateTo("/");
+    if (currentSession) navigateTo(takePathAfterLogin());
   },
   { immediate: true },
 );

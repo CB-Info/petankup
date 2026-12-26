@@ -95,7 +95,7 @@ Décision de Clément du 2026-12-26 : ouvrir à tout le monde dès avril, sans p
 | # | Chantier | Repère | C'est fini quand |
 | - | -------- | ------ | ---------------- |
 | 1 | **Poules puis phase finale** : un second format, qui s'ajoute au championnat sans le remplacer : l'organisateur choisit l'un ou l'autre à la création. Un tournoi à 12 équipes tient alors dans une journée | Janvier | Un tournoi de 12 équipes se joue des poules à la finale, jusqu'au podium |
-| 2 | **Faire entrer tout le monde** : connexion par email ouverte à toutes les adresses (nom de domaine requis), retour au lien d'origine après connexion | Janvier | Un nouveau joueur reçoit le lien d'un tournoi, se connecte par email et arrive sur ce tournoi |
+| 2 | **Faire entrer tout le monde** : connexion avec Google, retour au lien d'origine après connexion | Janvier | Un nouveau joueur reçoit le lien d'un tournoi, se connecte avec Google et arrive sur ce tournoi |
 | 3 | **Corriger une erreur d'organisation** : modifier les infos d'un tournoi, supprimer un tournoi lancé, rouvrir un tournoi terminé | Février | Les trois actions se font depuis l'application |
 | 4 | **Suivre un tournoi en direct** : scores mis à jour sans recharger, tournoi public consultable sans compte par lien ou QR code | Février | Un score saisi sur un téléphone apparaît seul sur un autre, non connecté |
 | 5 | **Protéger les joueurs** : accord avant d'être inscrit à une partie, blocage, revue de ce que montre un profil public | Février | Les points R3 à R6 et les statistiques auto-déclarées sont tranchés, et les remèdes retenus sont livrés |
@@ -119,6 +119,8 @@ Décision de Clément du 2026-12-26 : ouvrir à tout le monde dès avril, sans p
 **Pourquoi un seul élément de gamification.** Neuf chantiers en trois mois sont déjà serrés. Clément a choisi le podium animé à partager, plutôt que des trophées sur le profil : il touche tous les participants, même sans compte, et chaque image fait connaître l'application. Le bouton « Partager » existe déjà sur la page de résultats, mais il est inactif. Les trophées et la suite de la gamification viennent après la saison.
 
 **Utile, si le temps le permet** : gérer l'abandon d'une équipe (aujourd'hui, il faut saisir un score pour chacun de ses matchs) · choisir un ami directement dans une équipe · installer l'application sur l'écran d'accueil · ne plus afficher de message en anglais quand le réseau tombe.
+
+**Reporté, sans date** (Clément, 2026-12-26) : la connexion par email ouverte à toutes les adresses. Elle demande un nom de domaine, et la connexion Google suffit pour l'instant. Le champ email reste affiché, par choix, en attendant ; le lien ne part aujourd'hui que vers l'adresse vérifiée.
 
 **Reporté après la saison** : internationalisation · notifications · recherche ouverte de joueurs (O1 : aujourd'hui un tournoi, un match ou le pseudo exact) · surveillance en production et tests de bout en bout · suite de la gamification · refonte complète du design · petites dettes, à traiter quand on touche au code concerné.
 
