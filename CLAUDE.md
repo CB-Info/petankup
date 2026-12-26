@@ -358,12 +358,17 @@ base restent le filet, jamais la première ligne :
 - Cycle de vie : Brouillon → En cours (au démarrage) → Terminé (à la
   complétion). Un tournoi Terminé est **gelé en base** — verrou livré
   (migration `20260819190000_tournament_freeze`) : scores, équipes,
-  joueurs et métadonnées immuables. Deux exceptions : le changement de
-  **visibilité** et la **suppression** par l'owner (cohérence des stats
-  garantie). **Réouverture** Terminé → En cours possible **en base
+  joueurs et format immuables. Trois exceptions : la **visibilité**, les
+  **infos** (nom, date, lieu, description — migration
+  `20261226210000_organizer_corrections`) et la **suppression** par l'owner
+  (cohérence des stats garantie). **Réouverture** Terminé → En cours possible **en base
   uniquement** (aucune UI à ce jour, choix assumé) : les stats
   matérialisées sont retirées à la réouverture et recalculées à la
   re-complétion. Jamais de retour en Brouillon.
+- **Terminer un championnat** demande un score à chaque match, garde en base
+  (`matches_not_completed`). Le verrou du tournoi fait passer l'un après
+  l'autre un score et la fin du tournoi. La garde des poules est à part
+  (`final_phase_not_completed`).
 - Le **démarrage** (Brouillon → En cours) est **une seule opération en
   base** : la RPC `start_tournament` passe le statut puis insère les matchs
   générés par l'application, dans une transaction (tout ou rien ; l'INSERT
@@ -551,7 +556,7 @@ PAS pour la concision ni pour la performance d'écriture.
 - ❌ Créer ou modifier un fichier dans `references/` (dossier read-only)
 - ❌ Ajouter un `Co-Authored-By` dans un message de commit
 - ❌ Contourner le gel d'un tournoi `terminé` — invariant produit,
-  verrou en place côté base (seules exceptions : visibilité,
+  verrou en place côté base (seules exceptions : visibilité, infos,
   suppression, réouverture vers `en cours`)
 
 ## Conventions Git

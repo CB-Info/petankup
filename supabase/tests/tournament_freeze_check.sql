@@ -1,6 +1,7 @@
 -- ============================================================================
 -- tournament_freeze_check.sql — vérification manuelle du gel des tournois
--- terminés (migration 20260819190000_tournament_freeze).
+-- terminés (migrations 20260819190000_tournament_freeze et
+-- 20261226210000_organizer_corrections).
 --
 -- HORS CI : pas d'infra DB de test dans ce projet. À exécuter à la main dans
 -- le SQL Editor de Supabase Studio (ou psql sur la stack locale `supabase
@@ -217,16 +218,23 @@ select pg_temp.assert_blocked(
   'P0001', 'tournament_completed', 'cas 2b: create_team_with_players sous gel');
 
 -- ----------------------------------------------------------------------------
--- Cas 3 — ligne tournoi sous gel (trigger) : tout est gelé sauf visibility ;
--- completed → draft refusé. Code unifié tournament_completed.
+-- Cas 3 — ligne tournoi sous gel (trigger) : tout est gelé sauf visibility et
+-- les infos (nom, date, lieu, description) ; completed → draft refusé. Code unifié tournament_completed.
 -- ----------------------------------------------------------------------------
 
 set local role authenticated;
 
-select pg_temp.assert_blocked(
-  $sql$ update public.tournaments set name = 'nouveau nom'
+select pg_temp.assert_row_count(
+  $sql$ update public.tournaments
+           set name = 'freeze-check-corrige', date = '2027-05-01',
+               location = 'Parc Bordelais', description = 'Finale à 17 h'
          where id = 'f1000000-0000-4000-8000-000000000001' $sql$,
-  'P0001', 'tournament_completed', 'cas 3a: UPDATE nom sous gel');
+  1, 'cas 3a: infos corrigées sous gel');
+
+select pg_temp.assert_blocked(
+  $sql$ update public.tournaments set name = 'autre nom', format = 'pools'
+         where id = 'f1000000-0000-4000-8000-000000000001' $sql$,
+  'P0001', 'tournament_completed', 'cas 3a bis: une colonne gelée refuse tout');
 
 select pg_temp.assert_blocked(
   $sql$ update public.tournaments set completed_at = now() - interval '1 year'
@@ -248,8 +256,15 @@ reset role;
 select pg_temp.assert_eq_int(
   (select count(*) from public.tournaments
     where id = 'f1000000-0000-4000-8000-000000000001'
-      and visibility = 'public' and name = 'freeze-check-gele'),
-  1, 'cas 3d: visibility changée, nom intact');
+      and visibility = 'public' and name = 'freeze-check-corrige'
+      and date = '2027-05-01' and location = 'Parc Bordelais'
+      and description = 'Finale à 17 h'),
+  1, 'cas 3d: visibility et infos changées');
+
+select pg_temp.assert_eq_int(
+  (select count(*) from public.user_tournament_results
+    where tournament_id = 'f1000000-0000-4000-8000-000000000001'),
+  2, 'cas 3e: statistiques intactes après la correction des infos');
 
 -- ----------------------------------------------------------------------------
 -- Cas 4 — réouverture (completed → in_progress) : completed_at repasse à
@@ -357,6 +372,33 @@ select pg_temp.assert_eq_int(
       '[{"user_id": null, "display_name": "Libre"}]'::jsonb)
   ) as rpc_result),
   1, 'cas 6b: update_team_with_players sur in_progress inchangée');
+
+-- ----------------------------------------------------------------------------
+-- Cas 7 — effacer un score, puis terminer : un championnat avec un match sans
+-- score ne se termine pas.
+-- ----------------------------------------------------------------------------
+
+set local role authenticated;
+
+select pg_temp.assert_row_count(
+  $sql$ update public.tournament_matches
+           set score_a = null, score_b = null, winner_id = null, status = 'pending'
+         where tournament_id = 'f1000000-0000-4000-8000-000000000002' $sql$,
+  1, 'cas 7a: score effacé sur in_progress');
+
+select pg_temp.assert_blocked(
+  $sql$ update public.tournaments set status = 'completed'
+         where id = 'f1000000-0000-4000-8000-000000000002' $sql$,
+  'P0001', 'matches_not_completed', 'cas 7b: fin refusée, un match sans score');
+
+reset role;
+
+-- La garde des scores tient même hors RLS (ici : postgres).
+select pg_temp.assert_blocked(
+  $sql$ update public.tournament_matches
+           set score_a = null, score_b = null, winner_id = null, status = 'pending'
+         where tournament_id = 'f1000000-0000-4000-8000-000000000001' $sql$,
+  'P0001', 'tournament_completed', 'cas 7c: score effacé sous gel');
 
 -- ----------------------------------------------------------------------------
 -- Récapitulatif lisible avant rollback.
