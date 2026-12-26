@@ -94,7 +94,7 @@ Décision de Clément du 2026-12-26 : ouvrir à tout le monde dès avril, sans p
 
 | # | Chantier | Repère | C'est fini quand |
 | - | -------- | ------ | ---------------- |
-| 1 | **Poules puis phase finale** : un second format, à côté du championnat, pour qu'un tournoi à 12 équipes tienne dans une journée | Janvier | Un tournoi de 12 équipes se joue des poules à la finale, jusqu'au podium |
+| 1 | **Poules puis phase finale** : un second format, qui s'ajoute au championnat sans le remplacer : l'organisateur choisit l'un ou l'autre à la création. Un tournoi à 12 équipes tient alors dans une journée | Janvier | Un tournoi de 12 équipes se joue des poules à la finale, jusqu'au podium |
 | 2 | **Faire entrer tout le monde** : connexion par email ouverte à toutes les adresses (nom de domaine requis), retour au lien d'origine après connexion | Janvier | Un nouveau joueur reçoit le lien d'un tournoi, se connecte par email et arrive sur ce tournoi |
 | 3 | **Corriger une erreur d'organisation** : modifier les infos d'un tournoi, supprimer un tournoi lancé, rouvrir un tournoi terminé | Février | Les trois actions se font depuis l'application |
 | 4 | **Suivre un tournoi en direct** : scores mis à jour sans recharger, tournoi public consultable sans compte par lien ou QR code | Février | Un score saisi sur un téléphone apparaît seul sur un autre, non connecté |
@@ -114,7 +114,7 @@ Décision de Clément du 2026-12-26 : ouvrir à tout le monde dès avril, sans p
 - **R6 — Objets publics** : le journal d'un profil privé reste partiellement reconstructible via les tournois et matchs publics où il figure.
 - **Statistiques auto-déclarées** : pas de confirmation de l'adversaire sur un match libre.
 
-**Pourquoi les poules en premier.** Le dernier tournoi de Clément réunissait 12 doublettes, en poules puis phase finale. Le championnat donnerait 66 matchs, soit 11 par équipe ; trois poules de quatre puis des quarts de finale en donnent 25, ou 26 avec une petite finale. C'est aussi le chantier le plus lourd : la garde en base exige aujourd'hui toutes les paires d'équipes au lancement, et les matchs de la phase finale naissent en cours de tournoi. À cadrer avant de coder : taille des poules selon le nombre d'équipes, qualifiés, égalités, petite finale, rang final et statistiques. Le championnat reste disponible pour les petits groupes.
+**Pourquoi les poules en premier.** Le dernier tournoi de Clément réunissait 12 doublettes, en poules puis phase finale. Le championnat donnerait 66 matchs, soit 11 par équipe ; trois poules de quatre puis des quarts de finale en donnent 25, ou 26 avec une petite finale. C'est aussi le chantier le plus lourd : la garde en base exige aujourd'hui toutes les paires d'équipes au lancement, et les matchs de la phase finale naissent en cours de tournoi. À cadrer avant de coder : taille des poules selon le nombre d'équipes, qualifiés, égalités, petite finale, rang final et statistiques. Le championnat reste disponible, notamment pour les petits groupes.
 
 **Pourquoi un seul élément de gamification.** Neuf chantiers en trois mois sont déjà serrés. Clément a choisi le podium animé à partager, plutôt que des trophées sur le profil : il touche tous les participants, même sans compte, et chaque image fait connaître l'application. Le bouton « Partager » existe déjà sur la page de résultats, mais il est inactif. Les trophées et la suite de la gamification viennent après la saison.
 
