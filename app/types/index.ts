@@ -67,6 +67,56 @@ export interface Ranking {
   rank: number;
 }
 
+// --- Poules puis phase finale (docs/spec_poules_phase_finale.md) ---
+
+// Une poule tirée au sort. L'ordre de `teamIds` est celui du tirage : il
+// départage les égalités parfaites, donc il ne se réordonne jamais.
+export interface Pool {
+  poolNumber: number;
+  teamIds: string[];
+}
+
+export interface PoolMatches {
+  poolNumber: number;
+  matches: TournamentMatch[];
+}
+
+// Bilan d'une équipe à l'issue des poules.
+export interface PoolStanding {
+  teamId: string;
+  poolNumber: number;
+  // Place dans sa poule (1 à 4).
+  poolRank: number;
+  wins: number;
+  losses: number;
+  pointsFor: number;
+  pointsAgainst: number;
+  pointDifference: number;
+}
+
+// Une affiche de la phase finale. `teamsInRound` nomme le tour par le nombre
+// d'équipes encore en course : 8 = quarts, 4 = demies, 2 = finale. La petite
+// finale se joue au même tour que la finale. `position` (à partir de 1)
+// situe l'affiche dans le tableau : les vainqueurs des positions 1 et 2 se
+// rencontrent au tour suivant, ceux des positions 3 et 4 aussi, etc.
+export interface FinalPhasePairing {
+  teamsInRound: number;
+  position: number;
+  isThirdPlaceMatch: boolean;
+  teamAId: string;
+  teamBId: string;
+}
+
+export interface FinalPhaseMatch extends FinalPhasePairing {
+  // null tant que le match n'a pas de score.
+  winnerId: string | null;
+}
+
+export interface FinalRankEntry {
+  teamId: string;
+  rank: number;
+}
+
 export interface TournamentMember {
   id: string;
   tournamentId: string;
