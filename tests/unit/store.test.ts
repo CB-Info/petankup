@@ -169,8 +169,15 @@ function createMockRepository(): TournamentRepository {
     createTournament: async (tournament) => {
       tournaments = upsertById(tournaments, tournament)
     },
-    updateTournament: async (tournament) => {
-      tournaments = upsertById(tournaments, tournament)
+    updateTournamentVisibility: async (id, visibility) => {
+      tournaments = tournaments.map(tournament =>
+        tournament.id === id ? { ...tournament, visibility } : tournament,
+      )
+    },
+    completeTournament: async (id) => {
+      tournaments = tournaments.map(tournament =>
+        tournament.id === id ? { ...tournament, status: 'completed' } : tournament,
+      )
     },
     deleteTournament: async (id) => {
       tournaments = tournaments.filter(tournament => tournament.id !== id)
@@ -529,13 +536,15 @@ describe('useTournamentStore — matches', () => {
     // UPDATE séparé du tournoi serait le retour du chemin en deux écritures.
     const { store, tournamentId } = await setupTournamentWithFourTeams()
     const startTournamentSpy = vi.spyOn(mockRepositoryRef.current!, 'startTournament')
-    const updateTournamentSpy = vi.spyOn(mockRepositoryRef.current!, 'updateTournament')
+    const completeTournamentSpy = vi.spyOn(mockRepositoryRef.current!, 'completeTournament')
+    const updateVisibilitySpy = vi.spyOn(mockRepositoryRef.current!, 'updateTournamentVisibility')
 
     await store.startTournament()
 
     expect(startTournamentSpy).toHaveBeenCalledTimes(1)
     expect(startTournamentSpy).toHaveBeenCalledWith(tournamentId, store.matches)
-    expect(updateTournamentSpy).not.toHaveBeenCalled()
+    expect(completeTournamentSpy).not.toHaveBeenCalled()
+    expect(updateVisibilitySpy).not.toHaveBeenCalled()
   })
 
   it('submitScore: a valid score completes the match and recomputes the ranking', async () => {
@@ -1390,7 +1399,7 @@ describe('useTournamentStore — refused writes leave the local state untouched'
   it('completeTournament: the tournament stays in progress', async () => {
     const { store } = await setupTournamentWithTwoTeamsAndOneMatch()
     await store.submitScore(store.matches[0]!.id, 13, 7)
-    vi.spyOn(mockRepositoryRef.current!, 'updateTournament').mockRejectedValue(
+    vi.spyOn(mockRepositoryRef.current!, 'completeTournament').mockRejectedValue(
       new WriteRefusedError('update_refused'),
     )
 
@@ -1402,7 +1411,7 @@ describe('useTournamentStore — refused writes leave the local state untouched'
 
   it('setTournamentVisibility: the visibility stays private', async () => {
     const { store, tournamentId } = await setupTournamentWithTwoTeamsAndOneMatch()
-    vi.spyOn(mockRepositoryRef.current!, 'updateTournament').mockRejectedValue(
+    vi.spyOn(mockRepositoryRef.current!, 'updateTournamentVisibility').mockRejectedValue(
       new WriteRefusedError('update_refused'),
     )
 
@@ -1437,5 +1446,24 @@ describe('useTournamentStore — refused writes leave the local state untouched'
 
     expect(store.teams).toHaveLength(2)
     expect(store.matches).toHaveLength(1)
+  })
+})
+
+describe('useTournamentStore — writes from a stale screen', () => {
+  it('setTournamentVisibility: from a stale screen, a tournament completed elsewhere stays completed', async () => {
+    const tournament = makeTournament({ status: 'in_progress', visibility: 'private' })
+    const tournamentId = tournament.id
+    await mockRepositoryRef.current!.createTournament(tournament)
+    const store = useTournamentStore()
+    await store.loadTournament(tournamentId)
+    // Un autre onglet termine le tournoi ; celui-ci le croit encore en cours.
+    await mockRepositoryRef.current!.completeTournament(tournamentId)
+    expect(store.currentTournament?.status).toBe('in_progress')
+
+    await store.setTournamentVisibility(tournamentId, 'public')
+
+    const storedTournament = await mockRepositoryRef.current!.getTournamentById(tournamentId)
+    expect(storedTournament?.status).toBe('completed')
+    expect(storedTournament?.visibility).toBe('public')
   })
 })

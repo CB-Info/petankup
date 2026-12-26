@@ -29,7 +29,6 @@ import { sortFreeMatchPlayers } from '../utils/free-match'
 
 type TournamentRow = Database['public']['Tables']['tournaments']['Row']
 type TournamentInsert = Database['public']['Tables']['tournaments']['Insert']
-type TournamentUpdate = Database['public']['Tables']['tournaments']['Update']
 type TeamRow = Database['public']['Tables']['teams']['Row']
 type TeamPlayerRow = Database['public']['Tables']['team_players']['Row']
 // (pas de TeamInsert : teams n'est plus écrit en direct, cf. RPCs.)
@@ -88,24 +87,6 @@ export function mapTournamentDomainToInsert(
     status: tournament.status,
     visibility: tournament.visibility,
     owner_id: tournament.ownerId,
-  }
-}
-
-// Domain → Update : uniquement les colonnes mutables. id sert de clé (eq),
-// owner_id et format sont immutables, created_at / updated_at / completed_at
-// sont pilotés par des triggers DB — tous volontairement absents pour ne
-// jamais écraser une valeur gérée par la base (cf. invariant completed_at de
-// la Phase I : c'est le trigger BEFORE UPDATE qui le remplit).
-export function mapTournamentDomainToUpdate(
-  tournament: Tournament,
-): TournamentUpdate {
-  return {
-    name: tournament.name,
-    date: tournament.date,
-    location: tournament.location ?? null,
-    description: tournament.description ?? null,
-    status: tournament.status,
-    visibility: tournament.visibility,
   }
 }
 

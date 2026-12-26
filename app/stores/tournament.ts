@@ -204,11 +204,6 @@ export const useTournamentStore = defineStore('tournament', () => {
     syncCurrentTournamentIfMatches(updatedTournament)
   }
 
-  async function persistTournamentChange(updatedTournament: Tournament): Promise<void> {
-    await repository.updateTournament(updatedTournament)
-    applyTournamentChangeLocally(updatedTournament)
-  }
-
   // Primitive de fetch : charge `tournaments` ET `myMemberships` en
   // parallèle (le 2e fetch alimente sharedTournaments + l'exclusion sur
   // publicTournaments) et marque hasFetchedTournaments. NE résout PAS
@@ -444,7 +439,8 @@ export const useTournamentStore = defineStore('tournament', () => {
         status: 'completed',
         updatedAt: nowIso(),
       }
-      await persistTournamentChange(completedTournament)
+      await repository.completeTournament(tournament.id)
+      applyTournamentChangeLocally(completedTournament)
       return true
     })
   }
@@ -467,7 +463,8 @@ export const useTournamentStore = defineStore('tournament', () => {
         visibility,
         updatedAt: nowIso(),
       }
-      await persistTournamentChange(updated)
+      await repository.updateTournamentVisibility(tournamentId, visibility)
+      applyTournamentChangeLocally(updated)
     })
   }
 

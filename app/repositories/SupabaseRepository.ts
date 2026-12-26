@@ -15,6 +15,7 @@ import type {
   Tournament,
   TournamentMatch,
   TournamentMember,
+  TournamentVisibility,
   UserProfileBundle,
 } from '../types'
 import {
@@ -42,7 +43,6 @@ import {
   mapProfileRowToDomain,
   mapTeamRowToDomain,
   mapTournamentDomainToInsert,
-  mapTournamentDomainToUpdate,
   mapTournamentMemberRowToDomain,
   mapTournamentRowToDomain,
   mapFriendshipsJsonToDomain,
@@ -71,13 +71,6 @@ function parseInviteErrorCode(rawMessage: unknown): InviteMemberErrorCode {
   const matched = KNOWN_INVITE_ERROR_CODES.find(code => rawMessage.includes(code))
   return matched ?? 'unknown'
 }
-
-// Refus levés par les triggers de cycle de vie sur UPDATE tournaments : le
-// tournoi a été lancé ou terminé ailleurs, le statut renvoyé est périmé.
-const STALE_TOURNAMENT_UPDATE_CODES: readonly string[] = [
-  'tournament_started',
-  'tournament_completed',
-]
 
 // Mappe le shape domaine de l'argument createTeam/updateTeam vers le payload
 // jsonb attendu par les RPCs create_team_with_players /
@@ -114,8 +107,6 @@ function mapPlayersToRpcPayload(
 //     le refus dit l'écran périmé.
 //   - createTeam / updateTeam : TeamError typée (parseTeamErrorCode, cf.
 //     utils/team-errors), annoncée par useTeamFeedback.
-//   - updateTournament : un refus des triggers de cycle de vie est rapporté
-//     en WriteRefusedError, comme une écriture sur zéro ligne.
 // Le store gère le toggle isLoading dans tous les cas.
 export class SupabaseRepository implements TournamentRepository {
   constructor(private readonly client: SupabaseClient<Database>) {}
@@ -159,18 +150,26 @@ export class SupabaseRepository implements TournamentRepository {
     if (count !== 1) throw new WriteRefusedError(code)
   }
 
-  async updateTournament(tournament: Tournament): Promise<void> {
+  // Écriture d'un tournoi limitée aux colonnes de l'intention (cf. contrat) :
+  // jamais le tournoi entier, dont le statut local peut être périmé.
+  private async updateTournamentColumns(
+    id: string,
+    columns: { visibility: TournamentVisibility } | { status: 'completed' },
+  ): Promise<void> {
     const { error, count } = await this.client
       .from('tournaments')
-      .update(mapTournamentDomainToUpdate(tournament), { count: 'exact' })
-      .eq('id', tournament.id)
-    if (error !== null) {
-      if (STALE_TOURNAMENT_UPDATE_CODES.includes(error.message)) {
-        throw new WriteRefusedError('update_refused')
-      }
-      throw new Error(error.message)
-    }
+      .update(columns, { count: 'exact' })
+      .eq('id', id)
+    if (error !== null) throw new Error(error.message)
     SupabaseRepository.requireOneRowAffected(count, 'update_refused')
+  }
+
+  async updateTournamentVisibility(id: string, visibility: TournamentVisibility): Promise<void> {
+    await this.updateTournamentColumns(id, { visibility })
+  }
+
+  async completeTournament(id: string): Promise<void> {
+    await this.updateTournamentColumns(id, { status: 'completed' })
   }
 
   async deleteTournament(id: string): Promise<void> {

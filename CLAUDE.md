@@ -376,8 +376,11 @@ base restent le filet, jamais la première ligne :
   les tournois, code `tournament_started`) ; la RPC exige un lot qui couvre
   toutes les paires d'équipes (`incomplete_matches`) — elle vérifie, elle
   ne recalcule pas. Côté application, `incomplete_matches` est traduit et
-  recharge le tournoi ; `tournament_started` et `tournament_completed` sur
-  un UPDATE de tournoi deviennent une `WriteRefusedError`.
+  recharge le tournoi.
+- **Mise à jour d'un tournoi** : une méthode du dépôt par intention
+  (`updateTournamentVisibility`, `completeTournament`), qui n'envoie que sa
+  colonne. Ne jamais renvoyer le tournoi entier : depuis un écran périmé,
+  l'ancien statut rouvrirait un tournoi Terminé.
 - Deux visibilités : `private` (par défaut : owner + membres invités)
   ou `public` (visible de tous les utilisateurs authentifiés).
   Modifiable à tout moment, y compris sur un tournoi terminé
