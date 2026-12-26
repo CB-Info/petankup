@@ -550,7 +550,8 @@ PAS pour la concision ni pour la performance d'écriture.
 
 - Multi-format de tournoi (élimination directe, poules + finales,
   double-élimination)
-- Statistiques avancées de confrontation, duos préférés, ELO,
-  gamification (V2+)
+- Statistiques avancées de confrontation, duos préférés, ELO (V2+)
+- Gamification au-delà de l'élément unique prévu dans `docs/roadmap.md`
+  (Horizon 3)
 - Export PDF, partage social
 - Chat, notifications push

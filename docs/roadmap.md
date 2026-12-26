@@ -4,6 +4,8 @@
 >
 > **Vision** : application de gestion de parties et de tournois de pétanque, destinée au grand public (France puis international). Deux usages : les joueurs aujourd'hui, les clubs et associations à terme.
 >
+> **Identité visée** (Clément, 2026-12-26) : être l'application de pétanque à la page, avec un design moderne et bien pensé, et une gamification qui apporte de l'intérêt au jeu.
+>
 > **Objectif en cours** : une application simple, facile d'accès et ouverte à tous les joueurs pour la saison qui commence en avril-mai 2027. Le plan est dans l'[Horizon 3](#horizon-3--ouverture-à-tous-les-joueurs-en-avril-2027).
 
 ---
@@ -88,7 +90,7 @@ Chantier transversal, livré en six lots. Relation mutuelle et ses cinq actions 
 
 ### Horizon 3 — Ouverture à tous les joueurs, en avril 2027
 
-Décision de Clément du 2026-12-26 : ouvrir à tout le monde dès avril, sans phase réservée aux amis. Les huit chantiers sont donc tous nécessaires avant l'ouverture. Les mois sont des repères. Un chantier à la fois, et chacun est cadré avant d'être codé.
+Décision de Clément du 2026-12-26 : ouvrir à tout le monde dès avril, sans phase réservée aux amis. Les neuf chantiers sont donc tous nécessaires avant l'ouverture. Les mois sont des repères. Un chantier à la fois, et chacun est cadré avant d'être codé.
 
 | # | Chantier | Repère | C'est fini quand |
 | - | -------- | ------ | ---------------- |
@@ -98,8 +100,9 @@ Décision de Clément du 2026-12-26 : ouvrir à tout le monde dès avril, sans p
 | 4 | **Suivre un tournoi en direct** : scores mis à jour sans recharger, tournoi public consultable sans compte par lien ou QR code | Février | Un score saisi sur un téléphone apparaît seul sur un autre, non connecté |
 | 5 | **Protéger les joueurs** : accord avant d'être inscrit à une partie, blocage, revue de ce que montre un profil public | Février | Les points R3 à R6 et les statistiques auto-déclarées sont tranchés, et les remèdes retenus sont livrés |
 | 6 | **Être en règle** : conditions d'utilisation, page sur les données personnelles, suppression de son compte | Mars | L'écran de connexion mène à de vraies conditions, et un compte se supprime depuis l'application |
-| 7 | **Accueillir un nouveau venu** : premier écran et premiers pas pour quelqu'un qui ne connaît pas Pétankup | Mars | Une personne qui découvre l'application crée un tournoi sans aide |
-| 8 | **Répéter en conditions réelles** : un vrai tournoi, dehors, sur plusieurs téléphones | Fin mars | Le tournoi va jusqu'au podium sans intervention en base |
+| 7 | **Donner envie de jouer** : un seul élément de gamification, petit et soigné, construit sur des données déjà calculées | Mars | L'élément choisi par Clément est en ligne |
+| 8 | **Accueillir un nouveau venu** : premier écran, premiers pas, et passe de design sur les écrans du parcours principal | Mars | Une personne qui découvre l'application crée un tournoi sans aide, et Clément valide ces écrans sur son téléphone |
+| 9 | **Répéter en conditions réelles** : un vrai tournoi, dehors, sur plusieurs téléphones | Fin mars | Le tournoi va jusqu'au podium sans intervention en base |
 
 **Avant d'annoncer l'ouverture**, vérifier les quotas et le coût de l'hébergement : sur l'offre gratuite, Supabase met en pause un projet peu actif pendant 7 jours.
 
@@ -113,9 +116,11 @@ Décision de Clément du 2026-12-26 : ouvrir à tout le monde dès avril, sans p
 
 **Pourquoi un format plus court.** Le dernier tournoi de Clément réunissait 12 doublettes. Le championnat donnerait 66 matchs en 11 manches, soit 11 matchs par équipe. Le format précis reste à choisir par Clément. Ce chantier fera évoluer la règle « round-robin uniquement » de `CLAUDE.md` et la garde en base qui exige toutes les paires au lancement ; le championnat reste disponible pour les petits groupes.
 
+**Pourquoi un seul élément de gamification.** Neuf chantiers en trois mois sont déjà serrés. Deux candidats : un podium animé dont on partage l'image (le bouton « Partager » existe déjà sur la page de résultats, mais il est inactif), ou des trophées sur le profil. Le choix revient à Clément ; la suite de la gamification vient après la saison.
+
 **Utile, si le temps le permet** : gérer l'abandon d'une équipe (aujourd'hui, il faut saisir un score pour chacun de ses matchs) · choisir un ami directement dans une équipe · installer l'application sur l'écran d'accueil · ne plus afficher de message en anglais quand le réseau tombe.
 
-**Reporté après la saison** : internationalisation · notifications · recherche ouverte de joueurs (O1 : aujourd'hui un tournoi, un match ou le pseudo exact) · surveillance en production et tests de bout en bout · refonte du design · petites dettes, à traiter quand on touche au code concerné.
+**Reporté après la saison** : internationalisation · notifications · recherche ouverte de joueurs (O1 : aujourd'hui un tournoi, un match ou le pseudo exact) · surveillance en production et tests de bout en bout · suite de la gamification · refonte complète du design · petites dettes, à traiter quand on touche au code concerné.
 
 ### Horizon 4 — Clubs & associations
 
@@ -137,7 +142,7 @@ Entité organisation (membres, rôles), tournois rattachés à un club, multi-or
 
 ## Hors trajectoire
 
-Gamification · scoring mène par mène · header collant et couleur sous la barre de statut (abandon assumé) · fédérations et licences officielles · applications natives · invitation par email.
+Scoring mène par mène · header collant et couleur sous la barre de statut (abandon assumé) · fédérations et licences officielles · applications natives · invitation par email.
 
 ## Risques permanents
 
