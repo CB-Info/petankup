@@ -56,7 +56,7 @@
 
 **Connexion impossible à tester sur un aperçu Vercel** : Supabase n'accepte le retour que vers la production et `localhost:3000`, et renvoie un aperçu vers la production. Pour tester une connexion avant fusion, lancer la branche en local.
 
-**Réouverture de tournoi** : capacité en base sans bouton dans l'interface. Prévue au chantier 2 de l'Horizon 3.
+**Réouverture de tournoi** : capacité en base sans bouton dans l'interface. Prévue au chantier 3 de l'Horizon 3.
 
 ---
 
@@ -94,9 +94,9 @@ Décision de Clément du 2026-12-26 : ouvrir à tout le monde dès avril, sans p
 
 | # | Chantier | Repère | C'est fini quand |
 | - | -------- | ------ | ---------------- |
-| 1 | **Faire entrer tout le monde** : connexion par email ouverte à toutes les adresses (nom de domaine requis), retour au lien d'origine après connexion | Janvier | Un nouveau joueur reçoit le lien d'un tournoi, se connecte par email et arrive sur ce tournoi |
-| 2 | **Corriger une erreur d'organisation** : modifier les infos d'un tournoi, supprimer un tournoi lancé, rouvrir un tournoi terminé | Janvier | Les trois actions se font depuis l'application |
-| 3 | **Un format plus court** : un tournoi à 12 équipes doit tenir dans une journée, avec un nombre de matchs raisonnable par équipe | Février | Un tournoi de 12 équipes se joue jusqu'au podium sans que toutes les équipes se rencontrent |
+| 1 | **Poules puis phase finale** : un second format, à côté du championnat, pour qu'un tournoi à 12 équipes tienne dans une journée | Janvier | Un tournoi de 12 équipes se joue des poules à la finale, jusqu'au podium |
+| 2 | **Faire entrer tout le monde** : connexion par email ouverte à toutes les adresses (nom de domaine requis), retour au lien d'origine après connexion | Janvier | Un nouveau joueur reçoit le lien d'un tournoi, se connecte par email et arrive sur ce tournoi |
+| 3 | **Corriger une erreur d'organisation** : modifier les infos d'un tournoi, supprimer un tournoi lancé, rouvrir un tournoi terminé | Février | Les trois actions se font depuis l'application |
 | 4 | **Suivre un tournoi en direct** : scores mis à jour sans recharger, tournoi public consultable sans compte par lien ou QR code | Février | Un score saisi sur un téléphone apparaît seul sur un autre, non connecté |
 | 5 | **Protéger les joueurs** : accord avant d'être inscrit à une partie, blocage, revue de ce que montre un profil public | Février | Les points R3 à R6 et les statistiques auto-déclarées sont tranchés, et les remèdes retenus sont livrés |
 | 6 | **Être en règle** : conditions d'utilisation, page sur les données personnelles, suppression de son compte | Mars | L'écran de connexion mène à de vraies conditions, et un compte se supprime depuis l'application |
@@ -114,7 +114,7 @@ Décision de Clément du 2026-12-26 : ouvrir à tout le monde dès avril, sans p
 - **R6 — Objets publics** : le journal d'un profil privé reste partiellement reconstructible via les tournois et matchs publics où il figure.
 - **Statistiques auto-déclarées** : pas de confirmation de l'adversaire sur un match libre.
 
-**Pourquoi un format plus court.** Le dernier tournoi de Clément réunissait 12 doublettes. Le championnat donnerait 66 matchs en 11 manches, soit 11 matchs par équipe. Le format précis reste à choisir par Clément. Ce chantier fera évoluer la règle « round-robin uniquement » de `CLAUDE.md` et la garde en base qui exige toutes les paires au lancement ; le championnat reste disponible pour les petits groupes.
+**Pourquoi les poules en premier.** Le dernier tournoi de Clément réunissait 12 doublettes, en poules puis phase finale. Le championnat donnerait 66 matchs, soit 11 par équipe ; trois poules de quatre puis des quarts de finale en donnent 25, ou 26 avec une petite finale. C'est aussi le chantier le plus lourd : la garde en base exige aujourd'hui toutes les paires d'équipes au lancement, et les matchs de la phase finale naissent en cours de tournoi. À cadrer avant de coder : taille des poules selon le nombre d'équipes, qualifiés, égalités, petite finale, rang final et statistiques. Le championnat reste disponible pour les petits groupes.
 
 **Pourquoi un seul élément de gamification.** Neuf chantiers en trois mois sont déjà serrés. Deux candidats : un podium animé dont on partage l'image (le bouton « Partager » existe déjà sur la page de résultats, mais il est inactif), ou des trophées sur le profil. Le choix revient à Clément ; la suite de la gamification vient après la saison.
 

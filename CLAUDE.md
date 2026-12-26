@@ -236,8 +236,10 @@ supportées en fallback mais à éviter.
 4. **Auth magic link + Google OAuth** — magic link email (via Resend) et
    Google OAuth. La page `/confirm` est le callback PKCE commun aux deux
    providers. Pas de password, pas d'auth anonyme.
-5. **Format de tournoi : round-robin uniquement** — l'élimination directe
-   est V2, ne pas l'implémenter.
+5. **Formats de tournoi : round-robin, puis poules + phase finale** — le
+   round-robin est le seul format livré. Les poules suivies d'une phase
+   finale sont le chantier 1 de l'Horizon 3 (`docs/roadmap.md`) : ne pas
+   les coder avant leur spec. Aucun autre format.
 6. **IDs : UUID v4 client** via `crypto.randomUUID()`. Pas d'auto-increment.
 7. **Dates : strings ISO** dans tous les types et la persistance. Jamais
    d'objet `Date` stocké.
@@ -509,7 +511,8 @@ PAS pour la concision ni pour la performance d'écriture.
   Vuetify, shadcn-vue, etc.) — Nuxt UI est notre référence unique
 - ❌ Ajouter Supabase ou une dépendance backend sans validation explicite
 - ❌ Recoder à la main un composant qui existe déjà dans Nuxt UI
-- ❌ Créer un autre format de tournoi que round-robin
+- ❌ Créer un autre format de tournoi que le round-robin et les poules +
+  phase finale prévues dans `docs/roadmap.md`
 - ❌ Stocker un objet `Date` au lieu d'une string ISO
 - ❌ Utiliser un ID auto-increment
 - ❌ Mettre de la logique métier dans un composant Vue
@@ -548,7 +551,7 @@ PAS pour la concision ni pour la performance d'écriture.
 
 ## Hors scope MVP (refuser proactivement si suggéré)
 
-- Multi-format de tournoi (élimination directe, poules + finales,
+- Autres formats de tournoi (élimination directe seule,
   double-élimination)
 - Statistiques avancées de confrontation, duos préférés, ELO (V2+)
 - Gamification au-delà de l'élément unique prévu dans `docs/roadmap.md`
