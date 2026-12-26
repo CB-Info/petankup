@@ -63,6 +63,7 @@ function buildPendingMatch(
     roundNumber,
     stage: "round_robin",
     poolNumber: null,
+    bracketPlace: null,
     createdAt: now,
     updatedAt: now,
   };

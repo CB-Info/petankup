@@ -76,6 +76,11 @@ export interface TournamentRepository {
     finalBracketSize: number,
     poolMatches: TournamentMatch[],
   ): Promise<void>
+  // Phase finale : crée le premier tour, ou le retire tant qu'il n'a aucun
+  // score. Refus en FinalPhaseError typée. Les tours suivants sont créés par la
+  // base quand un score est saisi : relire les matchs après updateMatch.
+  startFinalPhase(tournamentId: string, firstRoundMatches: TournamentMatch[]): Promise<void>
+  cancelFinalPhase(tournamentId: string): Promise<void>
   // Le tirage enregistré ; vide pour un championnat ou un brouillon.
   getPoolsByTournament(tournamentId: string): Promise<Pool[]>
 

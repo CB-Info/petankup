@@ -1,5 +1,9 @@
 import type { Pool, PoolStanding, Team, TournamentMatch } from "../types";
-import { rankTeamsAfterPools, selectQualifiedTeams } from "./pools";
+import {
+  rankTeamsAfterPools,
+  selectPoolMatches,
+  selectQualifiedTeams,
+} from "./pools";
 
 // Mise en forme des poules pour l'écran du tournoi : quels matchs et quel
 // classement montrer sous chaque poule, et sous quels noms.
@@ -45,14 +49,15 @@ export function buildPoolSheets(
   }));
 }
 
+// Les équipes qualifiées, de la mieux classée à la moins bien classée.
 // Vide tant qu'un match de poule reste à jouer : la comparaison entre poules
 // n'a de sens qu'une fois toutes les poules terminées.
-export function listQualifiedTeamIds(
+export function listQualifiedTeams(
   pools: Pool[],
   teams: Team[],
   matches: TournamentMatch[],
   bracketSize: number,
-): string[] {
+): PoolStanding[] {
   const poolMatches = selectPoolMatches(matches);
   const poolsAreCompleted =
     poolMatches.length > 0 &&
@@ -60,13 +65,7 @@ export function listQualifiedTeamIds(
   if (!poolsAreCompleted) return [];
 
   const standings = rankTeamsAfterPools(pools, teams, poolMatches);
-  return selectQualifiedTeams(standings, bracketSize).map(
-    (standing) => standing.teamId,
-  );
-}
-
-function selectPoolMatches(matches: TournamentMatch[]): TournamentMatch[] {
-  return matches.filter((match) => match.stage === "pool");
+  return selectQualifiedTeams(standings, bracketSize);
 }
 
 const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";

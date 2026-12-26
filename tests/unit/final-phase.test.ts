@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import {
+  buildFinalRanking,
   buildFirstRound,
   computeFinalRanking,
   listNewPairings,
+  generateFirstRoundMatches,
 } from '../../app/utils/final-phase'
 import {
   computePoolSizes,
@@ -226,4 +228,76 @@ describe('tournois au hasard, de 6 à 32 équipes', () => {
       }
     },
   )
+})
+
+describe('generateFirstRoundMatches', () => {
+  it('transforme les affiches en matchs à jouer, avec leur place dans le tableau', () => {
+    const vector = poolTournamentVectors[0]!
+    const qualifiedTeams = selectQualifiedTeams(standingsAfterPoolsOf(vector), vector.bracketSize)
+
+    const matches = generateFirstRoundMatches(qualifiedTeams, TOURNAMENT_ID, NOW)
+
+    expect(matches.map((match) => [match.teamAId, match.teamBId]))
+      .toEqual(vector.expectedFirstRound)
+    expect(matches.map((match) => match.bracketPlace)).toEqual([1, 2, 3, 4].map((position) => ({
+      teamsInRound: 8, position, isThirdPlaceMatch: false,
+    })))
+    for (const match of matches) {
+      expect(match).toMatchObject({
+        tournamentId: TOURNAMENT_ID, stage: 'final_phase', poolNumber: null,
+        status: 'pending', scoreA: null, scoreB: null, winnerId: null,
+      })
+    }
+    expect(new Set(matches.map((match) => match.id)).size).toBe(4)
+  })
+})
+
+describe('buildFinalRanking', () => {
+  const pools: Pool[] = [
+    { poolNumber: 1, teamIds: ['a1', 'a2', 'a3'] },
+    { poolNumber: 2, teamIds: ['b1', 'b2', 'b3'] },
+  ]
+  const teams = pools.flatMap((pool) => pool.teamIds).map(makeTeam)
+  // Dans chaque poule, l'ordre du tirage est l'ordre des forces.
+  const poolMatches = generatePoolMatches(pools, teams, TOURNAMENT_ID, NOW)
+    .map((match) => playMatch(match, [match.teamAId, match.teamBId].toSorted()[0]!, 7))
+
+  function playedFinalMatch(
+    winnerId: string, loserId: string, teamsInRound: number, position: number, isThirdPlaceMatch = false,
+  ): TournamentMatch {
+    return {
+      ...poolMatches[0]!,
+      id: `${winnerId}-${loserId}-${teamsInRound}`,
+      teamAId: winnerId,
+      teamBId: loserId,
+      scoreA: 13,
+      scoreB: 10,
+      winnerId,
+      stage: 'final_phase',
+      poolNumber: null,
+      bracketPlace: { teamsInRound, position, isThirdPlaceMatch },
+    }
+  }
+  const semiFinals = [playedFinalMatch('b2', 'a1', 4, 1), playedFinalMatch('b1', 'a2', 4, 2)]
+  const final = playedFinalMatch('b2', 'b1', 2, 1)
+  const thirdPlaceMatch = playedFinalMatch('a1', 'a2', 2, 1, true)
+
+  it('classe par la phase finale et compte tous les matchs', () => {
+    const ranking = buildFinalRanking(pools, teams, [...poolMatches, ...semiFinals, final, thirdPlaceMatch])
+
+    expect(ranking.map(({ teamId, rank, wins, losses }) => [teamId, rank, wins, losses])).toEqual([
+      ['b2', 1, 3, 1],
+      ['b1', 2, 3, 1],
+      ['a1', 3, 3, 1],
+      ['a2', 4, 1, 3],
+      ['a3', 5, 0, 2],
+      ['b3', 6, 0, 2],
+    ])
+    // b2 : 13-7 et 7-13 en poule, puis 13-10 deux fois.
+    expect(ranking[0]!.pointDifference).toBe(6)
+  })
+
+  it('reste vide tant que la petite finale n\'est pas jouée', () => {
+    expect(buildFinalRanking(pools, teams, [...poolMatches, ...semiFinals, final])).toEqual([])
+  })
 })

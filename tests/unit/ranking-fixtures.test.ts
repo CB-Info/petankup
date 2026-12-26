@@ -48,6 +48,7 @@ function makeCompletedMatch(
     roundNumber,
     stage: 'round_robin',
     poolNumber: null,
+    bracketPlace: null,
     createdAt: NOW,
     updatedAt: NOW,
   }

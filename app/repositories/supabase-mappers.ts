@@ -16,6 +16,7 @@ import type {
   Teammate,
   Tournament,
   TournamentMatch,
+  BracketPlace,
   TournamentMember,
   UserProfileBundle,
   UserStats,
@@ -137,8 +138,42 @@ export function mapMatchRowToDomain(row: MatchRow): TournamentMatch {
     roundNumber: row.round_number,
     stage: row.stage,
     poolNumber: row.pool_number,
+    bracketPlace: mapMatchRowToBracketPlace(row),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
+  }
+}
+
+// La base remplit ces trois colonnes ensemble, pour un match de phase finale
+// seulement (CHECK tournament_matches_bracket_place_consistency).
+function mapMatchRowToBracketPlace(row: MatchRow): BracketPlace | null {
+  if (
+    row.teams_in_round === null
+    || row.bracket_position === null
+    || row.is_third_place_match === null
+  ) return null
+  return {
+    teamsInRound: row.teams_in_round,
+    position: row.bracket_position,
+    isThirdPlaceMatch: row.is_third_place_match,
+  }
+}
+
+// Domain → lot de lancement de la phase finale (RPC start_final_phase). La
+// base connaît déjà le tour : c'est la taille du tableau.
+export type StartFinalPhaseMatchPayload = {
+  id: string
+  team_a_id: string
+  team_b_id: string
+  bracket_position: number | null
+}
+
+export function mapMatchDomainToFinalPhasePayload(match: TournamentMatch): StartFinalPhaseMatchPayload {
+  return {
+    id: match.id,
+    team_a_id: match.teamAId,
+    team_b_id: match.teamBId,
+    bracket_position: match.bracketPlace?.position ?? null,
   }
 }
 

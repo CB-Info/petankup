@@ -17,6 +17,9 @@ import {
   computeRanking,
   generateRoundRobinMatches,
 } from '../utils/tournament'
+import { FinalPhaseError } from '../types'
+import { buildFinalRanking, generateFirstRoundMatches } from '../utils/final-phase'
+import { listQualifiedTeams } from '../utils/pool-phase'
 import { drawPools, generatePoolMatches } from '../utils/pools'
 import { validateMatchScore } from '../utils/score'
 import { useIdentityStore } from './identity'
@@ -430,6 +433,50 @@ export const useTournamentStore = defineStore('tournament', () => {
     refreshRanking()
   }
 
+  // Lance la phase finale : l'application compose le premier tour, la base le
+  // vérifie et l'enregistre. Refus en FinalPhaseError, sans rien changer ici.
+  async function startFinalPhase(): Promise<void> {
+    return withLoading(async () => {
+      const tournament = requireCurrentTournament()
+      const qualifiedTeams = listQualifiedTeams(
+        pools.value,
+        teams.value,
+        matches.value,
+        tournament.finalBracketSize ?? 0,
+      )
+      if (qualifiedTeams.length === 0) {
+        throw new FinalPhaseError('pool_matches_not_completed')
+      }
+      const firstRoundMatches = generateFirstRoundMatches(
+        qualifiedTeams,
+        tournament.id,
+        nowIso(),
+      )
+      await repository.startFinalPhase(tournament.id, firstRoundMatches)
+      matches.value = [...matches.value, ...firstRoundMatches]
+      refreshRanking()
+    })
+  }
+
+  async function cancelFinalPhase(): Promise<void> {
+    return withLoading(async () => {
+      const tournament = requireCurrentTournament()
+      await repository.cancelFinalPhase(tournament.id)
+      matches.value = matches.value.filter(match => match.stage !== 'final_phase')
+      refreshRanking()
+    })
+  }
+
+  // Un score de phase finale peut créer ou changer le match du tour suivant,
+  // côté base : on relit les matchs. Ignoré si on a changé de tournoi pendant
+  // la lecture.
+  async function reloadMatchesOf(tournamentId: string): Promise<void> {
+    const reloadedMatches = await repository.getMatchesByTournament(tournamentId)
+    if (currentTournament.value?.id === tournamentId) {
+      matches.value = reloadedMatches
+    }
+  }
+
   async function submitScore(
     matchId: string,
     scoreA: number,
@@ -459,13 +506,20 @@ export const useTournamentStore = defineStore('tournament', () => {
     return withLoading(async () => {
       await repository.updateMatch(updatedMatch)
       matches.value[matchIndex] = updatedMatch
+      if (updatedMatch.stage === 'final_phase') {
+        await reloadMatchesOf(updatedMatch.tournamentId)
+      }
       refreshRanking()
       return { valid: true }
     })
   }
 
+  // En poules, le classement du tournoi est le classement final : vide jusqu'à
+  // la fin de la phase finale. Les classements de poule sont calculés à part.
   function refreshRanking(): void {
-    ranking.value = computeRanking(teams.value, matches.value)
+    ranking.value = currentTournament.value?.format === 'pools'
+      ? buildFinalRanking(pools.value, teams.value, matches.value)
+      : computeRanking(teams.value, matches.value)
   }
 
   async function completeTournament(): Promise<boolean> {
@@ -670,6 +724,8 @@ export const useTournamentStore = defineStore('tournament', () => {
     deleteTeam,
     startTournament,
     startPoolTournament,
+    startFinalPhase,
+    cancelFinalPhase,
     submitScore,
     refreshRanking,
     completeTournament,

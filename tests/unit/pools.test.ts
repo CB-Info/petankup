@@ -42,6 +42,7 @@ function winAgainst(winner: string, loser: string, loserScore = 7): TournamentMa
     roundNumber: 1,
     stage: 'round_robin',
     poolNumber: null,
+    bracketPlace: null,
     createdAt: NOW,
     updatedAt: NOW,
   }

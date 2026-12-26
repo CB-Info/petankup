@@ -13,6 +13,7 @@ import type {
   UserProfileBundle,
 } from '../../app/types'
 import {
+  mapMatchDomainToFinalPhasePayload,
   mapMatchDomainToStartPayload,
   mapMatchDomainToUpdate,
   mapMatchRowToDomain,
@@ -358,6 +359,7 @@ describe('mapMatchRowToDomain', () => {
       roundNumber: 2,
       stage: 'round_robin',
       poolNumber: null,
+      bracketPlace: null,
       createdAt: NOW,
       updatedAt: NOW,
     })
@@ -416,6 +418,36 @@ describe('mapMatchRowToDomain — match de poule', () => {
   })
 })
 
+describe('mapMatchRowToDomain — match de phase finale', () => {
+  const row: MatchRow = {
+    id: MATCH_ID,
+    tournament_id: TOURNAMENT_ID,
+    team_a_id: TEAM_A_ID,
+    team_b_id: TEAM_B_ID,
+    score_a: null,
+    score_b: null,
+    winner_id: null,
+    status: 'pending',
+    round_number: 1,
+    stage: 'final_phase',
+    pool_number: null,
+    teams_in_round: 4,
+    bracket_position: 2,
+    is_third_place_match: false,
+    created_at: NOW,
+    updated_at: NOW,
+  }
+
+  it('reads its place in the bracket, and sends it back to start the final phase', () => {
+    const match = mapMatchRowToDomain(row)
+
+    expect(match.bracketPlace).toEqual({ teamsInRound: 4, position: 2, isThirdPlaceMatch: false })
+    expect(mapMatchDomainToFinalPhasePayload(match)).toStrictEqual({
+      id: MATCH_ID, team_a_id: TEAM_A_ID, team_b_id: TEAM_B_ID, bracket_position: 2,
+    })
+  })
+})
+
 describe('mapPoolTeamRowsToDomain', () => {
   it('groups teams by pool, in draw order, whatever the order of the rows', () => {
     const makeRow = (teamId: string, poolNumber: number, drawPosition: number) => ({
@@ -457,6 +489,7 @@ describe('mapMatchDomainToStartPayload', () => {
       roundNumber: 1,
       stage: 'round_robin',
       poolNumber: null,
+      bracketPlace: null,
       createdAt: NOW,
       updatedAt: NOW,
     }
@@ -485,6 +518,7 @@ describe('mapMatchDomainToStartPayload', () => {
       roundNumber: 2,
       stage: 'round_robin',
       poolNumber: null,
+      bracketPlace: null,
       createdAt: NOW,
       updatedAt: NOW,
     }
@@ -992,6 +1026,7 @@ describe('mapMatchDomainToUpdate', () => {
     roundNumber: 1,
     stage: 'round_robin',
     poolNumber: null,
+    bracketPlace: null,
     createdAt: NOW,
     updatedAt: NOW,
   }

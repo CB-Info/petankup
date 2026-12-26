@@ -61,6 +61,8 @@ export interface TournamentMatch {
   stage: TournamentMatchStage;
   // Renseigné pour un match de poule, null pour tous les autres.
   poolNumber: number | null;
+  // Renseigné pour un match de phase finale, null pour tous les autres.
+  bracketPlace: BracketPlace | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -98,15 +100,18 @@ export interface PoolStanding {
   pointDifference: number;
 }
 
-// Une affiche de la phase finale. `teamsInRound` nomme le tour par le nombre
+// Une place dans le tableau final. `teamsInRound` nomme le tour par le nombre
 // d'équipes encore en course : 8 = quarts, 4 = demies, 2 = finale. La petite
 // finale se joue au même tour que la finale. `position` (à partir de 1)
 // situe l'affiche dans le tableau : les vainqueurs des positions 1 et 2 se
 // rencontrent au tour suivant, ceux des positions 3 et 4 aussi, etc.
-export interface FinalPhasePairing {
+export interface BracketPlace {
   teamsInRound: number;
   position: number;
   isThirdPlaceMatch: boolean;
+}
+
+export interface FinalPhasePairing extends BracketPlace {
   teamAId: string;
   teamBId: string;
 }
@@ -412,6 +417,34 @@ export class StartTournamentError extends Error {
   constructor(public readonly code: StartTournamentErrorCode) {
     super(code);
     this.name = "StartTournamentError";
+  }
+}
+
+// Refus de la base pendant la phase finale : lancer, annuler, corriger un
+// score, terminer le tournoi. `unknown` couvre tout le reste (réseau, panne),
+// jamais affiché tel quel.
+export type FinalPhaseErrorCode =
+  | "not_authenticated"
+  | "not_owner"
+  | "wrong_tournament_format"
+  | "tournament_not_in_progress"
+  | "pool_matches_not_completed"
+  | "final_phase_already_started"
+  | "invalid_matches"
+  | "wrong_qualified_teams"
+  | "same_pool_pairing"
+  | "final_phase_not_started"
+  | "final_phase_has_scores"
+  | "match_pairing_locked"
+  | "next_match_has_score"
+  | "tournament_completed"
+  | "final_phase_not_completed"
+  | "unknown";
+
+export class FinalPhaseError extends Error {
+  constructor(public readonly code: FinalPhaseErrorCode) {
+    super(code);
+    this.name = "FinalPhaseError";
   }
 }
 
