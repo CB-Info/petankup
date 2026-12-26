@@ -74,19 +74,3 @@ const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 export function formatPoolName(poolNumber: number): string {
   return `Poule ${ALPHABET[poolNumber - 1] ?? poolNumber}`;
 }
-
-// Nom du premier tour de la phase finale, d'après le nombre de qualifiées.
-export function formatFirstFinalRound(bracketSize: number): string {
-  switch (bracketSize) {
-    case 4:
-      return "Demi-finales";
-    case 8:
-      return "Quarts de finale";
-    case 16:
-      return "Huitièmes de finale";
-    case 32:
-      return "Seizièmes de finale";
-    default:
-      return `Tableau de ${bracketSize} équipes`;
-  }
-}

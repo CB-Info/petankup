@@ -11,7 +11,7 @@ const bracketSize = defineModel<number>({ required: true });
 const options = computed(() =>
   props.bracketSizes.map((size) => ({
     value: String(size),
-    label: formatFirstFinalRound(size),
+    label: formatRoundName(size),
     description: describeFormula(size),
   })),
 );
@@ -45,7 +45,7 @@ function describeFormula(size: number): string {
       name="final-bracket-size"
     />
     <p v-else class="font-sans text-sm text-(--pk-subtle)">
-      {{ formatFirstFinalRound(bracketSize) }} : {{ describeFormula(bracketSize) }}.
+      {{ formatRoundName(bracketSize) }} : {{ describeFormula(bracketSize) }}.
     </p>
   </section>
 </template>

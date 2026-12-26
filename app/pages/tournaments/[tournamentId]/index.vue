@@ -299,15 +299,36 @@ const qualifiedTeamIds = computed(() =>
   ).map((standing) => standing.teamId),
 );
 
-// Où en est la qualification, au-dessus des classements de poule.
-const qualificationMessage = computed(() => {
-  const bracketSize = currentTournament.value?.finalBracketSize;
-  if (bracketSize === undefined) return "";
-  const poolsAreCompleted = qualifiedTeamIds.value.length > 0;
-  return poolsAreCompleted
-    ? `Poules terminées : ${bracketSize} équipes sont qualifiées.`
-    : `${bracketSize} équipes se qualifient à la fin des poules.`;
-});
+const finalPhaseIsLaunched = computed(() =>
+  matches.value.some((match) => match.stage === "final_phase"),
+);
+
+// Entre le lancement du tournoi et celui de la phase finale, les onglets
+// Matchs et Classement annoncent la suite.
+const announcesFinalPhase = computed(
+  () =>
+    tournamentHasPools.value &&
+    tournamentStatus.value === "in_progress" &&
+    !finalPhaseIsLaunched.value,
+);
+
+const {
+  isLaunchingFinalPhase,
+  isCancellingFinalPhase,
+  launchFinalPhase,
+  cancelFinalPhase,
+  handleFinalPhaseRefusal,
+} = useFinalPhaseActions(reloadAfterRefusal);
+
+// Lancée depuis l'onglet Classement, la phase finale se joue dans Matchs.
+async function launchFinalPhaseThenShowMatches() {
+  await launchFinalPhase();
+  if (finalPhaseIsLaunched.value) showMatchesTab();
+}
+
+function showMatchesTab() {
+  activeTab.value = String(tabItems.findIndex((tab) => tab.slot === "matches"));
+}
 
 const tournamentStatus = computed(() => currentTournament.value?.status);
 
@@ -369,9 +390,7 @@ async function startTournament() {
     } else {
       await tournamentStore.startTournament();
     }
-    activeTab.value = String(
-      tabItems.findIndex((tab) => tab.slot === "matches"),
-    );
+    showMatchesTab();
   } catch (error) {
     if (announceStartRefusal(error, tournament.format)) {
       if (startTournamentErrorMeansStaleScreen(error.code)) {
@@ -422,11 +441,11 @@ const allMatchesAreCompleted = computed(
   () => matches.value.length > 0 && pendingMatchCount.value === 0,
 );
 
-// Un tournoi en poules ne se termine qu'après sa phase finale, qui n'a pas
-// encore d'écran.
+// Un tournoi en poules a aussi besoin de son classement final, qui n'existe
+// qu'avec les scores de la finale et de la petite finale.
 const canCompleteTournament = computed(
   () =>
-    !tournamentHasPools.value &&
+    ranking.value.length > 0 &&
     tournamentStatus.value === "in_progress" && allMatchesAreCompleted.value,
 );
 
@@ -446,7 +465,7 @@ async function confirmCompleteTournament() {
   } catch (error) {
     if (announceWriteRefusal(error)) {
       await reloadAfterRefusal();
-    } else {
+    } else if (!(await handleFinalPhaseRefusal(error))) {
       showError(error);
     }
   } finally {
@@ -783,6 +802,37 @@ useHead(() => ({
         </div>
 
         <div v-else-if="tournamentHasPools" class="space-y-8">
+          <BoutonTerminerTournoi
+            v-if="canCompleteTournament && isOwner"
+            @complete="askCompleteConfirmation"
+          />
+          <AnnoncePhaseFinale
+            v-if="announcesFinalPhase"
+            :pools="pools"
+            :teams="teams"
+            :matches="matches"
+            :bracket-size="currentTournament.finalBracketSize ?? 0"
+            :is-owner="isOwner"
+            :is-launching="isLaunchingFinalPhase"
+            @launch="launchFinalPhaseThenShowMatches"
+          />
+          <PhaseFinale
+            v-if="finalPhaseIsLaunched"
+            :matches="matches"
+            :teams="teams"
+            :bracket-size="currentTournament.finalBracketSize ?? 0"
+            :can-score="canScore"
+            :is-cancelling="isCancellingFinalPhase"
+            @score="openScoreModal"
+            @cancel="cancelFinalPhase"
+          />
+          <p
+            v-if="finalPhaseIsLaunched && canScore"
+            class="font-sans text-sm text-(--pk-subtle)"
+          >
+            La phase finale est lancée : les scores de poule ne sont plus
+            modifiables.
+          </p>
           <section
             v-for="sheet in poolSheets"
             :key="sheet.poolNumber"
@@ -794,7 +844,7 @@ useHead(() => ({
             <ManchesMatchs
               :matches="sheet.matches"
               :teams="teams"
-              :can-score="canScore"
+              :can-score="canScore && !finalPhaseIsLaunched"
               heading-tag="h3"
               @score="openScoreModal"
             />
@@ -823,8 +873,34 @@ useHead(() => ({
 
         <div v-else class="space-y-4">
           <div v-if="tournamentHasPools" class="space-y-6">
-            <p class="font-sans text-sm text-(--pk-subtle)">
-              {{ qualificationMessage }}
+            <AnnoncePhaseFinale
+              v-if="announcesFinalPhase"
+              :pools="pools"
+              :teams="teams"
+              :matches="matches"
+              :bracket-size="currentTournament.finalBracketSize ?? 0"
+              :is-owner="isOwner"
+              :is-launching="isLaunchingFinalPhase"
+              @launch="launchFinalPhaseThenShowMatches"
+            />
+            <section v-else-if="ranking.length > 0" class="space-y-2">
+              <h2 class="font-disp text-[16.5px] font-extrabold text-(--pk-ink)">
+                Classement final
+              </h2>
+              <LigneClassementEntete />
+              <LigneClassement
+                v-for="entry in ranking"
+                :key="entry.teamId"
+                :rank="entry.rank"
+                :team-name="getTeamById(entry.teamId)?.name ?? '—'"
+                :wins="entry.wins"
+                :losses="entry.losses"
+                :diff="entry.pointDifference"
+              />
+            </section>
+            <p v-else class="font-sans text-sm text-(--pk-subtle)">
+              La phase finale se joue dans l'onglet Matchs. Le classement final
+              apparaîtra après la finale et la petite finale.
             </p>
             <ClassementPoule
               v-for="sheet in poolSheets"
@@ -849,19 +925,12 @@ useHead(() => ({
           </div>
 
           <div v-if="tournamentStatus === 'in_progress'" class="space-y-2 pt-2">
-            <UButton
+            <BoutonTerminerTournoi
               v-if="canCompleteTournament && isOwner"
-              color="navy"
-              icon="i-lucide-trophy"
-              block
-              class="h-13.5 gap-2.25 rounded-[14px] font-disp text-[14.5px] font-extrabold tracking-[0.03em] uppercase text-(--pk-cream)"
-              :ui="{ leadingIcon: 'size-4.5' }"
-              @click="askCompleteConfirmation"
-            >
-              Terminer le tournoi
-            </UButton>
+              @complete="askCompleteConfirmation"
+            />
             <p
-              v-else-if="pendingMatchCount > 0"
+              v-else-if="pendingMatchCount > 0 && !tournamentHasPools"
               class="text-center font-sans text-xs text-(--pk-muted)"
             >
               {{ pendingMatchCount }}

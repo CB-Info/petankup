@@ -236,10 +236,9 @@ supportées en fallback mais à éviter.
 4. **Auth magic link + Google OAuth** — magic link email (via Resend) et
    Google OAuth. La page `/confirm` est le callback PKCE commun aux deux
    providers. Pas de password, pas d'auth anonyme.
-5. **Formats de tournoi : round-robin, puis poules + phase finale** — le
-   round-robin est le seul format livré. Les poules suivies d'une phase
-   finale sont le chantier 1 de l'Horizon 3 (`docs/roadmap.md`) : ne pas
-   les coder avant leur spec. Aucun autre format.
+5. **Deux formats de tournoi : round-robin, et poules + phase finale** —
+   l'organisateur choisit à la création. Les règles du second sont dans
+   `docs/spec_poules_phase_finale.md`. Aucun autre format.
 6. **IDs : UUID v4 client** via `crypto.randomUUID()`. Pas d'auto-increment.
 7. **Dates : strings ISO** dans tous les types et la persistance. Jamais
    d'objet `Date` stocké.
@@ -379,18 +378,18 @@ base restent le filet, jamais la première ligne :
   toutes les paires d'équipes (`incomplete_matches`) — elle vérifie, elle
   ne recalcule pas. Côté application, `incomplete_matches` est traduit et
   recharge le tournoi.
-- **Poules** (migration `20261226120100_start_pool_tournament`) : le format
-  n'est proposé à la création que lorsque l'application tourne en local
-  (`import.meta.dev`), tant que la phase finale n'a pas d'écran. Un tournoi
-  au format `pools` se lance par la RPC `start_pool_tournament`, qui enregistre la taille du tableau final, le
-  tirage (`tournament_pool_teams`, lecture seule pour le client) et les
-  matchs de poule. `start_tournament` le refuse.
-- **Phase finale, côté base** (migration `20261226150000_final_phase`, aucun
-  écran à ce jour) : `start_final_phase` crée le premier tour,
+- **Poules** (migration `20261226120100_start_pool_tournament`) : un tournoi
+  au format `pools` se lance par la RPC `start_pool_tournament`, qui
+  enregistre la taille du tableau final, le tirage (`tournament_pool_teams`,
+  lecture seule pour le client) et les matchs de poule. `start_tournament` le
+  refuse.
+- **Phase finale** (migration `20261226150000_final_phase`) :
+  `start_final_phase` crée le premier tour,
   `cancel_final_phase` l'annule tant qu'aucun de ses matchs n'a de score. Les
   tours suivants et la petite finale sont créés **par la base** quand un score
   est saisi ; l'application ne les insère jamais et doit relire les matchs.
-  Les verrous de correction et la fin du tournoi sont aussi gardés en base.
+  Les verrous de correction et la fin du tournoi sont aussi gardés en base ;
+  leurs refus (`FinalPhaseError`) sont traduits par `useFinalPhaseFeedback`.
 - **Droits d'écriture par colonne** sur `tournaments` et
   `tournament_matches` : une colonne ajoutée plus tard reste fermée à
   l'application tant qu'un `GRANT` explicite ne l'ouvre pas.
@@ -532,7 +531,7 @@ PAS pour la concision ni pour la performance d'écriture.
 - ❌ Ajouter Supabase ou une dépendance backend sans validation explicite
 - ❌ Recoder à la main un composant qui existe déjà dans Nuxt UI
 - ❌ Créer un autre format de tournoi que le round-robin et les poules +
-  phase finale prévues dans `docs/roadmap.md`
+  phase finale décrites dans `docs/spec_poules_phase_finale.md`
 - ❌ Stocker un objet `Date` au lieu d'une string ISO
 - ❌ Utiliser un ID auto-increment
 - ❌ Mettre de la logique métier dans un composant Vue
