@@ -475,15 +475,19 @@ begin
   perform pg_temp.assert_equal(pg_temp.state_of(v_pools_draft_id),
     'draft / - / 0 / 0', 'cas 9c : brouillon intact');
 
-  -- En postgres : aucun chemin client ne crée encore de match de phase finale.
-  v_insert_rematch := 'insert into public.tournament_matches
-      (tournament_id, team_a_id, team_b_id, round_number, stage)
-    select tournament_id, team_b_id, team_a_id, 4, %L
-      from public.tournament_matches where tournament_id = %L limit 1';
+  -- En postgres : le client ne crée un match de phase finale que par
+  -- start_final_phase (cf. final_phase_check.sql).
   perform pg_temp.assert_blocked(
-    format(v_insert_rematch, 'round_robin', v_championship_id),
+    format('insert into public.tournament_matches
+        (tournament_id, team_a_id, team_b_id, round_number)
+      select tournament_id, team_b_id, team_a_id, 4
+        from public.tournament_matches where tournament_id = %L limit 1', v_championship_id),
     '23505', null, 'cas 10a : seconde rencontre en championnat');
-  execute format(v_insert_rematch, 'final_phase', v_championship_id);
+  insert into public.tournament_matches
+    (tournament_id, team_a_id, team_b_id, round_number, stage,
+     teams_in_round, bracket_position, is_third_place_match)
+  select tournament_id, team_b_id, team_a_id, 4, 'final_phase', 2, 1, false
+    from public.tournament_matches where tournament_id = v_championship_id limit 1;
 end;
 $$;
 
