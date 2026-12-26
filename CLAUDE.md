@@ -384,6 +384,12 @@ base restent le filet, jamais la première ligne :
   `start_pool_tournament`, qui enregistre la taille du tableau final, le
   tirage (`tournament_pool_teams`, lecture seule pour le client) et les
   matchs de poule. `start_tournament` le refuse.
+- **Phase finale, côté base** (migration `20261226150000_final_phase`, aucun
+  écran à ce jour) : `start_final_phase` crée le premier tour,
+  `cancel_final_phase` l'annule tant qu'aucun de ses matchs n'a de score. Les
+  tours suivants et la petite finale sont créés **par la base** quand un score
+  est saisi ; l'application ne les insère jamais et doit relire les matchs.
+  Les verrous de correction et la fin du tournoi sont aussi gardés en base.
 - **Droits d'écriture par colonne** sur `tournaments` et
   `tournament_matches` : une colonne ajoutée plus tard reste fermée à
   l'application tant qu'un `GRANT` explicite ne l'ouvre pas.
