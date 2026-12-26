@@ -4,31 +4,50 @@ import type {
   AccountMatch,
   CreateFreeMatchInput,
   FreeMatch,
+  FriendshipBundle,
+  FriendshipRequestOutcome,
   InviteMemberErrorCode,
+  MyProfile,
   Profile,
+  ProfileViewpoint,
+  ProfileVisibility,
   Team,
   Tournament,
   TournamentMatch,
   TournamentMember,
+  TournamentVisibility,
   UserProfileBundle,
 } from '../types'
-import { FreeMatchError, InviteMemberError, ProfileError } from '../types'
+import {
+  FreeMatchError,
+  FriendshipError,
+  InviteMemberError,
+  ProfileError,
+  StartTournamentError,
+  TeamError,
+  WriteRefusedError,
+} from '../types'
 import { parseFreeMatchErrorCode } from '../utils/free-match-errors'
+import { parseFriendshipErrorCode } from '../utils/friendship-errors'
+import { parseStartTournamentErrorCode } from '../utils/start-tournament-errors'
+import { parseTeamErrorCode } from '../utils/team-errors'
 import type { TournamentRepository } from './TournamentRepository'
 import {
   mapAccountMatchRowToDomain,
   mapCreateFreeMatchInputToRpcPayload,
   mapFreeMatchRowToDomain,
-  mapMatchDomainToInsert,
+  mapMatchDomainToStartPayload,
   mapMatchDomainToUpdate,
   mapMatchRowToDomain,
+  mapMyProfileRowToDomain,
   mapProfileRowToDomain,
   mapTeamRowToDomain,
   mapTournamentDomainToInsert,
-  mapTournamentDomainToUpdate,
   mapTournamentMemberRowToDomain,
   mapTournamentRowToDomain,
+  mapFriendshipsJsonToDomain,
   mapUserProfileBundleJsonToDomain,
+  type RawFriendshipsJson,
   type RawUserProfileBundleJson,
 } from './supabase-mappers'
 
@@ -47,7 +66,8 @@ const KNOWN_INVITE_ERROR_CODES: readonly InviteMemberErrorCode[] = [
   'member_in_team',
 ]
 
-function parseInviteErrorCode(rawMessage: string): InviteMemberErrorCode {
+function parseInviteErrorCode(rawMessage: unknown): InviteMemberErrorCode {
+  if (typeof rawMessage !== 'string') return 'unknown'
   const matched = KNOWN_INVITE_ERROR_CODES.find(code => rawMessage.includes(code))
   return matched ?? 'unknown'
 }
@@ -69,7 +89,7 @@ function mapPlayersToRpcPayload(
 // Les cascades de suppression sont gérées par la DB via ON DELETE CASCADE
 // (voir migration initiale) — le repo se contente de DELETE l'entité ciblée.
 //
-// Gestion d'erreur, trois cas selon le contexte :
+// Gestion d'erreur, selon le contexte :
 //   - Par défaut : Error standard portant le message Supabase, propagée au
 //     site d'appel UI qui affiche un toast (cf. composables/useErrorToast).
 //   - inviteMemberByDisplayName / removeMember : InviteMemberError typée
@@ -81,6 +101,12 @@ function mapPlayersToRpcPayload(
 //   - createFreeMatch : FreeMatchError typée, mappée depuis les raise
 //     exception SQL par parseFreeMatchErrorCode (égalité stricte du message,
 //     cf. utils/free-match-errors). La page dispatch via instanceof + code.
+//   - startTournament : StartTournamentError typée, même mécanisme
+//     (parseStartTournamentErrorCode, cf. utils/start-tournament-errors). La
+//     page annonce via useStartTournamentFeedback et recharge le tournoi si
+//     le refus dit l'écran périmé.
+//   - createTeam / updateTeam : TeamError typée (parseTeamErrorCode, cf.
+//     utils/team-errors), annoncée par useTeamFeedback.
 // Le store gère le toggle isLoading dans tous les cas.
 export class SupabaseRepository implements TournamentRepository {
   constructor(private readonly client: SupabaseClient<Database>) {}
@@ -110,20 +136,64 @@ export class SupabaseRepository implements TournamentRepository {
     if (error !== null) throw new Error(error.message)
   }
 
-  async updateTournament(tournament: Tournament): Promise<void> {
-    const { error } = await this.client
+  // Écritures directes (UPDATE / DELETE) : le nombre de lignes touchées
+  // (Prefer: count=exact) est le seul signal de succès disponible sans
+  // relecture. Une règle d'accès qui refuse ne lève pas — elle filtre, et la
+  // base répond « succès, zéro ligne ». Zéro ligne n'est donc jamais un
+  // succès : c'est un refus (ou une ligne déjà disparue), rapporté en
+  // WriteRefusedError, distinct d'une panne (error !== null, levée avant).
+  // Un compte absent est traité comme zéro : sans signal, pas de succès.
+  private static requireOneRowAffected(
+    count: number | null,
+    code: WriteRefusedError['code'],
+  ): void {
+    if (count !== 1) throw new WriteRefusedError(code)
+  }
+
+  // Écriture d'un tournoi limitée aux colonnes de l'intention (cf. contrat) :
+  // jamais le tournoi entier, dont le statut local peut être périmé.
+  private async updateTournamentColumns(
+    id: string,
+    columns: { visibility: TournamentVisibility } | { status: 'completed' },
+  ): Promise<void> {
+    const { error, count } = await this.client
       .from('tournaments')
-      .update(mapTournamentDomainToUpdate(tournament))
-      .eq('id', tournament.id)
+      .update(columns, { count: 'exact' })
+      .eq('id', id)
     if (error !== null) throw new Error(error.message)
+    SupabaseRepository.requireOneRowAffected(count, 'update_refused')
+  }
+
+  async updateTournamentVisibility(id: string, visibility: TournamentVisibility): Promise<void> {
+    await this.updateTournamentColumns(id, { visibility })
+  }
+
+  async completeTournament(id: string): Promise<void> {
+    await this.updateTournamentColumns(id, { status: 'completed' })
   }
 
   async deleteTournament(id: string): Promise<void> {
-    const { error } = await this.client
+    const { error, count } = await this.client
       .from('tournaments')
-      .delete()
+      .delete({ count: 'exact' })
       .eq('id', id)
     if (error !== null) throw new Error(error.message)
+    SupabaseRepository.requireOneRowAffected(count, 'nothing_deleted')
+  }
+
+  // Une seule écriture, tout ou rien : la RPC passe le statut en cours puis
+  // insère le lot dans la même transaction. Résultat void — rien à lire.
+  // Tout refus arrive en message = code (raise exception), traduit en
+  // StartTournamentError, jamais en Error nue : aucun code brut n'atteint
+  // un toast.
+  async startTournament(tournamentId: string, matches: TournamentMatch[]): Promise<void> {
+    const { error } = await this.client.rpc('start_tournament', {
+      p_tournament_id: tournamentId,
+      p_matches: matches.map(mapMatchDomainToStartPayload),
+    })
+    if (error !== null) {
+      throw new StartTournamentError(parseStartTournamentErrorCode(error.message))
+    }
   }
 
   // --- Teams ---
@@ -162,7 +232,7 @@ export class SupabaseRepository implements TournamentRepository {
       'create_team_with_players',
       { p_tournament_id: tournamentId, p_name: name, p_players: playersPayload },
     )
-    if (error !== null) throw new Error(error.message)
+    if (error !== null) throw new TeamError(parseTeamErrorCode(error))
     if (createdTeamId === null) {
       throw new Error('create_team_with_players returned null')
     }
@@ -179,7 +249,7 @@ export class SupabaseRepository implements TournamentRepository {
       'update_team_with_players',
       { p_team_id: teamId, p_name: name, p_players: playersPayload },
     )
-    if (error !== null) throw new Error(error.message)
+    if (error !== null) throw new TeamError(parseTeamErrorCode(error))
     if (updatedTeamId === null) {
       throw new Error('update_team_with_players returned null')
     }
@@ -187,8 +257,12 @@ export class SupabaseRepository implements TournamentRepository {
   }
 
   async deleteTeam(id: string): Promise<void> {
-    const { error } = await this.client.from('teams').delete().eq('id', id)
+    const { error, count } = await this.client
+      .from('teams')
+      .delete({ count: 'exact' })
+      .eq('id', id)
     if (error !== null) throw new Error(error.message)
+    SupabaseRepository.requireOneRowAffected(count, 'nothing_deleted')
   }
 
   // --- Matches ---
@@ -202,19 +276,13 @@ export class SupabaseRepository implements TournamentRepository {
     return (data ?? []).map(mapMatchRowToDomain)
   }
 
-  async createMatches(matches: TournamentMatch[]): Promise<void> {
-    const { error } = await this.client
-      .from('tournament_matches')
-      .insert(matches.map(mapMatchDomainToInsert))
-    if (error !== null) throw new Error(error.message)
-  }
-
   async updateMatch(match: TournamentMatch): Promise<void> {
-    const { error } = await this.client
+    const { error, count } = await this.client
       .from('tournament_matches')
-      .update(mapMatchDomainToUpdate(match))
+      .update(mapMatchDomainToUpdate(match), { count: 'exact' })
       .eq('id', match.id)
     if (error !== null) throw new Error(error.message)
+    SupabaseRepository.requireOneRowAffected(count, 'update_refused')
   }
 
   // --- Tournament members ---
@@ -275,19 +343,23 @@ export class SupabaseRepository implements TournamentRepository {
 
   // --- Profiles ---
   // La table profiles est peuplée par le trigger DB au signup (cf.
-  // migration C.1). Le repo ne fait ni insert ni delete : seulement
-  // SELECT (un et batch) et UPDATE de display_name pour soi.
-  // RLS C.1 garantit que la visibilité est scopée par co-tournoi
-  // avec granularité fine, et que l'UPDATE n'autorise que self.
+  // migration C.1). Le repo ne fait ni insert ni delete : SELECT batch,
+  // et pour soi la RPC get_my_profile (lecture) et deux UPDATE
+  // (display_name, visibility).
+  // Depuis A2 (20260902100000), la table est lisible par tout
+  // authentifié (colonnes id/display_name/created_at/updated_at — le
+  // réglage visibility n'est PAS lisible en direct, ni en select ni en
+  // RETURNING : seule get_my_profile le rend, à son propriétaire) : le
+  // pseudo est public, c'est le CONTENU du profil qui est protégé en
+  // base, dans get_user_profile. L'UPDATE n'autorise toujours que self.
 
-  async getProfileById(id: string): Promise<Profile | undefined> {
-    const { data, error } = await this.client
-      .from('profiles')
-      .select('id, display_name, created_at, updated_at')
-      .eq('id', id)
-      .maybeSingle()
+  async getMyProfile(): Promise<MyProfile | undefined> {
+    const { data, error } = await this.client.rpc('get_my_profile')
     if (error !== null) throw new Error(error.message)
-    return data === null ? undefined : mapProfileRowToDomain(data)
+    // `returns table` : un tableau d'au plus une ligne — la sienne, résolue
+    // sur auth.uid(). Vide = pas de ligne profiles (cas dégénéré).
+    const myRow = data?.[0]
+    return myRow === undefined ? undefined : mapMyProfileRowToDomain(myRow)
   }
 
   async getProfilesByIds(ids: string[]): Promise<Profile[]> {
@@ -301,6 +373,9 @@ export class SupabaseRepository implements TournamentRepository {
     return (data ?? []).map(mapProfileRowToDomain)
   }
 
+  // Relu par .single() : zéro ligne y est une erreur PostgREST (PGRST116),
+  // pas un succès silencieux — pas de comptage ici. Son texte, technique,
+  // atteint encore le toast : chantier « unification des erreurs » (roadmap).
   async updateMyProfile(userId: string, displayName: string): Promise<Profile> {
     const { data, error } = await this.client
       .from('profiles')
@@ -322,9 +397,26 @@ export class SupabaseRepository implements TournamentRepository {
     return mapProfileRowToDomain(data)
   }
 
-  async getUserProfile(userId: string): Promise<UserProfileBundle> {
+  // Pas de .select() : RETURNING lirait la colonne visibility, masquée
+  // (grant SELECT par colonne) — 42501. Le compte de lignes, lui, ne lit
+  // rien : c'est le seul signal de succès disponible (cf.
+  // requireOneRowAffected — ce cas a été le premier corrigé, avant que le
+  // défaut ne soit reconnu comme général).
+  async updateMyProfileVisibility(userId: string, visibility: ProfileVisibility): Promise<void> {
+    const { error, count } = await this.client
+      .from('profiles')
+      .update({ visibility }, { count: 'exact' })
+      .eq('id', userId)
+    if (error !== null) throw new Error(error.message)
+    SupabaseRepository.requireOneRowAffected(count, 'update_refused')
+  }
+
+  async getUserProfile(userId: string, viewpoint: ProfileViewpoint): Promise<UserProfileBundle> {
+    // Le booléen est toujours envoyé explicitement (jamais omis) : le
+    // point de vue fait partie du contrat de l'appel.
     const { data, error } = await this.client.rpc('get_user_profile', {
       p_user_id: userId,
+      p_as_stranger: viewpoint === 'stranger',
     })
     if (error !== null) throw new Error(error.message)
     if (data === null) {
@@ -333,7 +425,8 @@ export class SupabaseRepository implements TournamentRepository {
     // Le retour de la RPC est typé Json (cf. database.types.ts). On le cast
     // vers la forme brute attendue par le mapper avant traduction. Pas de
     // classe d'erreur typée (cf. décision Phase J) : 'not_authenticated'
-    // remonte tel quel dans le message de l'Error standard.
+    // et 'not_owner' remontent tels quels dans le message de l'Error
+    // standard.
     return mapUserProfileBundleJsonToDomain(data as RawUserProfileBundleJson)
   }
 
@@ -368,11 +461,12 @@ export class SupabaseRepository implements TournamentRepository {
   }
 
   async deleteFreeMatch(id: string): Promise<void> {
-    const { error } = await this.client
+    const { error, count } = await this.client
       .from('free_matches')
-      .delete()
+      .delete({ count: 'exact' })
       .eq('id', id)
     if (error !== null) throw new Error(error.message)
+    SupabaseRepository.requireOneRowAffected(count, 'nothing_deleted')
   }
 
   async findAccountByDisplayName(displayName: string): Promise<AccountMatch | undefined> {
@@ -382,5 +476,60 @@ export class SupabaseRepository implements TournamentRepository {
     if (error !== null) throw new Error(error.message)
     const firstRow = (data ?? [])[0]
     return firstRow === undefined ? undefined : mapAccountMatchRowToDomain(firstRow)
+  }
+
+  // --- Amitié (A3) ---
+  // Toutes les erreurs de ces RPC sont remontées en FriendshipError typée
+  // (le message PostgREST est exactement le code) — jamais en Error nue :
+  // c'est ce qui garantit qu'aucun code brut n'atteint un toast.
+
+  async getFriendships(): Promise<FriendshipBundle> {
+    const { data, error } = await this.client.rpc('get_friendships')
+    if (error !== null) {
+      throw new FriendshipError(parseFriendshipErrorCode(error.message))
+    }
+    if (data === null) throw new FriendshipError('unknown')
+    // Retour typé Json (cf. database.types.ts) : cast vers la forme brute
+    // attendue par le mapper, comme pour get_user_profile.
+    return mapFriendshipsJsonToDomain(data as unknown as RawFriendshipsJson)
+  }
+
+  async requestFriendship(displayName: string): Promise<FriendshipRequestOutcome> {
+    const { data, error } = await this.client.rpc('request_friendship', {
+      p_display_name: displayName,
+    })
+    if (error !== null) {
+      throw new FriendshipError(parseFriendshipErrorCode(error.message))
+    }
+    if (data !== 'pending' && data !== 'accepted') throw new FriendshipError('unknown')
+    return data
+  }
+
+  async acceptFriendship(userId: string): Promise<void> {
+    const { error } = await this.client.rpc('accept_friendship', { p_user_id: userId })
+    if (error !== null) {
+      throw new FriendshipError(parseFriendshipErrorCode(error.message))
+    }
+  }
+
+  async refuseFriendship(userId: string): Promise<void> {
+    const { error } = await this.client.rpc('refuse_friendship', { p_user_id: userId })
+    if (error !== null) {
+      throw new FriendshipError(parseFriendshipErrorCode(error.message))
+    }
+  }
+
+  async cancelFriendshipRequest(userId: string): Promise<void> {
+    const { error } = await this.client.rpc('cancel_friendship_request', { p_user_id: userId })
+    if (error !== null) {
+      throw new FriendshipError(parseFriendshipErrorCode(error.message))
+    }
+  }
+
+  async removeFriendship(userId: string): Promise<void> {
+    const { error } = await this.client.rpc('remove_friendship', { p_user_id: userId })
+    if (error !== null) {
+      throw new FriendshipError(parseFriendshipErrorCode(error.message))
+    }
   }
 }

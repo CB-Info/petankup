@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '../../app/types/database.types'
 import type { TournamentMatch, Tournament, TournamentMember, UserProfileBundle } from '../../app/types'
-import { InviteMemberError, ProfileError } from '../../app/types'
+import { InviteMemberError, ProfileError, StartTournamentError, TeamError, WriteRefusedError } from '../../app/types'
 import { SupabaseRepository } from '../../app/repositories/SupabaseRepository'
 
 // Mock du client Supabase. Le builder Supabase est un objet PromiseLike :
@@ -14,9 +14,16 @@ import { SupabaseRepository } from '../../app/repositories/SupabaseRepository'
 // toutes les méthodes sont des `vi.fn()` espionnables, et dont le `then`
 // résout au { data, error } passé en paramètre.
 
+// Ligne brute de la table tournaments, telle que la lit le repository :
+// typer la fixture garantit qu'elle suit le schéma généré.
+type TournamentRow = Database['public']['Tables']['tournaments']['Row']
+
 type ChainResult = {
   data: unknown
   error: { message: string, code?: string } | null
+  // Compte de lignes (Prefer: count=exact) — seules les mutations qui le
+  // demandent le lisent.
+  count?: number | null
 }
 
 type MockChain = {
@@ -60,16 +67,18 @@ function makeRepoWithChain(chain: MockChain): {
 function makeRepoWithRpcResult(result: ChainResult): {
   repo: SupabaseRepository
   rpc: ReturnType<typeof vi.fn>
+  from: ReturnType<typeof vi.fn>
 } {
   const thenable = {
     then: (onFulfilled: (value: ChainResult) => unknown) => onFulfilled(result),
   }
   const rpc = vi.fn(() => thenable)
-  // Les tests RPC ne touchent pas à client.from, mais on l'expose comme
-  // no-op pour rester compatible avec le typage SupabaseClient<Database>.
+  // Les tests RPC ne touchent pas à client.from : exposé comme no-op pour
+  // rester compatible avec le typage SupabaseClient<Database>, et rendu pour
+  // qu'un test puisse affirmer qu'aucune table n'a été écrite en direct.
   const from = vi.fn()
   const client = { from, rpc } as unknown as SupabaseClient<Database>
-  return { repo: new SupabaseRepository(client), rpc }
+  return { repo: new SupabaseRepository(client), rpc, from }
 }
 
 // Helper pour les RPCs qui écrivent puis refetch (createTeam / updateTeam) :
@@ -110,7 +119,7 @@ function makeMemberRow() {
   }
 }
 
-function makeTournamentRow() {
+function makeTournamentRow(): TournamentRow {
   return {
     id: TOURNAMENT_ID,
     name: 'Tournoi',
@@ -123,6 +132,7 @@ function makeTournamentRow() {
     owner_id: OWNER_ID,
     created_at: NOW,
     updated_at: NOW,
+    completed_at: null,
   }
 }
 
@@ -282,47 +292,60 @@ describe('SupabaseRepository — createTournament', () => {
   })
 })
 
-describe('SupabaseRepository — updateTournament', () => {
-  it('updates only mutable columns and targets the row by id', async () => {
-    const chain = makeChainWithResult({ data: null, error: null })
+// Chaque écriture n'envoie que sa colonne. Renvoyer aussi le statut local
+// depuis un écran périmé rouvrirait un tournoi Terminé.
+describe.each([
+  {
+    method: 'updateTournamentVisibility',
+    write: (repo: SupabaseRepository) => repo.updateTournamentVisibility(TOURNAMENT_ID, 'public'),
+    expectedColumns: { visibility: 'public' },
+  },
+  {
+    method: 'completeTournament',
+    write: (repo: SupabaseRepository) => repo.completeTournament(TOURNAMENT_ID),
+    expectedColumns: { status: 'completed' },
+  },
+])('SupabaseRepository — $method', ({ write, expectedColumns }) => {
+  it('sends only its own column and targets the row by id', async () => {
+    const chain = makeChainWithResult({ data: null, error: null, count: 1 })
     const { repo, from } = makeRepoWithChain(chain)
 
-    await repo.updateTournament(makeTournamentDomain())
+    await write(repo)
 
     expect(from).toHaveBeenCalledWith('tournaments')
-    expect(chain.update).toHaveBeenCalledWith(
-      expect.objectContaining({
-        name: 'Tournoi',
-        status: 'draft',
-        visibility: 'private',
-      }),
-    )
+    expect(chain.update).toHaveBeenCalledTimes(1)
+    expect(chain.update).toHaveBeenCalledWith(expectedColumns, { count: 'exact' })
     expect(chain.eq).toHaveBeenCalledWith('id', TOURNAMENT_ID)
-    // Colonnes immutables / pilotées par la DB jamais émises.
-    const updatePayload = chain.update.mock.calls[0]![0] as Record<string, unknown>
-    expect(updatePayload).not.toHaveProperty('id')
-    expect(updatePayload).not.toHaveProperty('owner_id')
-    expect(updatePayload).not.toHaveProperty('format')
-    expect(updatePayload).not.toHaveProperty('completed_at')
   })
 
   it('throws when Supabase returns an error', async () => {
     const chain = makeChainWithResult({ data: null, error: { message: 'update failed' } })
     const { repo } = makeRepoWithChain(chain)
 
-    await expect(repo.updateTournament(makeTournamentDomain())).rejects.toThrow('update failed')
+    await expect(write(repo)).rejects.toThrow('update failed')
+  })
+
+  // Une règle d'accès qui refuse ne lève pas : la base répond « succès,
+  // zéro ligne ». Un compte absent n'est pas non plus un signal de succès.
+  it.each([0, null])('throws WriteRefusedError(update_refused) when the row count is %s', async (count) => {
+    const chain = makeChainWithResult({ data: null, error: null, count })
+    const { repo } = makeRepoWithChain(chain)
+
+    const refusal = write(repo)
+    await expect(refusal).rejects.toBeInstanceOf(WriteRefusedError)
+    await expect(refusal).rejects.toMatchObject({ code: 'update_refused' })
   })
 })
 
 describe('SupabaseRepository — deleteTournament', () => {
   it('deletes the row by id (cascade handled by DB)', async () => {
-    const chain = makeChainWithResult({ data: null, error: null })
+    const chain = makeChainWithResult({ data: null, error: null, count: 1 })
     const { repo, from } = makeRepoWithChain(chain)
 
     await repo.deleteTournament(TOURNAMENT_ID)
 
     expect(from).toHaveBeenCalledWith('tournaments')
-    expect(chain.delete).toHaveBeenCalled()
+    expect(chain.delete).toHaveBeenCalledWith({ count: 'exact' })
     expect(chain.eq).toHaveBeenCalledWith('id', TOURNAMENT_ID)
   })
 
@@ -331,6 +354,26 @@ describe('SupabaseRepository — deleteTournament', () => {
     const { repo } = makeRepoWithChain(chain)
 
     await expect(repo.deleteTournament('any')).rejects.toThrow('delete failed')
+  })
+
+  // Zéro ligne sur une suppression : refusée par une règle d'accès OU déjà
+  // disparue — indistinguable ici, et jamais un succès.
+  it('throws WriteRefusedError(nothing_deleted) when no row was affected', async () => {
+    const chain = makeChainWithResult({ data: null, error: null, count: 0 })
+    const { repo } = makeRepoWithChain(chain)
+
+    const refusal = repo.deleteTournament(TOURNAMENT_ID)
+    await expect(refusal).rejects.toBeInstanceOf(WriteRefusedError)
+    await expect(refusal).rejects.toMatchObject({ code: 'nothing_deleted' })
+  })
+
+  it('throws WriteRefusedError when the row count is missing (no success signal)', async () => {
+    const chain = makeChainWithResult({ data: null, error: null, count: null })
+    const { repo } = makeRepoWithChain(chain)
+
+    const refusal = repo.deleteTournament(TOURNAMENT_ID)
+    await expect(refusal).rejects.toBeInstanceOf(WriteRefusedError)
+    await expect(refusal).rejects.toMatchObject({ code: 'nothing_deleted' })
   })
 })
 
@@ -389,15 +432,32 @@ describe('SupabaseRepository — createTeam', () => {
     expect(team.players).toHaveLength(1)
   })
 
-  it('throws when the RPC returns an error', async () => {
+  it('throws TeamError with the code raised by the RPC', async () => {
     const { repo } = makeRepoWithRpcAndChain(
-      { data: null, error: { message: 'not_owner raised by RPC' } },
+      { data: null, error: { message: 'not_owner', code: 'P0001' } },
       { data: null, error: null },
     )
 
-    await expect(
-      repo.createTeam(TOURNAMENT_ID, 'X', [{ userId: null, displayName: 'A' }]),
-    ).rejects.toThrow('not_owner raised by RPC')
+    const refusal = repo.createTeam(TOURNAMENT_ID, 'X', [{ userId: null, displayName: 'A' }])
+    await expect(refusal).rejects.toBeInstanceOf(TeamError)
+    await expect(refusal).rejects.toMatchObject({ code: 'not_owner' })
+  })
+
+  it('throws TeamError(team_name_taken) on a team name conflict', async () => {
+    const { repo } = makeRepoWithRpcAndChain(
+      {
+        data: null,
+        error: {
+          message: 'duplicate key value violates unique constraint "teams_unique_name_per_tournament"',
+          code: '23505',
+        },
+      },
+      { data: null, error: null },
+    )
+
+    const refusal = repo.createTeam(TOURNAMENT_ID, 'X', [{ userId: null, displayName: 'A' }])
+    await expect(refusal).rejects.toBeInstanceOf(TeamError)
+    await expect(refusal).rejects.toMatchObject({ code: 'team_name_taken' })
   })
 
   it('throws when the RPC returns a null team id', async () => {
@@ -432,27 +492,27 @@ describe('SupabaseRepository — updateTeam', () => {
     expect(team.id).toBe(TEAM_A_ID)
   })
 
-  it('throws when the RPC returns an error', async () => {
+  it('throws TeamError with the code raised by the RPC', async () => {
     const { repo } = makeRepoWithRpcAndChain(
-      { data: null, error: { message: 'team_not_found raised by RPC' } },
+      { data: null, error: { message: 'team_not_found', code: 'P0001' } },
       { data: null, error: null },
     )
 
-    await expect(
-      repo.updateTeam(TEAM_A_ID, 'X', [{ userId: null, displayName: 'A' }]),
-    ).rejects.toThrow('team_not_found raised by RPC')
+    const refusal = repo.updateTeam(TEAM_A_ID, 'X', [{ userId: null, displayName: 'A' }])
+    await expect(refusal).rejects.toBeInstanceOf(TeamError)
+    await expect(refusal).rejects.toMatchObject({ code: 'team_not_found' })
   })
 })
 
 describe('SupabaseRepository — deleteTeam', () => {
   it('deletes the team by id (cascade handled by DB)', async () => {
-    const chain = makeChainWithResult({ data: null, error: null })
+    const chain = makeChainWithResult({ data: null, error: null, count: 1 })
     const { repo, from } = makeRepoWithChain(chain)
 
     await repo.deleteTeam(TEAM_A_ID)
 
     expect(from).toHaveBeenCalledWith('teams')
-    expect(chain.delete).toHaveBeenCalled()
+    expect(chain.delete).toHaveBeenCalledWith({ count: 'exact' })
     expect(chain.eq).toHaveBeenCalledWith('id', TEAM_A_ID)
   })
 
@@ -461,6 +521,26 @@ describe('SupabaseRepository — deleteTeam', () => {
     const { repo } = makeRepoWithChain(chain)
 
     await expect(repo.deleteTeam('any')).rejects.toThrow('team delete failed')
+  })
+
+  // Tournoi terminé ailleurs, équipe déjà supprimée, non-propriétaire : la
+  // règle d'accès filtre en silence — zéro ligne, jamais un succès.
+  it('throws WriteRefusedError(nothing_deleted) when no row was affected', async () => {
+    const chain = makeChainWithResult({ data: null, error: null, count: 0 })
+    const { repo } = makeRepoWithChain(chain)
+
+    const refusal = repo.deleteTeam(TEAM_A_ID)
+    await expect(refusal).rejects.toBeInstanceOf(WriteRefusedError)
+    await expect(refusal).rejects.toMatchObject({ code: 'nothing_deleted' })
+  })
+
+  it('throws WriteRefusedError when the row count is missing (no success signal)', async () => {
+    const chain = makeChainWithResult({ data: null, error: null, count: null })
+    const { repo } = makeRepoWithChain(chain)
+
+    const refusal = repo.deleteTeam(TEAM_A_ID)
+    await expect(refusal).rejects.toBeInstanceOf(WriteRefusedError)
+    await expect(refusal).rejects.toMatchObject({ code: 'nothing_deleted' })
   })
 })
 
@@ -490,7 +570,7 @@ describe('SupabaseRepository — getMatchesByTournament', () => {
 
 describe('SupabaseRepository — updateMatch', () => {
   it('updates only score/outcome columns and targets the row by id', async () => {
-    const chain = makeChainWithResult({ data: null, error: null })
+    const chain = makeChainWithResult({ data: null, error: null, count: 1 })
     const { repo, from } = makeRepoWithChain(chain)
 
     await repo.updateMatch(makeMatchDomain())
@@ -503,6 +583,7 @@ describe('SupabaseRepository — updateMatch', () => {
         winner_id: null,
         status: 'pending',
       }),
+      { count: 'exact' },
     )
     expect(chain.eq).toHaveBeenCalledWith('id', MATCH_ID)
     // Colonnes structurelles / pilotées par la DB jamais émises.
@@ -518,30 +599,86 @@ describe('SupabaseRepository — updateMatch', () => {
 
     await expect(repo.updateMatch(makeMatchDomain())).rejects.toThrow('match update failed')
   })
+
+  // Le score fantôme : un onglet périmé sur un tournoi terminé ailleurs — la
+  // règle de gel filtre l'UPDATE en silence. Zéro ligne = refus, jamais un
+  // succès que l'écran afficherait.
+  it('throws WriteRefusedError(update_refused) when no row was affected', async () => {
+    const chain = makeChainWithResult({ data: null, error: null, count: 0 })
+    const { repo } = makeRepoWithChain(chain)
+
+    const refusal = repo.updateMatch(makeMatchDomain())
+    await expect(refusal).rejects.toBeInstanceOf(WriteRefusedError)
+    await expect(refusal).rejects.toMatchObject({ code: 'update_refused' })
+  })
+
+  it('throws WriteRefusedError when the row count is missing (no success signal)', async () => {
+    const chain = makeChainWithResult({ data: null, error: null, count: null })
+    const { repo } = makeRepoWithChain(chain)
+
+    const refusal = repo.updateMatch(makeMatchDomain())
+    await expect(refusal).rejects.toBeInstanceOf(WriteRefusedError)
+    await expect(refusal).rejects.toMatchObject({ code: 'update_refused' })
+  })
 })
 
-describe('SupabaseRepository — createMatches (batch)', () => {
-  it('inserts an array of mapped Insert payloads', async () => {
-    const chain = makeChainWithResult({ data: null, error: null })
-    const { repo, from } = makeRepoWithChain(chain)
+describe('SupabaseRepository — startTournament', () => {
+  it('calls the start_tournament RPC once with the tournament id and the mapped batch, and writes no table directly', async () => {
+    const { repo, rpc, from } = makeRepoWithRpcResult({ data: null, error: null })
     const firstMatch = makeMatchDomain()
     const secondMatch: TournamentMatch = { ...firstMatch, id: 'other', roundNumber: 2 }
 
-    await repo.createMatches([firstMatch, secondMatch])
+    await expect(repo.startTournament(TOURNAMENT_ID, [firstMatch, secondMatch])).resolves.toBeUndefined()
 
-    expect(from).toHaveBeenCalledWith('tournament_matches')
-    const insertArg = chain.insert.mock.calls[0]![0] as Array<{ id: string, round_number: number }>
-    expect(insertArg).toHaveLength(2)
-    expect(insertArg[0]!.id).toBe(MATCH_ID)
-    expect(insertArg[1]!.id).toBe('other')
-    expect(insertArg[1]!.round_number).toBe(2)
+    // L'égalité profonde refuse toute clé en trop dans le lot : ni score, ni
+    // vainqueur, ni statut, ni tournament_id (premier argument).
+    expect(rpc).toHaveBeenCalledTimes(1)
+    expect(rpc).toHaveBeenCalledWith('start_tournament', {
+      p_tournament_id: TOURNAMENT_ID,
+      p_matches: [
+        { id: MATCH_ID, team_a_id: TEAM_A_ID, team_b_id: TEAM_B_ID, round_number: 1 },
+        { id: 'other', team_a_id: TEAM_A_ID, team_b_id: TEAM_B_ID, round_number: 2 },
+      ],
+    })
+    expect(from).not.toHaveBeenCalled()
   })
 
-  it('throws when Supabase returns an error', async () => {
-    const chain = makeChainWithResult({ data: null, error: { message: 'batch failed' } })
-    const { repo } = makeRepoWithChain(chain)
+  it.each([
+    'not_authenticated',
+    'not_owner',
+    'tournament_not_draft',
+    'not_enough_teams',
+    'matches_already_generated',
+    'invalid_matches',
+    'incomplete_matches',
+  ] as const)('throws StartTournamentError(%s) when the RPC raises that code', async (code) => {
+    const { repo } = makeRepoWithRpcResult({ data: null, error: { message: code, code: 'P0001' } })
 
-    await expect(repo.createMatches([makeMatchDomain()])).rejects.toThrow('batch failed')
+    const refusal = repo.startTournament(TOURNAMENT_ID, [makeMatchDomain()])
+    await expect(refusal).rejects.toBeInstanceOf(StartTournamentError)
+    await expect(refusal).rejects.toMatchObject({ code })
+  })
+
+  it('throws StartTournamentError(unknown) on an unrecognized error message, never a raw Error', async () => {
+    const { repo } = makeRepoWithRpcResult({
+      data: null,
+      error: { message: 'new row violates row-level security policy', code: '42501' },
+    })
+
+    const refusal = repo.startTournament(TOURNAMENT_ID, [makeMatchDomain()])
+    await expect(refusal).rejects.toBeInstanceOf(StartTournamentError)
+    await expect(refusal).rejects.toMatchObject({ code: 'unknown' })
+  })
+
+  it('throws StartTournamentError(unknown) when the error carries no message at all, never a TypeError', async () => {
+    // Hors PostgREST (passerelle en panne, corps 502 `{"error": …}`), le
+    // client ne rejette pas : il rend le corps tel quel, sans `message`. Le
+    // cast reproduit cette forme que le type de test n'exprime pas.
+    const { repo } = makeRepoWithRpcResult({ data: null, error: {} as { message: string } })
+
+    const refusal = repo.startTournament(TOURNAMENT_ID, [makeMatchDomain()])
+    await expect(refusal).rejects.toBeInstanceOf(StartTournamentError)
+    await expect(refusal).rejects.toMatchObject({ code: 'unknown' })
   })
 })
 
@@ -745,6 +882,14 @@ describe('SupabaseRepository — removeMember', () => {
     },
   )
 
+  it('throws InviteMemberError(unknown) when the error carries no message, never a TypeError', async () => {
+    const { repo } = makeRepoWithRpcResult({ data: null, error: {} as { message: string } })
+
+    const refusal = repo.removeMember('member-id')
+    await expect(refusal).rejects.toBeInstanceOf(InviteMemberError)
+    await expect(refusal).rejects.toMatchObject({ code: 'unknown' })
+  })
+
   it('throws InviteMemberError(unknown) for an unrecognized RPC error', async () => {
     const { repo } = makeRepoWithRpcResult({
       data: null,
@@ -774,39 +919,88 @@ function makeProfileRow(overrides: Partial<{ id: string, display_name: string }>
   }
 }
 
-describe('SupabaseRepository — getProfileById', () => {
-  it('returns the mapped profile when the row exists', async () => {
-    const chain = makeChainWithResult({ data: makeProfileRow(), error: null })
-    const { repo, from } = makeRepoWithChain(chain)
+describe('SupabaseRepository — getMyProfile', () => {
+  it('calls rpc(get_my_profile) without arguments and splits the row into profile + visibility', async () => {
+    const { repo, rpc } = makeRepoWithRpcResult({
+      data: [{ ...makeProfileRow(), visibility: 'private' }],
+      error: null,
+    })
 
-    const profile = await repo.getProfileById(OWNER_ID)
+    const myProfile = await repo.getMyProfile()
 
-    expect(from).toHaveBeenCalledWith('profiles')
-    expect(chain.eq).toHaveBeenCalledWith('id', OWNER_ID)
-    expect(chain.maybeSingle).toHaveBeenCalled()
-    expect(profile).toEqual({
-      id: OWNER_ID,
-      displayName: 'Alice',
-      createdAt: NOW,
-      updatedAt: NOW,
+    expect(rpc).toHaveBeenCalledWith('get_my_profile')
+    expect(myProfile).toEqual({
+      profile: { id: OWNER_ID, displayName: 'Alice', createdAt: NOW, updatedAt: NOW },
+      visibility: 'private',
     })
   })
 
-  it('returns undefined when the row is not visible (RLS) or absent', async () => {
-    const chain = makeChainWithResult({ data: null, error: null })
+  it('returns undefined when the RPC yields no row (missing profiles row)', async () => {
+    const { repo } = makeRepoWithRpcResult({ data: [], error: null })
+
+    expect(await repo.getMyProfile()).toBeUndefined()
+  })
+
+  it('returns undefined when data is null without error', async () => {
+    const { repo } = makeRepoWithRpcResult({ data: null, error: null })
+
+    expect(await repo.getMyProfile()).toBeUndefined()
+  })
+
+  it('throws when Supabase returns an error (not_authenticated relayed as a plain Error)', async () => {
+    const { repo } = makeRepoWithRpcResult({
+      data: null,
+      error: { message: 'not_authenticated' },
+    })
+
+    await expect(repo.getMyProfile()).rejects.toThrow('not_authenticated')
+  })
+})
+
+describe('SupabaseRepository — updateMyProfileVisibility', () => {
+  it('updates visibility for the given user with an exact row count and NEVER selects back', async () => {
+    const chain = makeChainWithResult({ data: null, error: null, count: 1 })
+    const { repo, from } = makeRepoWithChain(chain)
+
+    await repo.updateMyProfileVisibility(OWNER_ID, 'private')
+
+    expect(from).toHaveBeenCalledWith('profiles')
+    expect(chain.update).toHaveBeenCalledWith({ visibility: 'private' }, { count: 'exact' })
+    expect(chain.eq).toHaveBeenCalledWith('id', OWNER_ID)
+    // RETURNING lirait la colonne masquée (42501) : aucun select, jamais.
+    expect(chain.select).not.toHaveBeenCalled()
+    expect(chain.single).not.toHaveBeenCalled()
+  })
+
+  it('throws WriteRefusedError(update_refused) when no row was affected (RLS no-op) instead of pretending success', async () => {
+    const chain = makeChainWithResult({ data: null, error: null, count: 0 })
     const { repo } = makeRepoWithChain(chain)
 
-    expect(await repo.getProfileById('missing')).toBeUndefined()
+    const refusal = repo.updateMyProfileVisibility(OWNER_ID, 'private')
+    await expect(refusal).rejects.toBeInstanceOf(WriteRefusedError)
+    await expect(refusal).rejects.toMatchObject({ code: 'update_refused' })
+  })
+
+  it('throws WriteRefusedError when the count is missing (no success signal at all)', async () => {
+    const chain = makeChainWithResult({ data: null, error: null, count: null })
+    const { repo } = makeRepoWithChain(chain)
+
+    const refusal = repo.updateMyProfileVisibility(OWNER_ID, 'public')
+    await expect(refusal).rejects.toBeInstanceOf(WriteRefusedError)
+    await expect(refusal).rejects.toMatchObject({ code: 'update_refused' })
   })
 
   it('throws when Supabase returns an error', async () => {
     const chain = makeChainWithResult({
       data: null,
-      error: { message: 'profile fetch failed' },
+      error: { message: 'permission denied for table profiles' },
+      count: null,
     })
     const { repo } = makeRepoWithChain(chain)
 
-    await expect(repo.getProfileById(OWNER_ID)).rejects.toThrow('profile fetch failed')
+    await expect(repo.updateMyProfileVisibility(OWNER_ID, 'private')).rejects.toThrow(
+      'permission denied for table profiles',
+    )
   })
 })
 
@@ -1030,18 +1224,20 @@ describe('SupabaseRepository — getUserProfile', () => {
     }
   }
 
-  it('calls rpc(get_user_profile) with the user id and maps the JSON bundle', async () => {
+  it('calls rpc(get_user_profile) with the user id, an explicit viewpoint, and maps the JSON bundle', async () => {
     const { repo, rpc } = makeRepoWithRpcResult({
       data: makeRawProfileBundle(),
       error: null,
     })
 
-    const bundle = await repo.getUserProfile(INVITEE_USER_ID)
+    const bundle = await repo.getUserProfile(INVITEE_USER_ID, 'viewer')
 
     expect(rpc).toHaveBeenCalledWith('get_user_profile', {
       p_user_id: INVITEE_USER_ID,
+      p_as_stranger: false,
     })
     expect(bundle).toEqual<UserProfileBundle>({
+      kind: 'full',
       profile: {
         id: INVITEE_USER_ID,
         displayName: 'Bob',
@@ -1101,6 +1297,44 @@ describe('SupabaseRepository — getUserProfile', () => {
     })
   })
 
+  it('asks the base for the stranger composition when the viewpoint is stranger', async () => {
+    const { repo, rpc } = makeRepoWithRpcResult({
+      data: makeRawProfileBundle(),
+      error: null,
+    })
+
+    await repo.getUserProfile(INVITEE_USER_ID, 'stranger')
+
+    expect(rpc).toHaveBeenCalledWith('get_user_profile', {
+      p_user_id: INVITEE_USER_ID,
+      p_as_stranger: true,
+    })
+  })
+
+  it('maps a restricted answer (private profile, non-friend) to a restricted bundle', async () => {
+    const { repo } = makeRepoWithRpcResult({
+      data: {
+        profile: { id: INVITEE_USER_ID, display_name: 'Bob', created_at: NOW, updated_at: NOW },
+        restricted: true,
+      },
+      error: null,
+    })
+
+    expect(await repo.getUserProfile(INVITEE_USER_ID, 'viewer')).toEqual<UserProfileBundle>({
+      kind: 'restricted',
+      profile: { id: INVITEE_USER_ID, displayName: 'Bob', createdAt: NOW, updatedAt: NOW },
+    })
+  })
+
+  it('relays not_owner (stranger view of someone else) as a plain Error', async () => {
+    const { repo } = makeRepoWithRpcResult({
+      data: null,
+      error: { message: 'not_owner' },
+    })
+
+    await expect(repo.getUserProfile(INVITEE_USER_ID, 'stranger')).rejects.toThrow('not_owner')
+  })
+
   it('relays not_authenticated as a plain Error (no typed error class)', async () => {
     const { repo } = makeRepoWithRpcResult({
       data: null,
@@ -1109,7 +1343,7 @@ describe('SupabaseRepository — getUserProfile', () => {
 
     let caught: unknown
     try {
-      await repo.getUserProfile(INVITEE_USER_ID)
+      await repo.getUserProfile(INVITEE_USER_ID, 'viewer')
     }
     catch (error) {
       caught = error
@@ -1126,7 +1360,7 @@ describe('SupabaseRepository — getUserProfile', () => {
       error: { message: 'network down' },
     })
 
-    await expect(repo.getUserProfile(INVITEE_USER_ID)).rejects.toThrow(
+    await expect(repo.getUserProfile(INVITEE_USER_ID, 'viewer')).rejects.toThrow(
       'network down',
     )
   })
@@ -1134,7 +1368,7 @@ describe('SupabaseRepository — getUserProfile', () => {
   it('throws when the RPC returns null data without error', async () => {
     const { repo } = makeRepoWithRpcResult({ data: null, error: null })
 
-    await expect(repo.getUserProfile(INVITEE_USER_ID)).rejects.toThrow(
+    await expect(repo.getUserProfile(INVITEE_USER_ID, 'viewer')).rejects.toThrow(
       'get_user_profile returned null',
     )
   })

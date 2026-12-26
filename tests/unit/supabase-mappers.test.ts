@@ -1,19 +1,31 @@
 import { describe, expect, it } from 'vitest'
 import type { Database } from '../../app/types/database.types'
-import type { TournamentMatch, Profile, Team, TeamPlayer, Teammate, Tournament, TournamentMember, UserProfileBundle } from '../../app/types'
+import type {
+  FullUserProfileBundle,
+  MyProfile,
+  TournamentMatch,
+  Profile,
+  Team,
+  TeamPlayer,
+  Teammate,
+  Tournament,
+  TournamentMember,
+  UserProfileBundle,
+} from '../../app/types'
 import {
-  mapMatchDomainToInsert,
+  mapMatchDomainToStartPayload,
   mapMatchDomainToUpdate,
   mapMatchRowToDomain,
+  mapMyProfileRowToDomain,
   mapProfileRowToDomain,
   mapTeamPlayerRowToDomain,
   mapTeamRowToDomain,
   mapTournamentDomainToInsert,
-  mapTournamentDomainToUpdate,
   mapTournamentMemberRowToDomain,
   mapTournamentRowToDomain,
   mapUserProfileBundleJsonToDomain,
-  type RawUserProfileBundleJson,
+  type RawFullUserProfileBundleJson,
+  type RawRestrictedUserProfileBundleJson,
 } from '../../app/repositories/supabase-mappers'
 
 type TournamentRow = Database['public']['Tables']['tournaments']['Row']
@@ -23,7 +35,12 @@ type TeamRowWithPlayers = TeamRow & { team_players: TeamPlayerRow[] }
 type MatchRow = Database['public']['Tables']['tournament_matches']['Row']
 type TournamentMemberRow
   = Database['public']['Tables']['tournament_members']['Row']
-type ProfileRow = Database['public']['Tables']['profiles']['Row']
+// Miroir de ProfileIdentityRow (supabase-mappers) : les colonnes de profiles
+// réellement lisibles par authenticated depuis A2 (visibility masquée).
+type ProfileRow = Pick<
+  Database['public']['Tables']['profiles']['Row'],
+  'id' | 'display_name' | 'created_at' | 'updated_at'
+>
 
 const NOW = '2026-01-01T00:00:00.000Z'
 const OWNER_ID = '11111111-1111-4111-8111-111111111111'
@@ -48,6 +65,7 @@ describe('mapTournamentRowToDomain', () => {
       owner_id: OWNER_ID,
       created_at: NOW,
       updated_at: NOW,
+      completed_at: null,
     }
 
     expect(mapTournamentRowToDomain(row)).toEqual<Tournament>({
@@ -78,6 +96,7 @@ describe('mapTournamentRowToDomain', () => {
       owner_id: OWNER_ID,
       created_at: NOW,
       updated_at: NOW,
+      completed_at: null,
     }
 
     const tournament = mapTournamentRowToDomain(row)
@@ -98,6 +117,7 @@ describe('mapTournamentRowToDomain', () => {
       owner_id: OWNER_ID,
       created_at: NOW,
       updated_at: NOW,
+      completed_at: null,
     }
 
     expect(mapTournamentRowToDomain(row).visibility).toBe('public')
@@ -333,39 +353,8 @@ describe('mapMatchRowToDomain', () => {
   })
 })
 
-describe('mapMatchDomainToInsert', () => {
-  it('translates a domain TournamentMatch to an Insert payload (roundNumber → round_number)', () => {
-    const match: TournamentMatch = {
-      id: MATCH_ID,
-      tournamentId: TOURNAMENT_ID,
-      teamAId: TEAM_A_ID,
-      teamBId: TEAM_B_ID,
-      scoreA: 13,
-      scoreB: 7,
-      winnerId: TEAM_A_ID,
-      status: 'completed',
-      roundNumber: 2,
-      createdAt: NOW,
-      updatedAt: NOW,
-    }
-
-    const insert = mapMatchDomainToInsert(match)
-    expect(insert).toEqual({
-      id: MATCH_ID,
-      tournament_id: TOURNAMENT_ID,
-      team_a_id: TEAM_A_ID,
-      team_b_id: TEAM_B_ID,
-      score_a: 13,
-      score_b: 7,
-      winner_id: TEAM_A_ID,
-      status: 'completed',
-      round_number: 2,
-    })
-    expect(insert).not.toHaveProperty('created_at')
-    expect(insert).not.toHaveProperty('updated_at')
-  })
-
-  it('preserves null for pending match scores and winner', () => {
+describe('mapMatchDomainToStartPayload', () => {
+  it('maps exactly id, team_a_id, team_b_id and round_number — nothing else', () => {
     const match: TournamentMatch = {
       id: MATCH_ID,
       tournamentId: TOURNAMENT_ID,
@@ -380,10 +369,35 @@ describe('mapMatchDomainToInsert', () => {
       updatedAt: NOW,
     }
 
-    const insert = mapMatchDomainToInsert(match)
-    expect(insert.score_a).toBeNull()
-    expect(insert.score_b).toBeNull()
-    expect(insert.winner_id).toBeNull()
+    // toStrictEqual refuse toute clé en trop : ni tournament_id (premier
+    // argument de la RPC), ni score, vainqueur, statut ou horodatage (fixés
+    // par la base).
+    expect(mapMatchDomainToStartPayload(match)).toStrictEqual({
+      id: MATCH_ID,
+      team_a_id: TEAM_A_ID,
+      team_b_id: TEAM_B_ID,
+      round_number: 1,
+    })
+  })
+
+  it('ignores score, winner and status even on a completed match', () => {
+    const match: TournamentMatch = {
+      id: MATCH_ID,
+      tournamentId: TOURNAMENT_ID,
+      teamAId: TEAM_A_ID,
+      teamBId: TEAM_B_ID,
+      scoreA: 13,
+      scoreB: 7,
+      winnerId: TEAM_A_ID,
+      status: 'completed',
+      roundNumber: 2,
+      createdAt: NOW,
+      updatedAt: NOW,
+    }
+
+    const payload = mapMatchDomainToStartPayload(match)
+    expect(Object.keys(payload).sort()).toEqual(['id', 'round_number', 'team_a_id', 'team_b_id'])
+    expect(payload.round_number).toBe(2)
   })
 })
 
@@ -445,10 +459,50 @@ describe('mapProfileRowToDomain', () => {
   })
 })
 
+describe('mapMyProfileRowToDomain', () => {
+  it('splits the get_my_profile row into a plain Profile and the visibility setting', () => {
+    const row: Database['public']['Functions']['get_my_profile']['Returns'][number] = {
+      id: OWNER_ID,
+      display_name: 'Alice',
+      created_at: NOW,
+      updated_at: NOW,
+      visibility: 'private',
+    }
+
+    expect(mapMyProfileRowToDomain(row)).toEqual<MyProfile>({
+      profile: { id: OWNER_ID, displayName: 'Alice', createdAt: NOW, updatedAt: NOW },
+      visibility: 'private',
+    })
+  })
+
+  it('never lets the setting leak into the Profile half', () => {
+    const myProfile = mapMyProfileRowToDomain({
+      id: OWNER_ID,
+      display_name: 'Alice',
+      created_at: NOW,
+      updated_at: NOW,
+      visibility: 'public',
+    })
+
+    expect(Object.keys(myProfile.profile).sort()).toEqual(
+      ['createdAt', 'displayName', 'id', 'updatedAt'],
+    )
+  })
+})
+
 describe('mapUserProfileBundleJsonToDomain', () => {
+  // Les tests du contenu lisent la forme COMPLÈTE : ce garde narrow et
+  // échoue clairement si le mapper a produit une autre forme.
+  function asFullBundle(bundle: UserProfileBundle): FullUserProfileBundle {
+    if (bundle.kind !== 'full') {
+      throw new Error(`expected a full bundle, got ${bundle.kind}`)
+    }
+    return bundle
+  }
+
   function makeRawBundle(
-    overrides: Partial<RawUserProfileBundleJson> = {},
-  ): RawUserProfileBundleJson {
+    overrides: Partial<RawFullUserProfileBundleJson> = {},
+  ): RawFullUserProfileBundleJson {
     return {
       profile: {
         id: OWNER_ID,
@@ -514,6 +568,7 @@ describe('mapUserProfileBundleJsonToDomain', () => {
     expect(
       mapUserProfileBundleJsonToDomain(makeRawBundle()),
     ).toEqual<UserProfileBundle>({
+      kind: 'full',
       profile: {
         id: OWNER_ID,
         displayName: 'Alice',
@@ -578,7 +633,7 @@ describe('mapUserProfileBundleJsonToDomain', () => {
     delete raw.free_matches
     delete raw.free_match_stats
 
-    const bundle = mapUserProfileBundleJsonToDomain(raw)
+    const bundle = asFullBundle(mapUserProfileBundleJsonToDomain(raw))
 
     expect(bundle.freeMatches).toEqual([])
     expect(bundle.freeMatchStats).toBeNull()
@@ -586,7 +641,7 @@ describe('mapUserProfileBundleJsonToDomain', () => {
 
   it('maps a null free_match_stats to null (player without free matches)', () => {
     expect(
-      mapUserProfileBundleJsonToDomain(makeRawBundle({ free_match_stats: null }))
+      asFullBundle(mapUserProfileBundleJsonToDomain(makeRawBundle({ free_match_stats: null })))
         .freeMatchStats,
     ).toBeNull()
   })
@@ -596,7 +651,7 @@ describe('mapUserProfileBundleJsonToDomain', () => {
     delete raw.free_matches?.[0]?.viewer_can_open
 
     expect(
-      mapUserProfileBundleJsonToDomain(raw).freeMatches[0]?.viewerCanOpen,
+      asFullBundle(mapUserProfileBundleJsonToDomain(raw)).freeMatches[0]?.viewerCanOpen,
     ).toBe(false)
   })
 
@@ -629,7 +684,7 @@ describe('mapUserProfileBundleJsonToDomain', () => {
     })
 
     expect(
-      mapUserProfileBundleJsonToDomain(raw).freeMatches.map(
+      asFullBundle(mapUserProfileBundleJsonToDomain(raw)).freeMatches.map(
         freeMatch => freeMatch.playedOn,
       ),
     ).toEqual(['2026-01-01', '2026-05-10'])
@@ -652,7 +707,7 @@ describe('mapUserProfileBundleJsonToDomain', () => {
       ],
     })
 
-    const freeMatch = mapUserProfileBundleJsonToDomain(raw).freeMatches[0]!
+    const freeMatch = asFullBundle(mapUserProfileBundleJsonToDomain(raw)).freeMatches[0]!
     expect(freeMatch.viewerCanOpen).toBe(false)
     expect(freeMatch.teammates).toEqual([])
     expect(freeMatch.opponents).toEqual([])
@@ -662,7 +717,7 @@ describe('mapUserProfileBundleJsonToDomain', () => {
     const raw = makeRawBundle()
     delete raw.results[0]?.viewer_can_open
 
-    const bundle = mapUserProfileBundleJsonToDomain(raw)
+    const bundle = asFullBundle(mapUserProfileBundleJsonToDomain(raw))
 
     expect(bundle.results[0]?.viewerCanOpen).toBe(false)
   })
@@ -706,27 +761,79 @@ describe('mapUserProfileBundleJsonToDomain', () => {
     })
 
     expect(
-      mapUserProfileBundleJsonToDomain(raw).results.map(
+      asFullBundle(mapUserProfileBundleJsonToDomain(raw)).results.map(
         result => result.tournamentName,
       ),
     ).toEqual(['Récent', 'Ancien'])
   })
 
-  it('maps a null profile to null', () => {
-    expect(
-      mapUserProfileBundleJsonToDomain(makeRawBundle({ profile: null })).profile,
-    ).toBeNull()
+  // --- Les trois formes de la base (A2), deux à deux distinguables ---
+
+  it('maps the historical empty shape (profile null, no marker) to not_found', () => {
+    const raw: RawFullUserProfileBundleJson = {
+      profile: null,
+      stats: null,
+      results: [],
+      free_matches: [],
+      free_match_stats: null,
+    }
+
+    expect(mapUserProfileBundleJsonToDomain(raw)).toEqual<UserProfileBundle>({
+      kind: 'not_found',
+    })
+  })
+
+  it('maps the restricted answer { profile, restricted: true } to restricted — without crashing on the ABSENT content keys', () => {
+    const raw: RawRestrictedUserProfileBundleJson = {
+      profile: {
+        id: OWNER_ID,
+        display_name: 'Alice',
+        created_at: NOW,
+        updated_at: NOW,
+      },
+      restricted: true,
+    }
+
+    expect(mapUserProfileBundleJsonToDomain(raw)).toEqual<UserProfileBundle>({
+      kind: 'restricted',
+      profile: { id: OWNER_ID, displayName: 'Alice', createdAt: NOW, updatedAt: NOW },
+    })
+  })
+
+  it('never carries any content key on a restricted bundle', () => {
+    const restricted = mapUserProfileBundleJsonToDomain({
+      profile: { id: OWNER_ID, display_name: 'Alice', created_at: NOW, updated_at: NOW },
+      restricted: true,
+    })
+
+    expect(Object.keys(restricted).sort()).toEqual(['kind', 'profile'])
+  })
+
+  it('treats a restricted answer without profile as not_found (impossible in SQL — fail-closed)', () => {
+    const malformed = { profile: null, restricted: true } as unknown as RawRestrictedUserProfileBundleJson
+
+    expect(mapUserProfileBundleJsonToDomain(malformed)).toEqual<UserProfileBundle>({
+      kind: 'not_found',
+    })
+  })
+
+  it('keeps a public profile with no games a FULL bundle (emptiness is not restriction)', () => {
+    const bundle = mapUserProfileBundleJsonToDomain(
+      makeRawBundle({ stats: null, results: [], free_matches: [], free_match_stats: null }),
+    )
+
+    expect(bundle.kind).toBe('full')
   })
 
   it('maps null stats to null', () => {
     expect(
-      mapUserProfileBundleJsonToDomain(makeRawBundle({ stats: null })).stats,
+      asFullBundle(mapUserProfileBundleJsonToDomain(makeRawBundle({ stats: null }))).stats,
     ).toBeNull()
   })
 
   it('maps empty results to []', () => {
     expect(
-      mapUserProfileBundleJsonToDomain(makeRawBundle({ results: [] })).results,
+      asFullBundle(mapUserProfileBundleJsonToDomain(makeRawBundle({ results: [] }))).results,
     ).toEqual([])
   })
 
@@ -753,7 +860,7 @@ describe('mapUserProfileBundleJsonToDomain', () => {
     })
 
     expect(
-      mapUserProfileBundleJsonToDomain(raw).results[0]!.teammates,
+      asFullBundle(mapUserProfileBundleJsonToDomain(raw)).results[0]!.teammates,
     ).toEqual<Teammate[]>([{ userId: null, displayName: 'Pierre' }])
   })
 
@@ -773,55 +880,8 @@ describe('mapUserProfileBundleJsonToDomain', () => {
     })
 
     expect(
-      mapUserProfileBundleJsonToDomain(raw).stats?.lastTournamentAt,
+      asFullBundle(mapUserProfileBundleJsonToDomain(raw)).stats?.lastTournamentAt,
     ).toBeNull()
-  })
-})
-
-describe('mapTournamentDomainToUpdate', () => {
-  const tournament: Tournament = {
-    id: TOURNAMENT_ID,
-    name: 'Tournoi',
-    date: '2026-05-10',
-    location: 'Parc Bordelais',
-    description: 'Tournoi entre amis',
-    format: 'round_robin',
-    status: 'in_progress',
-    visibility: 'public',
-    ownerId: OWNER_ID,
-    createdAt: NOW,
-    updatedAt: NOW,
-  }
-
-  it('emits only the mutable columns', () => {
-    expect(mapTournamentDomainToUpdate(tournament)).toEqual({
-      name: 'Tournoi',
-      date: '2026-05-10',
-      location: 'Parc Bordelais',
-      description: 'Tournoi entre amis',
-      status: 'in_progress',
-      visibility: 'public',
-    })
-  })
-
-  it('omits id, immutable and DB-managed columns', () => {
-    const update = mapTournamentDomainToUpdate(tournament)
-    expect(update).not.toHaveProperty('id')
-    expect(update).not.toHaveProperty('owner_id')
-    expect(update).not.toHaveProperty('format')
-    expect(update).not.toHaveProperty('created_at')
-    expect(update).not.toHaveProperty('updated_at')
-    expect(update).not.toHaveProperty('completed_at')
-  })
-
-  it('maps absent location/description to null', () => {
-    const update = mapTournamentDomainToUpdate({
-      ...tournament,
-      location: undefined,
-      description: undefined,
-    })
-    expect(update.location).toBeNull()
-    expect(update.description).toBeNull()
   })
 })
 

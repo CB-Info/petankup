@@ -157,6 +157,13 @@ complet généré séparément (Claude Design) :
 - `petankup-design/ui_kits/petankup-mobile/` — UI kit mobile
   pixel-perfect en JSX (référence pour la mise en page)
 
+⚠️ **Dette consignée (2026-09-09)** : le `README.md` du design system
+affirme que l'application est « privée … entre amis » et qu'elle n'a
+« pas de backend » (persistance localStorage). Les deux sont faux —
+application destinée au grand public, persistance Supabase. Fichier
+généré, non corrigé : `CLAUDE.md` et `references/cahier_des_charges.md`
+font foi sur le produit et la stack.
+
 ### Règles d'usage
 
 1. **Référence uniquement, pas de copier-coller.** Le code JSX du UI
@@ -171,7 +178,8 @@ complet généré séparément (Claude Design) :
    section "Content fundamentals".
 4. **Pas d'emoji dans l'UI produit.**
 5. **Aucun fichier ne doit être créé ou modifié dans `/references/`.**
-   C'est un dossier en lecture seule pour le développement.
+   C'est un dossier en lecture seule pour le développement. Seul le
+   cahier des charges s'y révise, par des tickets documentaires.
 
 ## Variables d'environnement
 
@@ -205,7 +213,9 @@ supportées en fallback mais à éviter.
 - `npm run dev` — serveur de développement
 - `npm run build` — build production
 - `npm run test` — tests Vitest
-- `npm run typecheck` — vérification TypeScript
+- `npm run typecheck` — vérification TypeScript : l'app (`nuxt typecheck`),
+  puis les tests unitaires (`tests/tsconfig.json`, projet dédié hors du
+  chemin de build)
 - `npm run gen:types` — régénère les types TS depuis le schéma Supabase
 
 ## Décisions d'architecture (ne pas remettre en cause sans demander)
@@ -248,6 +258,16 @@ supportées en fallback mais à éviter.
   (le mapper update n'inclut que les colonnes mutables).
 - Critère de complétude : `grep -R "\.upsert(" app/repositories/` doit
   retourner vide.
+- Toute écriture directe `UPDATE` / `DELETE` sans relecture demande le
+  nombre de lignes touchées (`{ count: 'exact' }`) et lève
+  `WriteRefusedError` si ce n'est pas exactement une : une règle d'accès
+  qui refuse ne lève pas, elle filtre, et la base répond « succès, zéro
+  ligne ». Les écrans annoncent ce refus via `useWriteRefusedFeedback`
+  (jamais `showError`) puis rechargent l'objet affiché. Pas de comptage
+  ailleurs : un `UPDATE … RETURNING` relu par `.single()` lève de lui-même
+  sur zéro ligne, les `INSERT` lèvent (`WITH CHECK`), les RPC lèvent leurs
+  codes typés ou sont idempotentes par conception (retrait d'un membre,
+  d'un ami).
 
 ## Auth
 
@@ -292,9 +312,18 @@ supportées en fallback mais à éviter.
 
 ### Validation des scores (pétanque)
 
+Règle STRICTE, exprimée une seule fois côté app dans `app/utils/score.ts`
+(`WINNING_SCORE`, `validateMatchScore`, `clampScoreToInputBounds`) et
+consommée par les deux domaines (tournoi et match libre) — les CHECK en
+base restent le filet, jamais la première ligne :
+
 - Les deux scores sont des entiers ≥ 0
-- `max(scoreA, scoreB) >= 13`
+- `max(scoreA, scoreB) === 13` : le vainqueur a exactement 13 points,
+  le perdant de 0 à 12
 - `scoreA !== scoreB` (pas de match nul à la pétanque)
+- Les steppers de saisie sont bornés [0, 13] nativement par
+  `ScoreboardEquipe` (jamais les props d'affichage) ; la saisie clavier
+  est validée à la soumission
 
 ### Équipe
 
@@ -332,6 +361,26 @@ supportées en fallback mais à éviter.
   uniquement** (aucune UI à ce jour, choix assumé) : les stats
   matérialisées sont retirées à la réouverture et recalculées à la
   re-complétion. Jamais de retour en Brouillon.
+- Le **démarrage** (Brouillon → En cours) est **une seule opération en
+  base** : la RPC `start_tournament` passe le statut puis insère les matchs
+  générés par l'application, dans une transaction (tout ou rien ; l'INSERT
+  direct des matchs n'existe plus dans le contrat applicatif). Ses refus
+  typés (`StartTournamentError`) sont traduits par
+  `useStartTournamentFeedback` ; ceux qui disent l'écran périmé (lancé
+  ailleurs, équipes changées entre-temps) rechargent le tournoi en place.
+- **Garde en base** (migration `20260925120000_match_lifecycle_guard`) :
+  aucun match ne peut exister sur un Brouillon, quel que soit le chemin
+  DML (triggers sur les matchs et sur la création d'un brouillon) ;
+  l'insertion directe d'un match est révoquée aux rôles applicatifs (la RPC
+  est la seule voie d'entrée) ; jamais de retour en Brouillon (trigger sur
+  les tournois, code `tournament_started`) ; la RPC exige un lot qui couvre
+  toutes les paires d'équipes (`incomplete_matches`) — elle vérifie, elle
+  ne recalcule pas. Côté application, `incomplete_matches` est traduit et
+  recharge le tournoi.
+- **Mise à jour d'un tournoi** : une méthode du dépôt par intention
+  (`updateTournamentVisibility`, `completeTournament`), qui n'envoie que sa
+  colonne. Ne jamais renvoyer le tournoi entier : depuis un écran périmé,
+  l'ancien statut rouvrirait un tournoi Terminé.
 - Deux visibilités : `private` (par défaut : owner + membres invités)
   ou `public` (visible de tous les utilisateurs authentifiés).
   Modifiable à tout moment, y compris sur un tournoi terminé
@@ -347,9 +396,25 @@ supportées en fallback mais à éviter.
   et aux espaces de bord), 1 à 50 caractères après trim (CHECK côté
   DB).
 - Le pseudo est modifiable à tout moment.
-- Les profils sont tous publics entre utilisateurs authentifiés en V1.
-  Une visibilité plus fine (système d'amis, profils détaillés pour les
-  amis) viendra plus tard — hors périmètre V1.
+- La page de profil est ouverte à tout utilisateur connecté, mais son
+  **contenu** est protégé **en base** : chaque profil est `public`
+  (défaut) ou `private` (colonne `profiles.visibility`), réglage
+  modifiable par son propriétaire seul, depuis la page de compte (C1 —
+  pas sur la page de profil). Le bundle complet (stats + journal) n'est
+  renvoyé que si le profil est public, si l'appelant est un ami
+  (relation `friendships` acceptée) ou s'il est le propriétaire ; sinon
+  la RPC renvoie le pseudo seul, accompagné du marqueur `restricted`
+  (règle partagée : `private.profile_content_is_visible_to_current_user`).
+  Le filtrage n'est jamais fait côté client. Le pseudo, lui, reste
+  toujours lisible (et déjà résoluble par recherche exacte).
+- Son propre réglage ne se lit que par la RPC `get_my_profile` (la
+  colonne `visibility` est masquée de toute lecture directe, y compris en
+  `RETURNING` : l'écriture se fait sans relecture, avec le compte de
+  lignes). L'aperçu extérieur (« voir mon profil comme un non-ami ») est
+  composé **par la base** : `get_user_profile(p_user_id, p_as_stranger)`,
+  réservé au propriétaire, applique la règle d'un tiers
+  (`private.profile_content_is_visible_to_strangers`) — jamais une
+  simulation côté client.
 
 ### Statistiques pré-calculées (matérialisées)
 
@@ -375,6 +440,8 @@ tickets :
 - Organisateur (côté UI / produit), `owner` (côté technique / DB).
 - Joueur lié à un compte, Joueur libre.
 - Membre invité, Tournoi privé, Tournoi public.
+- Ami, Demande (reçue, envoyée), Profil public, Profil privé, Aperçu
+  extérieur.
 
 ## Structure du projet
 
@@ -390,8 +457,10 @@ Le code applicatif vit dans `app/` (convention Nuxt 4) :
 - `app/utils` — fonctions pures (logique métier)
 - `app/assets/css` — Tailwind + Nuxt UI
 
-À la racine : `tests/unit` (tests Vitest), `supabase/migrations`
-(migrations DDL versionnées).
+À la racine : `tests/unit` (tests Vitest), `tests/helpers` (fabrique du
+faux dépôt des tests de store, `repository-double.ts`), `tests/fixtures`
+(données de test partagées), `supabase/migrations` (migrations DDL
+versionnées).
 
 ## Conventions de code
 
@@ -481,7 +550,6 @@ PAS pour la concision ni pour la performance d'écriture.
 
 - Multi-format de tournoi (élimination directe, poules + finales,
   double-élimination)
-- Système d'amis et visibilité fine des profils (V2+)
 - Statistiques avancées de confrontation, duos préférés, ELO,
   gamification (V2+)
 - Export PDF, partage social

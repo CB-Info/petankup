@@ -2,11 +2,17 @@ import type {
   AccountMatch,
   CreateFreeMatchInput,
   FreeMatch,
+  FriendshipBundle,
+  FriendshipRequestOutcome,
+  MyProfile,
   Profile,
+  ProfileViewpoint,
+  ProfileVisibility,
   Team,
   Tournament,
   TournamentMatch,
   TournamentMember,
+  TournamentVisibility,
   UserProfileBundle,
 } from '../types'
 
@@ -19,8 +25,16 @@ import type {
 // createXxx (INSERT) ou updateXxx (UPDATE ciblé par id). Pas d'upsert
 // fourre-tout : distinguer créer de modifier évite les pièges Postgres (un
 // trigger BEFORE UPDATE ne s'applique pas à la phase INSERT spéculative d'un
-// upsert). Tournois et matchs suivent ce pattern ; teams et members passent
-// par des RPCs dédiées, le profil par un update ciblé — l'ensemble est homogène.
+// upsert). Les tournois suivent ce pattern ; le démarrage d'un tournoi
+// (statut + matchs), les équipes et les membres passent par des RPCs
+// dédiées, les matchs ne sont ensuite que mis à jour, le profil par un
+// update ciblé — l'ensemble est homogène.
+//
+// Refus : une écriture directe (UPDATE / DELETE) qu'une règle d'accès filtre
+// ne lève rien côté base — zéro ligne, pas d'erreur. L'implémentation la
+// rapporte en WriteRefusedError (update_refused / nothing_deleted), jamais
+// en succès ; les RPC lèvent leurs codes typés. Une suppression à zéro ligne
+// peut être un refus OU une ligne déjà disparue : indistinguable ici.
 //
 // Membres : les insertions passent par la RPC inviteMemberByDisplayName (la
 // DB y normalise le pseudo et applique les règles owner / self / doublon).
@@ -39,8 +53,19 @@ export interface TournamentRepository {
   getAllTournaments(): Promise<Tournament[]>
   getTournamentById(id: string): Promise<Tournament | undefined>
   createTournament(tournament: Tournament): Promise<void>
-  updateTournament(tournament: Tournament): Promise<void>
+  // Une écriture par intention, limitée à sa colonne : renvoyer le tournoi
+  // entier depuis un écran périmé réécrirait un statut ancien (un tournoi
+  // Terminé serait rouvert).
+  updateTournamentVisibility(id: string, visibility: TournamentVisibility): Promise<void>
+  completeTournament(id: string): Promise<void>
   deleteTournament(id: string): Promise<void>
+  // Démarre un brouillon : passe le tournoi en cours ET insère le lot de
+  // matchs en une seule transaction (RPC start_tournament, tout ou rien).
+  // Le lot est généré par l'application (generateRoundRobinMatches) ; la
+  // base ne vérifie que sa structure (lot non vide, équipes distinctes de ce
+  // tournoi, pas de paire ni d'id en double, manche ≥ 1 — aucun contrôle de
+  // complétude) et refuse en StartTournamentError typée.
+  startTournament(tournamentId: string, matches: TournamentMatch[]): Promise<void>
 
   getTeamsByTournament(tournamentId: string): Promise<Team[]>
   createTeam(
@@ -56,7 +81,6 @@ export interface TournamentRepository {
   deleteTeam(id: string): Promise<void>
 
   getMatchesByTournament(tournamentId: string): Promise<TournamentMatch[]>
-  createMatches(matches: TournamentMatch[]): Promise<void>
   updateMatch(match: TournamentMatch): Promise<void>
 
   getMembersByTournament(tournamentId: string): Promise<TournamentMember[]>
@@ -66,22 +90,35 @@ export interface TournamentRepository {
 
   // Profils utilisateurs. La table est peuplée par le trigger DB
   // au signup (cf. C.1), le repo ne fait ni création ni
-  // suppression. getProfileById retourne undefined si non visible
-  // via RLS (distingué d'une erreur réseau via .maybeSingle).
-  // getProfilesByIds est best-effort : les ids non visibles via
-  // RLS sont silencieusement absents du retour.
-  getProfileById(id: string): Promise<Profile | undefined>
+  // suppression. Depuis A2, la table est lisible par tout utilisateur
+  // authentifié (le pseudo est public ; c'est le CONTENU du profil,
+  // stats et journal, qui est protégé en base via get_user_profile).
+  // getMyProfile lit SA ligne avec son réglage de confidentialité via la
+  // RPC get_my_profile — la colonne visibility est masquée de toute
+  // lecture directe, c'est la seule voie ; undefined si la ligne manque
+  // (cas dégénéré). getProfilesByIds est best-effort : les ids inconnus
+  // sont silencieusement absents.
+  getMyProfile(): Promise<MyProfile | undefined>
   getProfilesByIds(ids: string[]): Promise<Profile[]>
   updateMyProfile(userId: string, displayName: string): Promise<Profile>
+  // Bascule SON réglage de confidentialité : UPDATE ciblé sans relecture
+  // (RETURNING exigerait le SELECT sur la colonne, masquée) mais avec le
+  // compte de lignes — un UPDATE filtré par la RLS à 0 ligne ressemble à
+  // un succès, il est remonté en WriteRefusedError (update_refused).
+  updateMyProfileVisibility(userId: string, visibility: ProfileVisibility): Promise<void>
 
-  // Récupère le bundle complet (profil + stats agrégées + journal de
-  // tournois) d'un user. Implémenté via la RPC SQL get_user_profile :
-  // la table user_tournament_results n'est jamais lue en direct.
+  // Récupère le bundle d'un profil (profil + stats agrégées + journal),
+  // sous l'une de ses trois formes (kind : full / restricted / not_found).
+  // Implémenté via la RPC SQL get_user_profile : la table
+  // user_tournament_results n'est jamais lue en direct. Le point de vue :
+  // 'viewer' = le visiteur réel (la base applique sa règle de contenu) ;
+  // 'stranger' = tel qu'un tiers le verrait (aperçu extérieur, réservé par
+  // la base au propriétaire — not_owner sinon).
   //
   // La RPC peut throw 'not_authenticated' si la session n'est pas
   // résolue ; remontée en Error standard (pas de classe typée, cf.
   // décision Phase J).
-  getUserProfile(userId: string): Promise<UserProfileBundle>
+  getUserProfile(userId: string, viewpoint: ProfileViewpoint): Promise<UserProfileBundle>
 
   // Matchs libres (H2). Lecture avec les joueurs embarqués
   // (free_match_players(*)) ; getFreeMatchById retourne undefined si le
@@ -89,11 +126,28 @@ export interface TournamentRepository {
   // réseau. L'écriture passe EXCLUSIVEMENT par la RPC create_free_match
   // (match + joueurs atomiques, snapshot des pseudos côté DB, règles typées
   // remontées en FreeMatchError) et retourne l'id créé. deleteFreeMatch :
-  // DELETE ciblé ; 0 ligne (non créateur, déjà supprimé) reste silencieux,
-  // miroir de deleteTournament. findAccountByDisplayName : RPC d'égalité
+  // DELETE ciblé ; 0 ligne (non créateur, déjà supprimé) est remonté en
+  // WriteRefusedError (nothing_deleted), comme deleteTournament.
+  // findAccountByDisplayName : RPC d'égalité
   // exacte sur le pseudo, 0 ou 1 compte — undefined si aucun.
   getFreeMatchById(id: string): Promise<FreeMatch | undefined>
   createFreeMatch(input: CreateFreeMatchInput): Promise<string>
   deleteFreeMatch(id: string): Promise<void>
   findAccountByDisplayName(displayName: string): Promise<AccountMatch | undefined>
+
+  // Amitié (A3). Toutes les écritures passent par les RPC A1 (la table
+  // friendships est deny-total). requestFriendship prend le PSEUDO (la RPC
+  // fait le lookup et lève display_name_not_found) et retourne l'issue :
+  // 'pending' (demande envoyée) ou 'accepted' (demandes croisées — l'autre
+  // avait déjà demandé, vous êtes amis immédiatement). Les autres actions
+  // ciblent l'user_id de l'autre personne, fourni par les listes.
+  // Erreurs métier remontées en FriendshipError typée ; removeFriendship
+  // est idempotente côté base (cible absente = no-op silencieux).
+  // getFriendships retourne les trois listes déjà triées par la RPC.
+  getFriendships(): Promise<FriendshipBundle>
+  requestFriendship(displayName: string): Promise<FriendshipRequestOutcome>
+  acceptFriendship(userId: string): Promise<void>
+  refuseFriendship(userId: string): Promise<void>
+  cancelFriendshipRequest(userId: string): Promise<void>
+  removeFriendship(userId: string): Promise<void>
 }

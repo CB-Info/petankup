@@ -3,9 +3,17 @@ import { createPinia, setActivePinia } from 'pinia'
 import { flushPromises } from '@vue/test-utils'
 import type { TournamentRepository } from '../../app/repositories/TournamentRepository'
 import type { TournamentMatch, Team, TeamPlayer, Tournament, TournamentMember } from '../../app/types'
-import { InviteMemberError } from '../../app/types'
+import { InviteMemberError, StartTournamentError, WriteRefusedError } from '../../app/types'
+import { useTournamentStore } from '../../app/stores/tournament'
+import { useIdentityStore } from '../../app/stores/identity'
+import { createRepositoryDouble } from '../helpers/repository-double'
 
 const STUB_USER_ID = '99999999-9999-4999-8999-999999999999'
+
+// Les imports des stores restent en tête du fichier (règle de style
+// import/first). Vitest hisse `vi.mock`, les `vi.hoisted` et tous les
+// imports avant le reste du fichier : l'ordre textuel entre ces stubs et
+// les imports est sans effet sur l'exécution.
 
 // Référence mutable hissée avant l'évaluation du `vi.mock`. Permet de
 // régénérer un mock vierge dans chaque `beforeEach`, tout en laissant
@@ -77,11 +85,6 @@ vi.mock('../../app/repositories', () => ({
   createRepository: () => mockRepositoryRef.current!,
 }))
 
-// Import APRÈS le `vi.mock` pour la lisibilité (vitest hisse les deux
-// de toute façon, donc l'ordre textuel est sans effet sur l'exécution).
-import { useTournamentStore } from '../../app/stores/tournament'
-import { useIdentityStore } from '../../app/stores/identity'
-
 const NOW = '2026-01-01T00:00:00.000Z'
 const UUID_V4_REGEX
   = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
@@ -119,9 +122,9 @@ function makeTournament(overrides: Partial<Tournament> = {}): Tournament {
   }
 }
 
-// Mock en mémoire qui respecte le contrat TournamentRepository, y compris
-// les cascades de suppression (tournament → teams + matches + members ;
-// team → matches où elle apparaît). Reproduit le comportement de
+// Faux dépôt en mémoire qui respecte le contrat TournamentRepository, y
+// compris les cascades de suppression (tournament → teams + matches +
+// members ; team → matches où elle apparaît). Reproduit le comportement de
 // SupabaseRepository (cascades DB) sans toucher au réseau.
 //
 // Convention pour inviteMemberByDisplayName (déterministe par pseudo pour
@@ -133,6 +136,10 @@ function makeTournament(overrides: Partial<Tournament> = {}): Tournament {
 // Pas de normalisation côté mock (le repo réel est pass-through). Le mock
 // dérive un user_id stable depuis le pseudo afin que la contrainte unique
 // fonctionne entre appels, et un member_email snapshot.
+//
+// Seules les méthodes que les tests de ce fichier atteignent sont
+// configurées ; toute autre méthode appelée échoue bruyamment
+// (cf. tests/helpers/repository-double.ts).
 function createMockRepository(): TournamentRepository {
   let tournaments: Tournament[] = []
   let teams: Team[] = []
@@ -156,14 +163,21 @@ function createMockRepository(): TournamentRepository {
     return `00000000-0000-4000-8000-${padded}`.slice(0, 36).padEnd(36, '0')
   }
 
-  return {
+  return createRepositoryDouble({
     getAllTournaments: async () => [...tournaments],
     getTournamentById: async id => tournaments.find(tournament => tournament.id === id),
     createTournament: async (tournament) => {
       tournaments = upsertById(tournaments, tournament)
     },
-    updateTournament: async (tournament) => {
-      tournaments = upsertById(tournaments, tournament)
+    updateTournamentVisibility: async (id, visibility) => {
+      tournaments = tournaments.map(tournament =>
+        tournament.id === id ? { ...tournament, visibility } : tournament,
+      )
+    },
+    completeTournament: async (id) => {
+      tournaments = tournaments.map(tournament =>
+        tournament.id === id ? { ...tournament, status: 'completed' } : tournament,
+      )
     },
     deleteTournament: async (id) => {
       tournaments = tournaments.filter(tournament => tournament.id !== id)
@@ -172,6 +186,18 @@ function createMockRepository(): TournamentRepository {
       tournamentMembers = tournamentMembers.filter(
         member => member.tournamentId !== id,
       )
+    },
+    // Comme la RPC : le tournoi passe en cours ET les matchs sont stockés,
+    // ensemble.
+    startTournament: async (tournamentId, matchesToSave) => {
+      tournaments = tournaments.map(tournament =>
+        tournament.id === tournamentId
+          ? { ...tournament, status: 'in_progress' }
+          : tournament,
+      )
+      for (const matchToSave of matchesToSave) {
+        matches = upsertById(matches, matchToSave)
+      }
     },
 
     getTeamsByTournament: async tournamentId => teams.filter(team => team.tournamentId === tournamentId),
@@ -208,11 +234,6 @@ function createMockRepository(): TournamentRepository {
     },
 
     getMatchesByTournament: async tournamentId => matches.filter(match => match.tournamentId === tournamentId),
-    createMatches: async (matchesToSave) => {
-      for (const matchToSave of matchesToSave) {
-        matches = upsertById(matches, matchToSave)
-      }
-    },
     updateMatch: async (match) => {
       matches = upsertById(matches, match)
     },
@@ -266,17 +287,10 @@ function createMockRepository(): TournamentRepository {
       )
     },
 
-    // Profile methods : stubs minimaux pour satisfaire l'interface
-    // TournamentRepository (cf. C.2). Les tests de ce fichier ne
-    // touchent jamais aux actions profile — la couverture profile
-    // vit dans tests/unit/store-profiles.test.ts. Si un nouveau
-    // test ici dépend du profil, étendre ces stubs.
-    getProfileById: async () => undefined,
+    // Atteinte par le flux d'invitation via profileStore.loadProfilesByIds
+    // (best-effort, résultat vide suffisant ici).
     getProfilesByIds: async () => [],
-    updateMyProfile: async () => {
-      throw new Error('Not implemented in this test mock')
-    },
-  }
+  })
 }
 
 beforeEach(() => {
@@ -428,6 +442,67 @@ describe('useTournamentStore — teams', () => {
     expect(store.teams).toHaveLength(2)
     expect(store.teams.find(team => team.id === teamToDelete.id)).toBeUndefined()
   })
+  it('updateTeam: replaces the team in place and returns it', async () => {
+    const store = useTournamentStore()
+    const created = await store.createTournament({
+      name: 'Tournoi',
+      date: NOW,
+      format: 'round_robin',
+    })
+    await store.loadTournament(created.id)
+    const first = await store.addTeam({ name: 'Les Boulistes', players: [{ userId: null, displayName: 'Alice' }] })
+    const second = await store.addTeam({ name: 'Les Pointus', players: [{ userId: null, displayName: 'Carla' }] })
+
+    const updated = await store.updateTeam(first.id, 'Les Boulistes réunis', [
+      { userId: null, displayName: 'Alice' },
+      { userId: null, displayName: 'Bob' },
+    ])
+
+    expect(updated.id).toBe(first.id)
+    expect(updated.name).toBe('Les Boulistes réunis')
+    expect(updated.players.map(player => player.displayNameSnapshot)).toEqual(['Alice', 'Bob'])
+    // En place : même position dans la liste, l'autre équipe intacte.
+    expect(store.teams).toHaveLength(2)
+    expect(store.teams[0]).toEqual(updated)
+    expect(store.teams[1]).toEqual(second)
+  })
+
+  it('updateTeam: leaves the list untouched when the returned id is not in it', async () => {
+    const store = useTournamentStore()
+    const created = await store.createTournament({
+      name: 'Tournoi',
+      date: NOW,
+      format: 'round_robin',
+    })
+    await store.loadTournament(created.id)
+    await store.addTeam({ name: 'Les Boulistes', players: [{ userId: null, displayName: 'Alice' }] })
+    const teamsBefore = [...store.teams]
+
+    const unknownTeamId = '00000000-0000-4000-8000-000000000000'
+    const updated = await store.updateTeam(unknownTeamId, 'Les Fantômes', [{ userId: null, displayName: 'Zoé' }])
+
+    expect(updated.id).toBe(unknownTeamId)
+    expect(store.teams).toEqual(teamsBefore)
+  })
+
+  it('updateTeam: propagates the repository error and leaves the team unchanged', async () => {
+    const store = useTournamentStore()
+    const created = await store.createTournament({
+      name: 'Tournoi',
+      date: NOW,
+      format: 'round_robin',
+    })
+    await store.loadTournament(created.id)
+    const team = await store.addTeam({ name: 'Les Boulistes', players: [{ userId: null, displayName: 'Alice' }] })
+    vi.spyOn(mockRepositoryRef.current!, 'updateTeam').mockRejectedValue(new Error('update failed'))
+
+    await expect(
+      store.updateTeam(team.id, 'Les Boulistes réunis', [{ userId: null, displayName: 'Alice' }]),
+    ).rejects.toThrow('update failed')
+
+    expect(store.teams).toHaveLength(1)
+    expect(store.teams[0]?.name).toBe('Les Boulistes')
+  })
 })
 
 describe('useTournamentStore — matches', () => {
@@ -446,19 +521,35 @@ describe('useTournamentStore — matches', () => {
     return { store, tournamentId: created.id }
   }
 
-  it('generateMatches: 4 teams → 6 matches, and the tournament moves to in_progress', async () => {
+  it('startTournament: 4 teams → 6 matches, and the tournament moves to in_progress', async () => {
     const { store, tournamentId } = await setupTournamentWithFourTeams()
 
-    await store.generateMatches()
+    await store.startTournament()
 
     expect(store.matches).toHaveLength(6)
     expect(store.currentTournament?.status).toBe('in_progress')
     expect((await mockRepositoryRef.current!.getTournamentById(tournamentId))?.status).toBe('in_progress')
   })
 
+  it('startTournament: hands the generated matches to the repository in a single call, never a separate tournament update', async () => {
+    // Une seule écriture : la RPC reçoit le tournoi et le lot ensemble. Un
+    // UPDATE séparé du tournoi serait le retour du chemin en deux écritures.
+    const { store, tournamentId } = await setupTournamentWithFourTeams()
+    const startTournamentSpy = vi.spyOn(mockRepositoryRef.current!, 'startTournament')
+    const completeTournamentSpy = vi.spyOn(mockRepositoryRef.current!, 'completeTournament')
+    const updateVisibilitySpy = vi.spyOn(mockRepositoryRef.current!, 'updateTournamentVisibility')
+
+    await store.startTournament()
+
+    expect(startTournamentSpy).toHaveBeenCalledTimes(1)
+    expect(startTournamentSpy).toHaveBeenCalledWith(tournamentId, store.matches)
+    expect(completeTournamentSpy).not.toHaveBeenCalled()
+    expect(updateVisibilitySpy).not.toHaveBeenCalled()
+  })
+
   it('submitScore: a valid score completes the match and recomputes the ranking', async () => {
     const { store } = await setupTournamentWithFourTeams()
-    await store.generateMatches()
+    await store.startTournament()
     const matchToScore = store.matches[0]!
 
     const result = await store.submitScore(matchToScore.id, 13, 7)
@@ -475,10 +566,25 @@ describe('useTournamentStore — matches', () => {
 
   it('submitScore: an invalid score (13-13) is rejected and leaves the match unchanged', async () => {
     const { store } = await setupTournamentWithFourTeams()
-    await store.generateMatches()
+    await store.startTournament()
     const matchToScore = store.matches[0]!
 
     const result = await store.submitScore(matchToScore.id, 13, 13)
+
+    expect(result.valid).toBe(false)
+    expect(result.error).toBeDefined()
+    const unchangedMatch = store.matches.find(match => match.id === matchToScore.id)!
+    expect(unchangedMatch.status).toBe('pending')
+    expect(unchangedMatch.scoreA).toBeNull()
+    expect(unchangedMatch.scoreB).toBeNull()
+  })
+
+  it('submitScore: an out-of-bounds score (20-0) is rejected and leaves the match unchanged', async () => {
+    const { store } = await setupTournamentWithFourTeams()
+    await store.startTournament()
+    const matchToScore = store.matches[0]!
+
+    const result = await store.submitScore(matchToScore.id, 20, 0)
 
     expect(result.valid).toBe(false)
     expect(result.error).toBeDefined()
@@ -500,7 +606,7 @@ describe('useTournamentStore — completeTournament', () => {
     await store.loadTournament(created.id)
     await store.addTeam({ name: 'A', players: [{ userId: null, displayName: 'Alice' }] })
     await store.addTeam({ name: 'B', players: [{ userId: null, displayName: 'Bob' }] })
-    await store.generateMatches()
+    await store.startTournament()
     expect(store.matches).toHaveLength(1)
     await store.submitScore(store.matches[0]!.id, 13, 5)
 
@@ -522,7 +628,7 @@ describe('useTournamentStore — completeTournament', () => {
     await store.addTeam({ name: 'B', players: [{ userId: null, displayName: 'Bob' }] })
     await store.addTeam({ name: 'C', players: [{ userId: null, displayName: 'Carla' }] })
     await store.addTeam({ name: 'D', players: [{ userId: null, displayName: 'Diego' }] })
-    await store.generateMatches()
+    await store.startTournament()
     await store.submitScore(store.matches[0]!.id, 13, 4)
 
     const result = await store.completeTournament()
@@ -1231,5 +1337,133 @@ describe('useTournamentStore — setTournamentVisibility without the list', () =
     expect(store.currentTournament?.visibility).toBe('public')
     const persisted = await mockRepositoryRef.current!.getTournamentById(tournament.id)
     expect(persisted?.visibility).toBe('public')
+  })
+})
+
+describe('useTournamentStore — refused writes leave the local state untouched', () => {
+  // La base a filtré l'écriture (zéro ligne) : le dépôt lève
+  // WriteRefusedError, le store ne doit rien avoir modifié — l'écran reflète
+  // toujours la base, jusqu'au rechargement que la page déclenche. Même
+  // règle pour un refus typé de la RPC de démarrage (StartTournamentError).
+  async function setupDraftTournamentWithTwoTeams() {
+    const store = useTournamentStore()
+    const created = await store.createTournament({
+      name: 'Tournoi',
+      date: NOW,
+      format: 'round_robin',
+    })
+    await store.loadTournament(created.id)
+    await store.addTeam({ name: 'Les Boulistes', players: [{ userId: null, displayName: 'Alice' }] })
+    await store.addTeam({ name: 'Les Pointus', players: [{ userId: null, displayName: 'Carla' }] })
+    return { store, tournamentId: created.id }
+  }
+
+  async function setupTournamentWithTwoTeamsAndOneMatch() {
+    const { store, tournamentId } = await setupDraftTournamentWithTwoTeams()
+    await store.startTournament()
+    return { store, tournamentId }
+  }
+
+  it('startTournament: the tournament stays a draft with no match', async () => {
+    const { store } = await setupDraftTournamentWithTwoTeams()
+    const rankingBefore = store.ranking.map(entry => ({ ...entry }))
+    vi.spyOn(mockRepositoryRef.current!, 'startTournament').mockRejectedValue(
+      new StartTournamentError('tournament_not_draft'),
+    )
+
+    const refusal = store.startTournament()
+    await expect(refusal).rejects.toBeInstanceOf(StartTournamentError)
+    await expect(refusal).rejects.toMatchObject({ code: 'tournament_not_draft' })
+
+    expect(store.matches).toEqual([])
+    expect(store.currentTournament?.status).toBe('draft')
+    expect(store.tournaments[0]?.status).toBe('draft')
+    expect(store.ranking).toEqual(rankingBefore)
+    expect(store.isLoading).toBe(false)
+  })
+
+  it('submitScore: the match and the ranking stay as they were', async () => {
+    const { store } = await setupTournamentWithTwoTeamsAndOneMatch()
+    const matchBefore = { ...store.matches[0]! }
+    const rankingBefore = store.ranking.map(entry => ({ ...entry }))
+    vi.spyOn(mockRepositoryRef.current!, 'updateMatch').mockRejectedValue(
+      new WriteRefusedError('update_refused'),
+    )
+
+    await expect(store.submitScore(matchBefore.id, 13, 7)).rejects.toBeInstanceOf(WriteRefusedError)
+
+    expect(store.matches[0]).toEqual(matchBefore)
+    expect(store.ranking).toEqual(rankingBefore)
+  })
+
+  it('completeTournament: the tournament stays in progress', async () => {
+    const { store } = await setupTournamentWithTwoTeamsAndOneMatch()
+    await store.submitScore(store.matches[0]!.id, 13, 7)
+    vi.spyOn(mockRepositoryRef.current!, 'completeTournament').mockRejectedValue(
+      new WriteRefusedError('update_refused'),
+    )
+
+    await expect(store.completeTournament()).rejects.toBeInstanceOf(WriteRefusedError)
+
+    expect(store.currentTournament?.status).toBe('in_progress')
+    expect(store.tournaments[0]?.status).toBe('in_progress')
+  })
+
+  it('setTournamentVisibility: the visibility stays private', async () => {
+    const { store, tournamentId } = await setupTournamentWithTwoTeamsAndOneMatch()
+    vi.spyOn(mockRepositoryRef.current!, 'updateTournamentVisibility').mockRejectedValue(
+      new WriteRefusedError('update_refused'),
+    )
+
+    await expect(store.setTournamentVisibility(tournamentId, 'public')).rejects.toBeInstanceOf(WriteRefusedError)
+
+    expect(store.currentTournament?.visibility).toBe('private')
+    expect(store.tournaments[0]?.visibility).toBe('private')
+  })
+
+  it('deleteTournament: the tournament stays in the list and stays loaded', async () => {
+    const { store, tournamentId } = await setupTournamentWithTwoTeamsAndOneMatch()
+    vi.spyOn(mockRepositoryRef.current!, 'deleteTournament').mockRejectedValue(
+      new WriteRefusedError('nothing_deleted'),
+    )
+
+    await expect(store.deleteTournament(tournamentId)).rejects.toBeInstanceOf(WriteRefusedError)
+
+    expect(store.tournaments).toHaveLength(1)
+    expect(store.currentTournament?.id).toBe(tournamentId)
+    expect(store.teams).toHaveLength(2)
+    expect(store.matches).toHaveLength(1)
+  })
+
+  it('deleteTeam: the team stays in the list and the matches are untouched', async () => {
+    const { store } = await setupTournamentWithTwoTeamsAndOneMatch()
+    const teamId = store.teams[0]!.id
+    vi.spyOn(mockRepositoryRef.current!, 'deleteTeam').mockRejectedValue(
+      new WriteRefusedError('nothing_deleted'),
+    )
+
+    await expect(store.deleteTeam(teamId)).rejects.toBeInstanceOf(WriteRefusedError)
+
+    expect(store.teams).toHaveLength(2)
+    expect(store.matches).toHaveLength(1)
+  })
+})
+
+describe('useTournamentStore — writes from a stale screen', () => {
+  it('setTournamentVisibility: from a stale screen, a tournament completed elsewhere stays completed', async () => {
+    const tournament = makeTournament({ status: 'in_progress', visibility: 'private' })
+    const tournamentId = tournament.id
+    await mockRepositoryRef.current!.createTournament(tournament)
+    const store = useTournamentStore()
+    await store.loadTournament(tournamentId)
+    // Un autre onglet termine le tournoi ; celui-ci le croit encore en cours.
+    await mockRepositoryRef.current!.completeTournament(tournamentId)
+    expect(store.currentTournament?.status).toBe('in_progress')
+
+    await store.setTournamentVisibility(tournamentId, 'public')
+
+    const storedTournament = await mockRepositoryRef.current!.getTournamentById(tournamentId)
+    expect(storedTournament?.status).toBe('completed')
+    expect(storedTournament?.visibility).toBe('public')
   })
 })

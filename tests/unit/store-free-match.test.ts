@@ -3,7 +3,10 @@ import { createPinia, setActivePinia } from 'pinia'
 import { flushPromises } from '@vue/test-utils'
 import type { TournamentRepository } from '../../app/repositories/TournamentRepository'
 import type { CreateFreeMatchInput, FreeMatch } from '../../app/types'
-import { FreeMatchError, InviteMemberError } from '../../app/types'
+import { FreeMatchError, WriteRefusedError } from '../../app/types'
+import { useFreeMatchStore } from '../../app/stores/free-match'
+import { useIdentityStore } from '../../app/stores/identity'
+import { createRepositoryDouble } from '../helpers/repository-double'
 
 // Tests du store free-match (H2.b). Setup aligné sur
 // tests/unit/store-profile-bundle.test.ts : stubs hoisted pour
@@ -16,6 +19,11 @@ const OTHER_USER_ID = '88888888-8888-4888-8888-888888888888'
 const MATCH_ID = '11111111-1111-4111-8111-111111111111'
 const OTHER_MATCH_ID = '22222222-2222-4222-8222-222222222222'
 const NOW = '2026-01-01T00:00:00.000Z'
+
+// Les imports des stores restent en tête du fichier (règle de style
+// import/first). Vitest hisse `vi.mock`, les `vi.hoisted` et tous les
+// imports avant le reste du fichier : l'ordre textuel entre ces stubs et
+// les imports est sans effet sur l'exécution.
 
 const mockRepositoryRef = vi.hoisted(() => ({
   current: null as TournamentRepository | null,
@@ -63,59 +71,29 @@ vi.mock('../../app/repositories', () => ({
   createRepository: () => mockRepositoryRef.current!,
 }))
 
-import { useFreeMatchStore } from '../../app/stores/free-match'
-import { useIdentityStore } from '../../app/stores/identity'
-
 type FreeMatchMockRepository = TournamentRepository & {
   __getFreeMatchByIdSpy: ReturnType<typeof vi.fn>
   __createFreeMatchSpy: ReturnType<typeof vi.fn>
   __deleteFreeMatchSpy: ReturnType<typeof vi.fn>
 }
 
-// Repo in-memory minimal : seules les méthodes « match libre » sont
-// espionnées. Le reste reste no-op — ces tests n'en dépendent pas.
-function createMockRepository(overrides: Partial<{
-  getFreeMatchById: (id: string) => Promise<FreeMatch | undefined>
-  createFreeMatch: (input: CreateFreeMatchInput) => Promise<string>
-  deleteFreeMatch: (id: string) => Promise<void>
-}> = {}): FreeMatchMockRepository {
+// Seules les trois méthodes « match libre » sont configurées (et espionnées) :
+// ce sont les seules que ces tests atteignent. Toute autre méthode appelée
+// échoue bruyamment (cf. tests/helpers/repository-double.ts).
+function createMockRepository(overrides: Partial<Pick<
+  TournamentRepository,
+  'getFreeMatchById' | 'createFreeMatch' | 'deleteFreeMatch'
+>> = {}): FreeMatchMockRepository {
   const getFreeMatchByIdSpy = vi.fn(overrides.getFreeMatchById ?? (async () => undefined))
   const createFreeMatchSpy = vi.fn(overrides.createFreeMatch ?? (async () => MATCH_ID))
   const deleteFreeMatchSpy = vi.fn(overrides.deleteFreeMatch ?? (async () => {}))
 
   return {
-    getAllTournaments: async () => [],
-    getTournamentById: async () => undefined,
-    createTournament: async () => {},
-    updateTournament: async () => {},
-    deleteTournament: async () => {},
-    getTeamsByTournament: async () => [],
-    createTeam: async () => {
-      throw new Error('Not implemented in this test mock')
-    },
-    updateTeam: async () => {
-      throw new Error('Not implemented in this test mock')
-    },
-    deleteTeam: async () => {},
-    getMatchesByTournament: async () => [],
-    createMatches: async () => {},
-    updateMatch: async () => {},
-    getMembersByTournament: async () => [],
-    getMyMemberships: async () => [],
-    inviteMemberByDisplayName: async () => {
-      throw new InviteMemberError('unknown')
-    },
-    removeMember: async () => {},
-    getProfileById: async () => undefined,
-    getProfilesByIds: async () => [],
-    updateMyProfile: async () => {
-      throw new Error('Not implemented in this test mock')
-    },
-    getUserProfile: async () => ({ profile: null, stats: null, results: [], freeMatches: [], freeMatchStats: null }),
-    getFreeMatchById: getFreeMatchByIdSpy,
-    createFreeMatch: createFreeMatchSpy,
-    deleteFreeMatch: deleteFreeMatchSpy,
-    findAccountByDisplayName: async () => undefined,
+    ...createRepositoryDouble({
+      getFreeMatchById: getFreeMatchByIdSpy,
+      createFreeMatch: createFreeMatchSpy,
+      deleteFreeMatch: deleteFreeMatchSpy,
+    }),
     __getFreeMatchByIdSpy: getFreeMatchByIdSpy,
     __createFreeMatchSpy: createFreeMatchSpy,
     __deleteFreeMatchSpy: deleteFreeMatchSpy,
@@ -372,6 +350,24 @@ describe('deleteFreeMatch', () => {
 
     expect(repo.__deleteFreeMatchSpy).toHaveBeenCalledWith(MATCH_ID)
     expect(store.currentFreeMatch).toBeNull()
+  })
+
+  it('keeps the current match when the repository refuses the deletion (zero rows)', async () => {
+    // La base a filtré la suppression (non-créateur, match disparu) : le
+    // dépôt lève WriteRefusedError, rien ne bouge localement — la page
+    // annonce et recharge.
+    mockRepositoryRef.current = createMockRepository({
+      getFreeMatchById: async () => makeFreeMatch(),
+      deleteFreeMatch: async () => {
+        throw new WriteRefusedError('nothing_deleted')
+      },
+    })
+    const store = useFreeMatchStore()
+    await store.loadFreeMatch(MATCH_ID)
+
+    await expect(store.deleteFreeMatch(MATCH_ID)).rejects.toBeInstanceOf(WriteRefusedError)
+
+    expect(store.currentFreeMatch?.id).toBe(MATCH_ID)
   })
 
   it('keeps the current match when another one is deleted', async () => {

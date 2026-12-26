@@ -15,8 +15,8 @@ import type {
 import {
   computeRanking,
   generateRoundRobinMatches,
-  validateScore,
 } from '../utils/tournament'
+import { validateMatchScore } from '../utils/score'
 import { useIdentityStore } from './identity'
 import { useProfileStore } from './profile'
 
@@ -160,7 +160,7 @@ export const useTournamentStore = defineStore('tournament', () => {
   }
 
   // Garde commune aux actions qui ne font sens que sur un tournoi chargé
-  // (addTeam, generateMatches, submitScore, completeTournament). Lever
+  // (addTeam, startTournament, submitScore, completeTournament). Lever
   // une erreur tôt évite de produire des entités orphelines.
   function requireCurrentTournament(): Tournament {
     if (currentTournament.value === null) {
@@ -197,8 +197,9 @@ export const useTournamentStore = defineStore('tournament', () => {
     }
   }
 
-  async function persistTournamentChange(updatedTournament: Tournament): Promise<void> {
-    await repository.updateTournament(updatedTournament)
+  // Reflète localement un tournoi modifié : dans la liste et, s'il est
+  // affiché, comme tournoi courant.
+  function applyTournamentChangeLocally(updatedTournament: Tournament): void {
     replaceTournamentInList(updatedTournament)
     syncCurrentTournamentIfMatches(updatedTournament)
   }
@@ -298,13 +299,6 @@ export const useTournamentStore = defineStore('tournament', () => {
     })
   }
 
-  async function updateTournament(tournament: Tournament): Promise<void> {
-    return withLoading(async () => {
-      const updated: Tournament = { ...tournament, updatedAt: nowIso() }
-      await persistTournamentChange(updated)
-    })
-  }
-
   async function deleteTournament(id: string): Promise<void> {
     return withLoading(async () => {
       await repository.deleteTournament(id)
@@ -363,7 +357,15 @@ export const useTournamentStore = defineStore('tournament', () => {
     })
   }
 
-  async function generateMatches(): Promise<void> {
+  // Démarre le tournoi courant. Les matchs sont générés ici (méthode du
+  // cercle, règles testées dans utils/tournament) et confiés à la base en
+  // UNE écriture, tout ou rien : statut en cours et matchs dans la même
+  // transaction (RPC start_tournament). L'état local ne bouge qu'après le
+  // succès — sur un refus (StartTournamentError, propagée telle quelle :
+  // withLoading n'avale rien), l'écran reflète toujours la base. Pas de
+  // garde sur le nombre d'équipes ici : la base décide (not_enough_teams),
+  // l'écran traduit.
+  async function startTournament(): Promise<void> {
     return withLoading(async () => {
       const tournament = requireCurrentTournament()
       const generatedMatches = generateRoundRobinMatches(
@@ -371,16 +373,15 @@ export const useTournamentStore = defineStore('tournament', () => {
         tournament.id,
         nowIso(),
       )
-      await repository.createMatches(generatedMatches)
-      matches.value = generatedMatches
+      await repository.startTournament(tournament.id, generatedMatches)
 
       const tournamentInProgress: Tournament = {
         ...tournament,
         status: 'in_progress',
         updatedAt: nowIso(),
       }
-      await persistTournamentChange(tournamentInProgress)
-
+      matches.value = generatedMatches
+      applyTournamentChangeLocally(tournamentInProgress)
       refreshRanking()
     })
   }
@@ -393,7 +394,7 @@ export const useTournamentStore = defineStore('tournament', () => {
     // Les early returns (validation invalide, match introuvable) ne touchent
     // pas au repository — on n'enveloppe pas dans withLoading pour éviter
     // un toggle inutile sur un retour synchrone.
-    const validation = validateScore(scoreA, scoreB)
+    const validation = validateMatchScore(scoreA, scoreB)
     if (!validation.valid) return validation
 
     const matchIndex = matches.value.findIndex(match => match.id === matchId)
@@ -438,7 +439,8 @@ export const useTournamentStore = defineStore('tournament', () => {
         status: 'completed',
         updatedAt: nowIso(),
       }
-      await persistTournamentChange(completedTournament)
+      await repository.completeTournament(tournament.id)
+      applyTournamentChangeLocally(completedTournament)
       return true
     })
   }
@@ -461,7 +463,8 @@ export const useTournamentStore = defineStore('tournament', () => {
         visibility,
         updatedAt: nowIso(),
       }
-      await persistTournamentChange(updated)
+      await repository.updateTournamentVisibility(tournamentId, visibility)
+      applyTournamentChangeLocally(updated)
     })
   }
 
@@ -615,13 +618,12 @@ export const useTournamentStore = defineStore('tournament', () => {
     loadTournamentsForCurrentSession,
     createTournament,
     loadTournament,
-    updateTournament,
     deleteTournament,
     setTournamentVisibility,
     addTeam,
     updateTeam,
     deleteTeam,
-    generateMatches,
+    startTournament,
     submitScore,
     refreshRanking,
     completeTournament,

@@ -8,6 +8,7 @@
 import type { TournamentMatch, Team, TournamentStatus } from "../../../types";
 import type { HeaderAction } from "~/composables/useAppHeader";
 import type { CarteEquipePlayer } from "~/components/CarteEquipe.vue";
+import { startTournamentErrorMeansStaleScreen } from "../../../utils/start-tournament-errors";
 
 const route = useRoute();
 const tournamentStore = useTournamentStore();
@@ -21,6 +22,8 @@ const {
 const profileStore = useProfileStore();
 const { profileById } = storeToRefs(profileStore);
 const { showError } = useErrorToast();
+const { announceWriteRefusal } = useWriteRefusedFeedback();
+const { announceStartRefusal } = useStartTournamentFeedback();
 
 // Alias local lisible : tout l'ownership conditionne des actions admin
 // dans le template, on ne le manipule jamais ailleurs.
@@ -64,7 +67,7 @@ let loadDetailRequestId = 0;
 // sessionStorage), sinon « Accueil ». Toute origine absente, invalide ou
 // d'un autre tournoi retombe sur Accueil — jamais de flèche cassée.
 const DEFAULT_BACK_LINK = { label: "Accueil", to: "/" };
-const { readProfileOrigin, clearOrigin } = useTournamentOrigin();
+const { readOrigin, clearOrigin } = useBackOrigin();
 const headerBackLink = ref(DEFAULT_BACK_LINK);
 
 // L'entrée est consommée quand on quitte le CONTEXTE du tournoi (accueil,
@@ -74,10 +77,46 @@ const headerBackLink = ref(DEFAULT_BACK_LINK);
 // DESTINATION plutôt qu'onUnmounted. Un F5 ne déclenche aucune garde de
 // navigation → le retour contextuel survit au rechargement.
 onBeforeRouteLeave((to) => {
-  if (!pathBelongsToTournament(to.path, tournamentId.value)) {
-    clearOrigin(tournamentId.value);
+  // Base reconstruite à l'invocation : un changement de param A→B réutilise
+  // le composant sans re-setup, une valeur figée testerait la base de A.
+  const tournamentBasePath = `/tournaments/${tournamentId.value}`;
+  if (!pathBelongsToContext(to.path, tournamentBasePath)) {
+    clearOrigin(tournamentBasePath);
   }
 });
+
+// Chargement du détail (tournoi, puis membres en parallèle), protégé par le
+// token de course de la page. Sert au chargement initial et au rechargement
+// après un refus d'écriture.
+async function loadDetail(id: string): Promise<void> {
+  const requestId = ++loadDetailRequestId;
+  isLoadingDetail.value = true;
+  try {
+    await tournamentStore.loadTournament(id);
+    // Fire-and-forget : les membres alimentent le sélecteur de joueurs du
+    // TeamFormModal (et la modal "Gérer les invités"). loadTournamentMembers
+    // a son propre token de course, OK de l'appeler en parallèle sans await.
+    void tournamentStore.loadTournamentMembers(id);
+  } catch (error) {
+    if (requestId === loadDetailRequestId) showError(error);
+  } finally {
+    if (requestId === loadDetailRequestId) {
+      isLoadingDetail.value = false;
+    }
+  }
+}
+
+// Après un refus d'écriture (WriteRefusedError : le tournoi a été terminé,
+// supprimé ou modifié ailleurs), ou un refus de démarrage qui dit l'écran
+// périmé (StartTournamentError, cf. startTournamentErrorMeansStaleScreen :
+// lancé ailleurs, matchs déjà là, équipes changées), ou un refus d'équipe de
+// même nature (TeamError, cf. teamErrorMeansStaleScreen) : l'écran ne reflète
+// plus la base. Le refus est annoncé par son composable ; ici on recharge
+// l'objet en place, même chemin que le chargement initial, pour que l'écran
+// retrouve la réalité.
+async function reloadAfterRefusal(): Promise<void> {
+  await loadDetail(tournamentId.value);
+}
 
 // watch(tournamentId, immediate: true) : couvre le mount initial ET
 // la réutilisation de composant Nuxt sur changement de paramètre de
@@ -85,7 +124,7 @@ onBeforeRouteLeave((to) => {
 watch(
   tournamentId,
   async (id, previousId) => {
-    if (previousId !== undefined) clearOrigin(previousId);
+    if (previousId !== undefined) clearOrigin(`/tournaments/${previousId}`);
     // Id malformé : « Tournoi introuvable » immédiat, sans requête ni toast
     // (le cast uuid échouerait côté base — erreur technique présentée à
     // tort comme une panne, pour un id qui ne peut rien désigner). La
@@ -94,27 +133,8 @@ watch(
       isLoadingDetail.value = false;
       return;
     }
-    const profileOrigin = readProfileOrigin(id);
-    headerBackLink.value =
-      profileOrigin !== null
-        ? { label: "Profil", to: profileOrigin }
-        : DEFAULT_BACK_LINK;
-
-    const requestId = ++loadDetailRequestId;
-    isLoadingDetail.value = true;
-    try {
-      await tournamentStore.loadTournament(id);
-      // Fire-and-forget : les membres alimentent le sélecteur de joueurs du
-      // TeamFormModal (et la modal "Gérer les invités"). loadTournamentMembers
-      // a son propre token de course, OK de l'appeler en parallèle sans await.
-      void tournamentStore.loadTournamentMembers(id);
-    } catch (error) {
-      if (requestId === loadDetailRequestId) showError(error);
-    } finally {
-      if (requestId === loadDetailRequestId) {
-        isLoadingDetail.value = false;
-      }
-    }
+    headerBackLink.value = readOrigin(`/tournaments/${id}`) ?? DEFAULT_BACK_LINK;
+    await loadDetail(id);
   },
   { immediate: true },
 );
@@ -232,7 +252,11 @@ async function confirmDelete() {
     try {
       await tournamentStore.deleteTeam(teamPendingDeletion.value.id);
     } catch (error) {
-      showError(error);
+      if (announceWriteRefusal(error)) {
+        await reloadAfterRefusal();
+      } else {
+        showError(error);
+      }
     }
   }
   teamPendingDeletion.value = null;
@@ -298,20 +322,30 @@ const showsTeamActions = computed(
 
 const hasEnoughTeamsToStart = computed(() => teams.value.length >= 2);
 
-const isGeneratingMatches = ref(false);
+const isStartingTournament = ref(false);
 
+// Démarrage : une seule écriture (RPC start_tournament, statut puis matchs
+// dans une transaction). Un refus typé est annoncé traduit ; s'il dit
+// l'écran périmé (lancé ailleurs, matchs déjà là, plus assez d'équipes), on
+// recharge. showError ne reçoit plus que les erreurs étrangères au domaine.
 async function startTournament() {
-  if (isGeneratingMatches.value) return;
-  isGeneratingMatches.value = true;
+  if (isStartingTournament.value) return;
+  isStartingTournament.value = true;
   try {
-    await tournamentStore.generateMatches();
+    await tournamentStore.startTournament();
     activeTab.value = String(
       tabItems.findIndex((tab) => tab.slot === "matches"),
     );
   } catch (error) {
-    showError(error);
+    if (announceStartRefusal(error)) {
+      if (startTournamentErrorMeansStaleScreen(error.code)) {
+        await reloadAfterRefusal();
+      }
+    } else {
+      showError(error);
+    }
   } finally {
-    isGeneratingMatches.value = false;
+    isStartingTournament.value = false;
   }
 }
 
@@ -372,7 +406,11 @@ async function confirmCompleteTournament() {
   try {
     await tournamentStore.completeTournament();
   } catch (error) {
-    showError(error);
+    if (announceWriteRefusal(error)) {
+      await reloadAfterRefusal();
+    } else {
+      showError(error);
+    }
   } finally {
     isCompletingTournament.value = false;
     completeModalOpen.value = false;
@@ -402,7 +440,17 @@ async function confirmTournamentDelete() {
     tournamentDeleteModalOpen.value = false;
     await navigateTo("/");
   } catch (error) {
-    showError(error);
+    if (announceWriteRefusal(error)) {
+      // Rien n'a été supprimé : on reste sur la page et on la recharge —
+      // le tournoi est toujours là (refus), ou introuvable (déjà parti ;
+      // la liste de l'accueil, chargée une fois par session, le garde
+      // jusqu'au prochain chargement — comportement préexistant à toute
+      // suppression faite ailleurs).
+      tournamentDeleteModalOpen.value = false;
+      await reloadAfterRefusal();
+    } else {
+      showError(error);
+    }
   } finally {
     isDeletingTournament.value = false;
   }
@@ -460,7 +508,12 @@ async function confirmVisibilityToggle() {
     );
     visibilityToggleModalOpen.value = false;
   } catch (error) {
-    showError(error);
+    if (announceWriteRefusal(error)) {
+      visibilityToggleModalOpen.value = false;
+      await reloadAfterRefusal();
+    } else {
+      showError(error);
+    }
   } finally {
     isTogglingVisibility.value = false;
   }
@@ -634,7 +687,7 @@ useHead(() => ({
           <UButton
             color="primary"
             block
-            :loading="isGeneratingMatches"
+            :loading="isStartingTournament"
             class="h-13.5 rounded-[14px] font-disp text-[14.5px] font-extrabold tracking-[0.03em] uppercase text-(--pk-cream) shadow-(--pk-shadow-clay-lg)"
             @click="startTournament"
           >
@@ -771,7 +824,11 @@ useHead(() => ({
         </div>
       </div>
 
-      <TeamFormModal v-model:open="formModalOpen" :team="editingTeam" />
+      <TeamFormModal
+        v-model:open="formModalOpen"
+        :team="editingTeam"
+        @refused="reloadAfterRefusal"
+      />
 
       <TeamDeleteConfirmModal
         v-model:open="deleteModalOpen"
@@ -784,6 +841,7 @@ useHead(() => ({
         :match="matchBeingScored"
         :team-a="matchBeingScoredTeamA"
         :team-b="matchBeingScoredTeamB"
+        @refused="reloadAfterRefusal"
       />
 
       <TournamentCompleteConfirmModal

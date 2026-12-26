@@ -83,6 +83,22 @@ export interface Profile {
   updatedAt: string;
 }
 
+export type ProfileVisibility = "private" | "public";
+
+// Sa propre ligne de profil, la seule qui porte le réglage de
+// confidentialité (RPC get_my_profile — la colonne est masquée pour tout
+// autre lecteur). Le réglage est tenu À CÔTÉ de l'identité : il n'entre
+// jamais dans un Profile, donc jamais dans le cache des profils.
+export interface MyProfile {
+  profile: Profile;
+  visibility: ProfileVisibility;
+}
+
+// Point de vue demandé à la base pour composer un bundle de profil : le
+// visiteur réel (règle A2 : soi, profil public ou ami accepté), ou un tiers
+// quelconque (aperçu extérieur C6 — la base le réserve au propriétaire).
+export type ProfileViewpoint = "viewer" | "stranger";
+
 export type InviteMemberErrorCode =
   | "not_authenticated"
   | "not_owner"
@@ -106,6 +122,23 @@ export class ProfileError extends Error {
   constructor(public readonly code: ProfileErrorCode) {
     super(code);
     this.name = "ProfileError";
+  }
+}
+
+// Une écriture directe (UPDATE / DELETE) que la base a acceptée sans toucher
+// aucune ligne : une règle d'accès l'a filtrée (non-propriétaire, tournoi
+// terminé, identité changée) ou la ligne n'existe plus. Même refus quand un
+// trigger de cycle de vie rejette la mise à jour d'un tournoi. Ce n'est pas une
+// panne — la requête a abouti — mais un refus, et l'écran ne reflète plus
+// la base. Deux présentations : une modification refusée, ou une
+// suppression qui n'a rien supprimé — refusée OU déjà faite, l'application
+// ne peut pas les distinguer, seul un rechargement le montre.
+export type WriteRefusedErrorCode = "update_refused" | "nothing_deleted";
+
+export class WriteRefusedError extends Error {
+  constructor(public readonly code: WriteRefusedErrorCode) {
+    super(code);
+    this.name = "WriteRefusedError";
   }
 }
 
@@ -180,10 +213,16 @@ export interface UserFreeMatchStats {
   pointsConceded: number;
 }
 
-export interface UserProfileBundle {
-  // null si la RPC ne trouve pas de ligne profiles pour le user (cas
-  // dégénéré : user supprimé, etc.).
-  profile: Profile | null;
+// Les trois formes de réponse de get_user_profile, deux à deux
+// distinguables par `kind` (même motif que JournalEntry) :
+//   - full : le contenu complet — ses cinq champs restent OBLIGATOIRES ;
+//   - restricted : profil privé consulté par un non-ami (A2) — le pseudo
+//     seul, la base n'a rien calculé d'autre (les clés de contenu sont
+//     absentes du JSON, pas vides) ;
+//   - not_found : aucune ligne profiles pour cet id.
+export interface FullUserProfileBundle {
+  kind: "full";
+  profile: Profile;
   // null si le user n'a aucun tournoi completed à son palmarès (absence
   // de ligne user_stats côté DB).
   stats: UserStats | null;
@@ -198,6 +237,20 @@ export interface UserProfileBundle {
   // user_free_match_stats côté DB).
   freeMatchStats: UserFreeMatchStats | null;
 }
+
+export interface RestrictedUserProfileBundle {
+  kind: "restricted";
+  profile: Profile;
+}
+
+export interface NotFoundUserProfileBundle {
+  kind: "not_found";
+}
+
+export type UserProfileBundle =
+  | FullUserProfileBundle
+  | RestrictedUserProfileBundle
+  | NotFoundUserProfileBundle;
 
 // --- Match libre (H2) ---
 // Une partie hors tournoi, notée après coup : deux camps A / B de même
@@ -281,5 +334,102 @@ export class FreeMatchError extends Error {
   constructor(public readonly code: FreeMatchErrorCode) {
     super(code);
     this.name = "FreeMatchError";
+  }
+}
+
+// Codes levés par la RPC start_tournament (`raise exception '<code>'`), dans
+// l'ordre de vérification côté base. `unknown` couvre tout le reste (réseau,
+// panne) — jamais affiché tel quel.
+export type StartTournamentErrorCode =
+  | "not_authenticated"
+  | "not_owner"
+  | "tournament_not_draft"
+  | "not_enough_teams"
+  | "matches_already_generated"
+  | "invalid_matches"
+  | "incomplete_matches"
+  | "unknown";
+
+export class StartTournamentError extends Error {
+  constructor(public readonly code: StartTournamentErrorCode) {
+    super(code);
+    this.name = "StartTournamentError";
+  }
+}
+
+// Refus des RPC create_team_with_players et update_team_with_players : les
+// codes qu'elles lèvent, puis les deux conflits d'unicité que la base oppose
+// (nom d'équipe, joueur déjà engagé). `unknown` couvre tout le reste
+// (réseau, panne) — jamais affiché tel quel.
+export type TeamErrorCode =
+  | "not_authenticated"
+  | "not_owner"
+  | "tournament_completed"
+  | "team_not_found"
+  | "invalid_player_count"
+  | "player_not_in_tournament"
+  | "player_user_not_found"
+  | "team_name_taken"
+  | "player_already_in_team"
+  | "unknown";
+
+export class TeamError extends Error {
+  constructor(public readonly code: TeamErrorCode) {
+    super(code);
+    this.name = "TeamError";
+  }
+}
+
+// --- Amitié (A3) ---
+
+// Une personne dans une relation d'amitié, vue depuis l'utilisateur
+// courant : toujours L'AUTRE personne du duo (la RPC get_friendships ne
+// révèle jamais l'ordre de stockage ni le demandeur brut).
+export interface FriendshipEntry {
+  userId: string;
+  displayName: string;
+}
+
+// Les trois listes de la RPC get_friendships. Tris garantis côté base :
+// amis par pseudo (insensible à la casse), demandes de la plus récente à
+// la plus ancienne. Jamais null — listes vides.
+export interface FriendshipBundle {
+  friends: FriendshipEntry[];
+  received: FriendshipEntry[];
+  sent: FriendshipEntry[];
+}
+
+// Issue d'une demande (request_friendship) : 'accepted' = demandes
+// croisées (A7) — l'autre avait déjà demandé, l'appel a accepté sa
+// demande, vous êtes amis immédiatement.
+export type FriendshipRequestOutcome = "pending" | "accepted";
+
+// Relation de l'utilisateur courant avec un profil, dérivée localement du
+// bundle (utils/friendship.ts). Vocabulaire de la spec : « statut
+// d'amitié ».
+export type FriendshipStatus =
+  | "self"
+  | "friends"
+  | "request_sent"
+  | "request_received"
+  | "none";
+
+// Codes levés par les RPC d'amitié (`raise exception '<code>'`). `unknown`
+// couvre tout le reste (réseau, panne) — jamais affiché tel quel.
+export type FriendshipErrorCode =
+  | "not_authenticated"
+  | "display_name_not_found"
+  | "self_request"
+  | "already_requested"
+  | "already_friends"
+  | "request_not_found"
+  | "not_addressee"
+  | "not_requester"
+  | "unknown";
+
+export class FriendshipError extends Error {
+  constructor(public readonly code: FriendshipErrorCode) {
+    super(code);
+    this.name = "FriendshipError";
   }
 }

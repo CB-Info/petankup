@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { flushPromises } from '@vue/test-utils'
+import { useIdentityStore } from '../../app/stores/identity'
 
 // Tests du store identity : résolution de l'identité de session (déplacée du
 // watcher du store tournament — bloc « auth context » — vers ce store,
@@ -16,6 +17,11 @@ import { flushPromises } from '@vue/test-utils'
 // l'écrit (chemin chaud : elle relit user.value.sub directement).
 
 const STUB_USER_ID = '99999999-9999-4999-8999-999999999999'
+
+// L'import du store reste en tête du fichier (règle de style import/first).
+// Vitest hisse les `vi.hoisted` et tous les imports avant le reste du
+// fichier : l'ordre textuel entre ces stubs et l'import est sans effet sur
+// l'exécution.
 
 const stubUserRef = vi.hoisted(() => ({
   value: { sub: '99999999-9999-4999-8999-999999999999' } as { sub: string } | null,
@@ -58,8 +64,6 @@ const supabaseClientStub = vi.hoisted(() => ({
 vi.stubGlobal('useSupabaseClient', () => supabaseClientStub)
 vi.stubGlobal('useSupabaseUser', () => stubUserRef)
 vi.stubGlobal('useSupabaseSession', () => stubSessionRef)
-
-import { useIdentityStore } from '../../app/stores/identity'
 
 function claimsFor(sub: string): GetClaimsResult {
   return {
@@ -215,5 +219,24 @@ describe('useIdentityStore — resolution', () => {
     expect(store.lastResolveError).toBeNull()
     expect(store.identityUnavailable).toBe(false)
     expect(store.currentUserId).toBe(STUB_USER_ID)
+  })
+})
+
+describe('useIdentityStore — requireAuthenticatedUserId', () => {
+  it('throws with the exact message when no identity is available', () => {
+    // Ni utilisateur runtime, ni session : le watcher ne résout rien au
+    // montage, les deux sources de la chaîne de repli sont nulles.
+    stubUserRef.value = null
+    stubSessionRef.value = null
+    stubClaimsSub.value = null
+    const store = useIdentityStore()
+
+    expect(() => store.requireAuthenticatedUserId()).toThrowError(/^Aucun utilisateur authentifié$/)
+  })
+
+  it('returns the sub of the current user on the nominal path', () => {
+    const store = useIdentityStore()
+
+    expect(store.requireAuthenticatedUserId()).toBe(STUB_USER_ID)
   })
 })

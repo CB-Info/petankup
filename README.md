@@ -1,7 +1,9 @@
 # Pétankup — Pétanque Tournament Manager
 
-Application web privée mobile-first pour gérer des tournois de pétanque entre
-amis. Persistance Supabase, auth magic link + Google OAuth.
+Application web mobile-first de gestion de parties et de tournois de pétanque,
+destinée au grand public. Persistance Supabase, auth magic link + Google OAuth.
+
+La trajectoire du produit est dans `docs/roadmap.md`.
 
 ## Stack
 
@@ -25,6 +27,11 @@ npm run test       # lancer Vitest
 npm run typecheck  # vérification TypeScript stricte
 npm run gen:types  # régénère app/types/database.types.ts depuis le schéma Supabase
 ```
+
+Pour ajouter ou mettre à jour une dépendance, utiliser npm 11
+(`npx npm@11 install …`) : npm 10 échoue sur l'arbre actuel avec
+`Cannot read properties of null (reading 'edgesOut')`. `npm ci` fonctionne
+avec les deux.
 
 ## Variables d'environnement
 
