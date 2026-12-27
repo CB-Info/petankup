@@ -76,6 +76,8 @@ type FriendshipMockRepository = TournamentRepository & {
   __refuseFriendshipSpy: ReturnType<typeof vi.fn>
   __cancelFriendshipRequestSpy: ReturnType<typeof vi.fn>
   __removeFriendshipSpy: ReturnType<typeof vi.fn>
+  __blockPlayerSpy: ReturnType<typeof vi.fn>
+  __unblockPlayerSpy: ReturnType<typeof vi.fn>
 }
 
 function makeBundle(overrides: Partial<FriendshipBundle> = {}): FriendshipBundle {
@@ -83,11 +85,12 @@ function makeBundle(overrides: Partial<FriendshipBundle> = {}): FriendshipBundle
     friends: [{ userId: FRIEND_ID, displayName: 'Alice' }],
     received: [{ userId: RECEIVED_ID, displayName: 'Paul' }],
     sent: [{ userId: SENT_ID, displayName: 'Jeanne' }],
+    blocked: [],
     ...overrides,
   }
 }
 
-// Seules les six méthodes « amitié » sont configurées (et espionnées) :
+// Seules les méthodes « amitié » sont configurées (et espionnées) :
 // ce sont les seules que ces tests atteignent. Toute autre méthode appelée
 // échoue bruyamment (cf. tests/helpers/repository-double.ts).
 function createMockRepository(overrides: Partial<Pick<
@@ -98,6 +101,8 @@ function createMockRepository(overrides: Partial<Pick<
   | 'refuseFriendship'
   | 'cancelFriendshipRequest'
   | 'removeFriendship'
+  | 'blockPlayer'
+  | 'unblockPlayer'
 >> = {}): FriendshipMockRepository {
   const getFriendshipsSpy = vi.fn(overrides.getFriendships ?? (async () => makeBundle()))
   const requestFriendshipSpy = vi.fn(
@@ -109,6 +114,8 @@ function createMockRepository(overrides: Partial<Pick<
     overrides.cancelFriendshipRequest ?? (async () => {}),
   )
   const removeFriendshipSpy = vi.fn(overrides.removeFriendship ?? (async () => {}))
+  const blockPlayerSpy = vi.fn(overrides.blockPlayer ?? (async () => {}))
+  const unblockPlayerSpy = vi.fn(overrides.unblockPlayer ?? (async () => {}))
 
   return {
     ...createRepositoryDouble({
@@ -118,6 +125,8 @@ function createMockRepository(overrides: Partial<Pick<
       refuseFriendship: refuseFriendshipSpy,
       cancelFriendshipRequest: cancelFriendshipRequestSpy,
       removeFriendship: removeFriendshipSpy,
+      blockPlayer: blockPlayerSpy,
+      unblockPlayer: unblockPlayerSpy,
     }),
     __getFriendshipsSpy: getFriendshipsSpy,
     __requestFriendshipSpy: requestFriendshipSpy,
@@ -125,6 +134,8 @@ function createMockRepository(overrides: Partial<Pick<
     __refuseFriendshipSpy: refuseFriendshipSpy,
     __cancelFriendshipRequestSpy: cancelFriendshipRequestSpy,
     __removeFriendshipSpy: removeFriendshipSpy,
+    __blockPlayerSpy: blockPlayerSpy,
+    __unblockPlayerSpy: unblockPlayerSpy,
   }
 }
 
@@ -370,11 +381,46 @@ describe('les actions ciblant une personne (mutations locales)', () => {
     await store.cancelFriendshipRequest(SENT_ID)
     await store.removeFriendship(FRIEND_ID)
 
-    expect(store.friendshipBundle).toEqual({ friends: [], received: [], sent: [] })
+    expect(store.friendshipBundle).toEqual({ friends: [], received: [], sent: [], blocked: [] })
     expect(repo.__refuseFriendshipSpy).toHaveBeenCalledWith(RECEIVED_ID)
     expect(repo.__cancelFriendshipRequestSpy).toHaveBeenCalledWith(SENT_ID)
     expect(repo.__removeFriendshipSpy).toHaveBeenCalledWith(FRIEND_ID)
     expect(repo.__getFriendshipsSpy).toHaveBeenCalledTimes(1)
+  })
+
+  it('block then unblock: a friend becomes a blocked player, then a stranger', async () => {
+    const repo = createMockRepository()
+    mockRepositoryRef.current = repo
+    const store = useFriendshipStore()
+    await store.loadFriendships()
+
+    await store.blockPlayer({ userId: FRIEND_ID, displayName: 'Alice' })
+
+    expect(repo.__blockPlayerSpy).toHaveBeenCalledWith(FRIEND_ID)
+    expect(store.friendshipBundle?.friends).toEqual([])
+    expect(store.friendshipStatusOf(FRIEND_ID)).toBe('blocked')
+
+    await store.unblockPlayer(FRIEND_ID)
+
+    expect(repo.__unblockPlayerSpy).toHaveBeenCalledWith(FRIEND_ID)
+    expect(store.friendshipStatusOf(FRIEND_ID)).toBe('none')
+    expect(repo.__getFriendshipsSpy).toHaveBeenCalledTimes(1)
+  })
+
+  it('a refused block leaves the lists untouched', async () => {
+    const raised = new FriendshipError('player_not_found')
+    mockRepositoryRef.current = createMockRepository({
+      blockPlayer: async () => {
+        throw raised
+      },
+    })
+    const store = useFriendshipStore()
+    await store.loadFriendships()
+
+    await expect(store.blockPlayer({ userId: FRIEND_ID, displayName: 'Alice' })).rejects.toBe(raised)
+
+    expect(store.friendshipBundle).toEqual(makeBundle())
+    expect(store.isActionPending(FRIEND_ID)).toBe(false)
   })
 
   it('a late load response does not overwrite a locally mutated bundle', async () => {

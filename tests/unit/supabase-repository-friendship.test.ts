@@ -35,12 +35,13 @@ async function captureError(operation: () => Promise<unknown>): Promise<unknown>
 const TARGET_USER_ID = '22222222-2222-4222-8222-222222222222'
 
 describe('getFriendships', () => {
-  it('calls the RPC and maps the three lists', async () => {
+  it('calls the RPC and maps the four lists', async () => {
     const { repo, rpc } = makeRepoWithRpcResult({
       data: {
         friends: [{ user_id: 'u1', display_name: 'Alice' }],
         received: [],
         sent: [{ user_id: 'u2', display_name: 'Bob' }],
+        blocked: [{ user_id: 'u3', display_name: 'Bruno' }],
       },
       error: null,
     })
@@ -51,6 +52,7 @@ describe('getFriendships', () => {
     expect(bundle.friends).toEqual([{ userId: 'u1', displayName: 'Alice' }])
     expect(bundle.received).toEqual([])
     expect(bundle.sent).toEqual([{ userId: 'u2', displayName: 'Bob' }])
+    expect(bundle.blocked).toEqual([{ userId: 'u3', displayName: 'Bruno' }])
   })
 
   it('maps a raised code to a typed FriendshipError', async () => {
@@ -110,6 +112,8 @@ describe('les quatre actions ciblant une personne', () => {
     ['refuse_friendship', (repo: SupabaseRepository) => repo.refuseFriendship(TARGET_USER_ID)],
     ['cancel_friendship_request', (repo: SupabaseRepository) => repo.cancelFriendshipRequest(TARGET_USER_ID)],
     ['remove_friendship', (repo: SupabaseRepository) => repo.removeFriendship(TARGET_USER_ID)],
+    ['block_player', (repo: SupabaseRepository) => repo.blockPlayer(TARGET_USER_ID)],
+    ['unblock_player', (repo: SupabaseRepository) => repo.unblockPlayer(TARGET_USER_ID)],
   ] as const
 
   it.each(actions)('%s passe p_user_id et résout sans valeur', async (rpcName, invoke) => {

@@ -197,11 +197,15 @@ export interface TournamentRepository {
   // ciblent l'user_id de l'autre personne, fourni par les listes.
   // Erreurs métier remontées en FriendshipError typée ; removeFriendship
   // est idempotente côté base (cible absente = no-op silencieux).
-  // getFriendships retourne les trois listes déjà triées par la RPC.
+  // getFriendships retourne les quatre listes déjà triées par la RPC.
+  // Bloquer retire l'amitié, la demande et les invitations sans réponse entre
+  // les deux joueurs ; débloquer ne les rend pas. Les deux sont idempotentes.
   getFriendships(): Promise<FriendshipBundle>
   requestFriendship(displayName: string): Promise<FriendshipRequestOutcome>
   acceptFriendship(userId: string): Promise<void>
   refuseFriendship(userId: string): Promise<void>
   cancelFriendshipRequest(userId: string): Promise<void>
   removeFriendship(userId: string): Promise<void>
+  blockPlayer(userId: string): Promise<void>
+  unblockPlayer(userId: string): Promise<void>
 }

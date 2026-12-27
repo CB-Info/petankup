@@ -18,7 +18,7 @@ describe('mapFriendshipEntryJsonToDomain', () => {
 })
 
 describe('mapFriendshipsJsonToDomain', () => {
-  it('maps the three lists and keeps their input order untouched', () => {
+  it('maps the four lists and keeps their input order untouched', () => {
     const raw: RawFriendshipsJson = {
       friends: [
         { user_id: 'u2', display_name: 'zoé' },
@@ -31,6 +31,9 @@ describe('mapFriendshipsJsonToDomain', () => {
         { user_id: 'u4', display_name: 'Jeanne' },
         { user_id: 'u5', display_name: 'Bob' },
       ],
+      blocked: [
+        { user_id: 'u6', display_name: 'Bruno' },
+      ],
     }
 
     const bundle = mapFriendshipsJsonToDomain(raw)
@@ -40,10 +43,11 @@ describe('mapFriendshipsJsonToDomain', () => {
     expect(bundle.friends.map(entry => entry.displayName)).toEqual(['zoé', 'Alice'])
     expect(bundle.received.map(entry => entry.userId)).toEqual(['u3'])
     expect(bundle.sent.map(entry => entry.userId)).toEqual(['u4', 'u5'])
+    expect(bundle.blocked.map(entry => entry.userId)).toEqual(['u6'])
   })
 
   it('maps empty lists to empty lists', () => {
-    const bundle = mapFriendshipsJsonToDomain({ friends: [], received: [], sent: [] })
-    expect(bundle).toEqual({ friends: [], received: [], sent: [] })
+    const bundle = mapFriendshipsJsonToDomain({ friends: [], received: [], sent: [], blocked: [] })
+    expect(bundle).toEqual({ friends: [], received: [], sent: [], blocked: [] })
   })
 })

@@ -236,6 +236,8 @@ export type InviteMemberErrorCode =
   | "self_invite"
   | "already_member"
   | "already_invited"
+  | "player_blocked"
+  | "player_unavailable"
   | "tournament_completed"
   | "member_in_team"
   | "unknown";
@@ -461,6 +463,8 @@ export type FreeMatchErrorCode =
   | "invalid_score"
   | "invalid_played_on"
   | "player_user_not_found"
+  | "player_blocked"
+  | "player_unavailable"
   | "unknown";
 
 export class FreeMatchError extends Error {
@@ -557,13 +561,16 @@ export interface FriendshipEntry {
   displayName: string;
 }
 
-// Les trois listes de la RPC get_friendships. Tris garantis côté base :
-// amis par pseudo (insensible à la casse), demandes de la plus récente à
-// la plus ancienne. Jamais null — listes vides.
+// Les quatre listes de la RPC get_friendships. Tris garantis côté base :
+// amis et joueurs bloqués par pseudo (insensible à la casse), demandes de la
+// plus récente à la plus ancienne. Jamais null — listes vides. `blocked` ne
+// contient que les joueurs bloqués par l'utilisateur courant : la base ne dit
+// jamais qui l'a bloqué, lui.
 export interface FriendshipBundle {
   friends: FriendshipEntry[];
   received: FriendshipEntry[];
   sent: FriendshipEntry[];
+  blocked: FriendshipEntry[];
 }
 
 // Issue d'une demande (request_friendship) : 'accepted' = demandes
@@ -579,6 +586,7 @@ export type FriendshipStatus =
   | "friends"
   | "request_sent"
   | "request_received"
+  | "blocked"
   | "none";
 
 // Codes levés par les RPC d'amitié (`raise exception '<code>'`). `unknown`
@@ -592,6 +600,10 @@ export type FriendshipErrorCode =
   | "request_not_found"
   | "not_addressee"
   | "not_requester"
+  | "player_blocked"
+  | "player_unavailable"
+  | "self_block"
+  | "player_not_found"
   | "unknown";
 
 export class FriendshipError extends Error {

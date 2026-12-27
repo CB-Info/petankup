@@ -81,6 +81,8 @@ const KNOWN_INVITE_ERROR_CODES: readonly InviteMemberErrorCode[] = [
   'self_invite',
   'already_member',
   'already_invited',
+  'player_blocked',
+  'player_unavailable',
   'tournament_completed',
   'member_in_team',
 ]
@@ -759,6 +761,20 @@ export class SupabaseRepository implements TournamentRepository {
 
   async removeFriendship(userId: string): Promise<void> {
     const { error } = await this.client.rpc('remove_friendship', { p_user_id: userId })
+    if (error !== null) {
+      throw new FriendshipError(parseFriendshipErrorCode(error.message))
+    }
+  }
+
+  async blockPlayer(userId: string): Promise<void> {
+    const { error } = await this.client.rpc('block_player', { p_user_id: userId })
+    if (error !== null) {
+      throw new FriendshipError(parseFriendshipErrorCode(error.message))
+    }
+  }
+
+  async unblockPlayer(userId: string): Promise<void> {
+    const { error } = await this.client.rpc('unblock_player', { p_user_id: userId })
     if (error !== null) {
       throw new FriendshipError(parseFriendshipErrorCode(error.message))
     }

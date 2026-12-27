@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // Écran des amis (A3) : les trois listes (amis, demandes reçues, demandes
-// envoyées) derrière des onglets FiltrePilules, et le champ de recherche
+// envoyées) derrière des onglets FiltrePilules, les joueurs bloqués en bas de
+// page quand il y en a, et le champ de recherche
 // par pseudo exact — le SEUL point d'entrée d'une relation.
 //
 // La recherche est une action du store PROFIL (findAccountByDisplayName,
@@ -34,6 +35,7 @@ const {
   showFriendshipError,
   showFriendshipEstablished,
   showRequestOutcome,
+  showPlayerBlocked,
   showQuietConfirmation,
 } = useFriendshipFeedback();
 
@@ -214,6 +216,38 @@ async function confirmRemoval() {
   }
 }
 
+// Bloquer depuis une demande reçue ; débloquer est immédiat, l'inverse se
+// refait en deux appuis.
+const playerPendingBlock = ref<FriendshipEntry | null>(null);
+const isBlockModalOpen = ref(false);
+
+function askBlock(player: FriendshipEntry) {
+  playerPendingBlock.value = player;
+  isBlockModalOpen.value = true;
+}
+
+async function confirmBlock() {
+  const player = playerPendingBlock.value;
+  if (player === null || isActionPending(player.userId)) return;
+  try {
+    await friendshipStore.blockPlayer(player);
+    isBlockModalOpen.value = false;
+    playerPendingBlock.value = null;
+    showPlayerBlocked();
+  } catch (error) {
+    showFriendshipError(error, "block");
+  }
+}
+
+async function unblock(player: FriendshipEntry) {
+  try {
+    await friendshipStore.unblockPlayer(player.userId);
+    showQuietConfirmation();
+  } catch (error) {
+    showFriendshipError(error, "unblock");
+  }
+}
+
 // --- Navigation vers un profil : la flèche du profil ramènera ici ---
 
 const { rememberOrigin } = useBackOrigin();
@@ -369,6 +403,12 @@ const STATUS_MENTION_CLASS = "font-sans text-xs text-(--pk-subtle)";
             >
               Vous a envoyé une demande
             </p>
+            <p
+              v-else-if="searchOutcome === 'blocked'"
+              :class="STATUS_MENTION_CLASS"
+            >
+              Vous avez bloqué ce joueur
+            </p>
           </div>
           <UButton
             v-if="searchOutcome === 'none'"
@@ -397,6 +437,16 @@ const STATUS_MENTION_CLASS = "font-sans text-xs text-(--pk-subtle)";
             @click="cancelSentRequest(searchResult)"
           >
             Annuler
+          </UButton>
+          <UButton
+            v-else-if="searchOutcome === 'blocked'"
+            variant="ghost"
+            color="neutral"
+            :loading="isActionPending(searchResult.userId, 'unblock')"
+            class="h-11 shrink-0 font-disp text-[11.5px] font-extrabold tracking-[0.03em] uppercase"
+            @click="unblock(searchResult)"
+          >
+            Débloquer
           </UButton>
         </div>
       </form>
@@ -450,6 +500,7 @@ const STATUS_MENTION_CLASS = "font-sans text-xs text-(--pk-subtle)";
           v-for="request in friendshipBundle.received"
           :key="request.userId"
           :class="PERSON_ROW_CLASS"
+          class="flex-wrap"
         >
           <BouleAvatar tone="horizon" :size="40">
             <span class="text-(--pk-navy)">
@@ -463,12 +514,21 @@ const STATUS_MENTION_CLASS = "font-sans text-xs text-(--pk-subtle)";
           >
             {{ request.displayName }}
           </NuxtLink>
-          <div class="flex shrink-0 gap-1.5">
+          <UButton
+            variant="ghost"
+            color="neutral"
+            :disabled="isActionPending(request.userId)"
+            class="h-11 shrink-0 font-disp text-[11.5px] font-extrabold tracking-[0.03em] uppercase"
+            @click="askBlock(request)"
+          >
+            Bloquer
+          </UButton>
+          <div class="grid w-full grid-cols-2 gap-1.5">
             <UButton
               color="primary"
               :loading="isActionPending(request.userId, 'accept')"
               :disabled="isActionPending(request.userId)"
-              class="h-11 rounded-[12px] px-3.5 font-disp text-[11.5px] font-extrabold tracking-[0.03em] uppercase text-(--pk-cream)"
+              class="h-11 justify-center rounded-[12px] px-3.5 font-disp text-[11.5px] font-extrabold tracking-[0.03em] uppercase text-(--pk-cream)"
               @click="acceptRequest(request)"
             >
               Accepter
@@ -478,7 +538,7 @@ const STATUS_MENTION_CLASS = "font-sans text-xs text-(--pk-subtle)";
               color="neutral"
               :loading="isActionPending(request.userId, 'refuse')"
               :disabled="isActionPending(request.userId)"
-              class="h-11 font-disp text-[11.5px] font-extrabold tracking-[0.03em] uppercase"
+              class="h-11 justify-center font-disp text-[11.5px] font-extrabold tracking-[0.03em] uppercase"
               @click="refuseRequest(request)"
             >
               Refuser
@@ -532,6 +592,38 @@ const STATUS_MENTION_CLASS = "font-sans text-xs text-(--pk-subtle)";
       >
         Aucune demande envoyée.
       </p>
+
+      <section v-if="friendshipBundle.blocked.length > 0" class="space-y-2.5 pt-3">
+        <h2
+          class="font-disp text-[10px] font-extrabold tracking-widest uppercase text-(--pk-muted)"
+        >
+          Joueurs bloqués
+        </h2>
+        <ul class="space-y-2.5">
+          <li
+            v-for="player in friendshipBundle.blocked"
+            :key="player.userId"
+            :class="PERSON_ROW_CLASS"
+          >
+            <NuxtLink
+              :to="`/profile/${player.userId}`"
+              :class="PERSON_NAME_CLASS"
+              @click="rememberFriendsOrigin($event, player.userId)"
+            >
+              {{ player.displayName }}
+            </NuxtLink>
+            <UButton
+              variant="ghost"
+              color="neutral"
+              :loading="isActionPending(player.userId, 'unblock')"
+              class="h-11 shrink-0 font-disp text-[11.5px] font-extrabold tracking-[0.03em] uppercase"
+              @click="unblock(player)"
+            >
+              Débloquer
+            </UButton>
+          </li>
+        </ul>
+      </section>
     </template>
 
     <FriendRemoveConfirmModal
@@ -539,6 +631,13 @@ const STATUS_MENTION_CLASS = "font-sans text-xs text-(--pk-subtle)";
       :friend-display-name="friendPendingRemoval?.displayName ?? ''"
       :is-submitting="friendPendingRemoval !== null && isActionPending(friendPendingRemoval.userId, 'remove')"
       @confirmed="confirmRemoval"
+    />
+
+    <PlayerBlockConfirmModal
+      v-model:open="isBlockModalOpen"
+      :player-display-name="playerPendingBlock?.displayName ?? ''"
+      :is-submitting="playerPendingBlock !== null && isActionPending(playerPendingBlock.userId, 'block')"
+      @confirmed="confirmBlock"
     />
   </div>
 </template>

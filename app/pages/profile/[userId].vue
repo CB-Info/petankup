@@ -108,6 +108,7 @@ const {
   showFriendshipError,
   showFriendshipEstablished,
   showRequestOutcome,
+  showPlayerBlocked,
   showQuietConfirmation,
 } = useFriendshipFeedback();
 const toast = useToast();
@@ -195,6 +196,29 @@ async function confirmRemovalFromProfile() {
     void refreshProfile();
   } catch (error) {
     showFriendshipError(error, "remove");
+  }
+}
+
+const isBlockModalOpen = ref(false);
+
+// Bloquer retire l'amitié, donc l'accès à un profil privé : la page se relit.
+async function confirmBlockFromProfile(displayName: string) {
+  try {
+    await friendshipStore.blockPlayer({ userId: userId.value, displayName });
+    isBlockModalOpen.value = false;
+    showPlayerBlocked();
+    void refreshProfile();
+  } catch (error) {
+    showFriendshipError(error, "block");
+  }
+}
+
+async function unblockFromProfile() {
+  try {
+    await friendshipStore.unblockPlayer(userId.value);
+    showQuietConfirmation();
+  } catch (error) {
+    showFriendshipError(error, "unblock");
   }
 }
 
@@ -590,6 +614,34 @@ useHead({
           >
             Envoyer une demande
           </UButton>
+
+          <div
+            v-else-if="friendshipStatus === 'blocked'"
+            class="flex items-center gap-2.5"
+          >
+            <span class="font-sans text-sm text-(--pk-subtle)">Vous avez bloqué ce joueur</span>
+            <UButton
+              variant="ghost"
+              color="neutral"
+              :loading="isActionPending(userId, 'unblock')"
+              class="h-11 font-disp text-[11.5px] font-extrabold tracking-[0.03em] uppercase"
+              @click="unblockFromProfile"
+            >
+              Débloquer
+            </UButton>
+          </div>
+
+          <UButton
+            v-if="friendshipStatus !== 'blocked'"
+            variant="ghost"
+            color="neutral"
+            icon="i-lucide-ban"
+            :disabled="isActionPending(userId)"
+            class="h-11 font-disp text-[11.5px] font-extrabold tracking-[0.03em] uppercase"
+            @click="isBlockModalOpen = true"
+          >
+            Bloquer
+          </UButton>
         </template>
       </div>
 
@@ -706,6 +758,13 @@ useHead({
         :friend-display-name="profile.displayName"
         :is-submitting="isActionPending(userId, 'remove')"
         @confirmed="confirmRemovalFromProfile"
+      />
+
+      <PlayerBlockConfirmModal
+        v-model:open="isBlockModalOpen"
+        :player-display-name="profile.displayName"
+        :is-submitting="isActionPending(userId, 'block')"
+        @confirmed="confirmBlockFromProfile(profile.displayName)"
       />
     </div>
   </div>

@@ -18,6 +18,8 @@ const ALL_CODES: FreeMatchErrorCode[] = [
   'invalid_score',
   'invalid_played_on',
   'player_user_not_found',
+  'player_blocked',
+  'player_unavailable',
   'unknown',
 ]
 

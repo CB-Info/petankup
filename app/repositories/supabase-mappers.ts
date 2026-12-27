@@ -707,6 +707,7 @@ export interface RawFriendshipsJson {
   friends: RawFriendshipEntryJson[]
   received: RawFriendshipEntryJson[]
   sent: RawFriendshipEntryJson[]
+  blocked: RawFriendshipEntryJson[]
 }
 
 export function mapFriendshipEntryJsonToDomain(raw: RawFriendshipEntryJson): FriendshipEntry {
@@ -716,8 +717,8 @@ export function mapFriendshipEntryJsonToDomain(raw: RawFriendshipEntryJson): Fri
   }
 }
 
-// PAS de retri : l'ordre est garanti par la RPC (amis par pseudo insensible
-// à la casse, demandes de la plus récente à la plus ancienne) — même règle
+// PAS de retri : l'ordre est garanti par la RPC (amis et joueurs
+// bloqués par pseudo insensible à la casse, demandes de la plus récente à la plus ancienne) — même règle
 // que results/free_matches du bundle de profil. Le coalesce('[]') côté SQL
 // garantit des tableaux jamais nuls.
 export function mapFriendshipsJsonToDomain(raw: RawFriendshipsJson): FriendshipBundle {
@@ -725,5 +726,6 @@ export function mapFriendshipsJsonToDomain(raw: RawFriendshipsJson): FriendshipB
     friends: raw.friends.map(mapFriendshipEntryJsonToDomain),
     received: raw.received.map(mapFriendshipEntryJsonToDomain),
     sent: raw.sent.map(mapFriendshipEntryJsonToDomain),
+    blocked: raw.blocked.map(mapFriendshipEntryJsonToDomain),
   }
 }
