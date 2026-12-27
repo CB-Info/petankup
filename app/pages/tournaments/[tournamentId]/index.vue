@@ -682,17 +682,38 @@ const leaveMenuItem: HeaderMenuItem = {
   onSelect: askLeaveConfirmation,
 };
 
-// Menu « ⋯ » : les actions de l'organisateur, et le retrait pour un joueur. On
-// ne pousse que les actions possibles.
+const { report } = useReport();
+
+function reportTournament() {
+  if (currentTournament.value === null) return;
+  report({
+    label: `Tournoi « ${currentTournament.value.name} »`,
+    url: buildTournamentShareLink(window.location.origin, tournamentId.value),
+  });
+}
+
+const reportMenuItem: HeaderMenuItem = {
+  label: "Signaler",
+  icon: "i-lucide-flag",
+  onSelect: reportTournament,
+};
+
+// Menu « ⋯ » : les actions de l'organisateur, le retrait pour un joueur, et le
+// signalement d'un tournoi public par toute autre personne, même sans compte.
+// On ne pousse que les actions possibles.
 function buildHeaderMenuItems(): HeaderMenuItem[] {
   const tournament = currentTournament.value;
   if (!tournament) return [];
   const leaveMenuItems = currentUserIsInCurrentTournament.value
     ? [leaveMenuItem]
     : [];
-  if (!isOwner.value) return leaveMenuItems;
-
   const tournamentIsPublic = tournament.visibility === "public";
+  if (!isOwner.value) {
+    return tournamentIsPublic
+      ? [...leaveMenuItems, reportMenuItem]
+      : leaveMenuItems;
+  }
+
   const menuItems: HeaderMenuItem[] = [
     {
       label: "Modifier les infos",
