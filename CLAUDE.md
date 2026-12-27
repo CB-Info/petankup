@@ -343,6 +343,8 @@ base restent le filet, jamais la première ligne :
     veulent pas créer de compte), pas une feature de transition.
 - Un joueur lié à un compte ne peut pas être dans deux équipes du même
   tournoi (verrouillé en base par un index unique partiel).
+- Ajout et suppression en brouillon seulement. Le nom et les joueurs se
+  corrigent jusqu'à la fin du tournoi ; terminé, il faut d'abord le rouvrir.
 
 ### Classement (ordre de tri pour départage)
 

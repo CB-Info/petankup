@@ -19,19 +19,19 @@ export type CarteEquipePlayer = {
 // Deux états d'actions DISTINCTS (ne pas fusionner) :
 // - `showActions: false` → boutons masqués (l'utilisateur n'a pas le droit,
 //   ex. non-owner) ;
-// - `actionsDisabled: true` → boutons visibles mais désactivés (le droit
-//   existe mais l'état le bloque, ex. tournoi verrouillé).
+// - `deleteDisabled: true` → suppression visible mais désactivée (tournoi
+//   lancé : une équipe se corrige encore, elle ne se supprime plus).
 
 withDefaults(
   defineProps<{
     name: string;
     players: CarteEquipePlayer[];
     showActions?: boolean;
-    actionsDisabled?: boolean;
+    deleteDisabled?: boolean;
   }>(),
   {
     showActions: true,
-    actionsDisabled: false,
+    deleteDisabled: false,
   },
 );
 
@@ -80,7 +80,6 @@ const emit = defineEmits<{
           color="neutral"
           variant="ghost"
           square
-          :disabled="actionsDisabled"
           :aria-label="`Modifier l'équipe ${name}`"
           class="size-9 justify-center rounded-[10px] border border-(--pk-line) bg-(--pk-page) text-(--pk-subtle)"
           :ui="{ leadingIcon: 'size-3.75' }"
@@ -91,7 +90,7 @@ const emit = defineEmits<{
           color="error"
           variant="soft"
           square
-          :disabled="actionsDisabled"
+          :disabled="deleteDisabled"
           :aria-label="`Supprimer l'équipe ${name}`"
           class="size-9 justify-center rounded-[10px] bg-error-100"
           :ui="{ leadingIcon: 'size-3.75' }"
