@@ -201,6 +201,15 @@ async function confirmRemovalFromProfile() {
 
 const isBlockModalOpen = ref(false);
 
+const { report } = useReport();
+
+function reportProfile(displayName: string) {
+  report({
+    label: `Joueur « ${displayName} »`,
+    url: new URL(`/profile/${userId.value}`, window.location.origin).href,
+  });
+}
+
 // Bloquer retire l'amitié, donc l'accès à un profil privé : la page se relit.
 async function confirmBlockFromProfile(displayName: string) {
   try {
@@ -643,6 +652,17 @@ useHead({
             Bloquer
           </UButton>
         </template>
+
+        <UButton
+          v-if="!isSelfProfile"
+          variant="ghost"
+          color="neutral"
+          icon="i-lucide-flag"
+          class="h-11 font-disp text-[11.5px] font-extrabold tracking-[0.03em] uppercase"
+          @click="reportProfile(profile.displayName)"
+        >
+          Signaler
+        </UButton>
       </div>
 
       <!-- Profil masqué (A2/C4) : la base n'a renvoyé que le pseudo. Une

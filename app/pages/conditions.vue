@@ -61,7 +61,9 @@ useHead({ title: "Conditions d’utilisation — Pétankup" });
 
     <h2>Signaler un problème</h2>
     <p>
-      Écrivez à <a :href="`mailto:${CONTACT_EMAIL}`">{{ CONTACT_EMAIL }}</a> pour
+      Le lien «&nbsp;Signaler&nbsp;», sur un profil ou un tournoi public, et
+      l’adresse
+      <a :href="`mailto:${CONTACT_EMAIL}`">{{ CONTACT_EMAIL }}</a> servent à
       signaler un contenu ou un comportement. Un contenu contraire à ces
       conditions peut être modifié ou supprimé, et un compte peut être fermé. La
       personne concernée en reçoit la raison quand il est possible de la joindre,
