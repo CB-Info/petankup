@@ -408,9 +408,20 @@ base restent le filet, jamais la première ligne :
   renvoyer le tournoi entier : depuis un écran périmé, l'ancien statut
   rouvrirait un tournoi Terminé.
 - Deux visibilités : `private` (par défaut : owner + membres invités)
-  ou `public` (visible de tous les utilisateurs authentifiés).
-  Modifiable à tout moment, y compris sur un tournoi terminé
-  (exception au gel).
+  ou `public` (visible de tous les utilisateurs authentifiés, et d'un
+  visiteur sans compte qui a son identifiant). Modifiable à tout moment,
+  y compris sur un tournoi terminé (exception au gel).
+- **Visiteur sans compte** (migration `20261227150000_live_tournament`) : il
+  lit un tournoi public par la RPC `get_public_tournament`, réservée au rôle
+  `anon`. Elle ne rend ni les joueurs, ni l'organisateur. Le rôle `anon` n'a
+  aucune règle de lecture sur les tables : ne pas en ajouter, il pourrait
+  alors lister tous les tournois publics.
+- **Suivi en direct** (même migration) : tout changement d'un tournoi, de ses
+  équipes ou de ses matchs envoie l'événement `tournament_changed` sur le canal
+  Realtime privé `tournament:<id>`, une fois par transaction. Le signal ne porte
+  aucune donnée : l'écran relit le tournoi avec ses propres droits. L'écoute suit
+  la même règle que la lecture. Une table qui change ce qu'affiche un tournoi
+  doit avoir son trigger d'annonce.
 - Les memberships (joueurs invités sur un tournoi privé) sont gérés
   par invitation par pseudo.
 
