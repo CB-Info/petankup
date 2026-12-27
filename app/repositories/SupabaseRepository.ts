@@ -644,6 +644,16 @@ export class SupabaseRepository implements TournamentRepository {
     SupabaseRepository.requireOneRowAffected(count, 'update_refused')
   }
 
+  async confirmMyProfile(displayName: string, visibility: ProfileVisibility): Promise<void> {
+    const { error } = await this.client.rpc('confirm_my_profile', {
+      p_display_name: displayName,
+      p_visibility: visibility,
+    })
+    if (error === null) return
+    if (error.message === 'display_name_taken') throw new ProfileError('display_name_taken')
+    throw new Error(error.message)
+  }
+
   async getUserProfile(userId: string, viewpoint: ProfileViewpoint): Promise<UserProfileBundle> {
     // Le booléen est toujours envoyé explicitement (jamais omis) : le
     // point de vue fait partie du contrat de l'appel.

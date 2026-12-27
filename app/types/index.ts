@@ -222,6 +222,9 @@ export type ProfileVisibility = "private" | "public";
 export interface MyProfile {
   profile: Profile;
   visibility: ProfileVisibility;
+  // Faux tant que le joueur n'a pas choisi son pseudo et ce réglage : l'écran
+  // de première connexion les lui demande.
+  isConfirmed: boolean;
 }
 
 // Point de vue demandé à la base pour composer un bundle de profil : le

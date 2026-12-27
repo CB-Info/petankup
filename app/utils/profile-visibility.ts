@@ -1,5 +1,24 @@
 import type { ProfileVisibility } from '../types'
 
+// Les deux cartes du réglage, à la première connexion et sur la page de compte.
+// La copie nomme le CONTENU, pas la page : la page reste ouverte à tous (le
+// pseudo est toujours visible), ce sont les statistiques et le journal qui se
+// protègent.
+export const PROFILE_VISIBILITY_OPTIONS = [
+  {
+    value: 'public',
+    label: 'Public',
+    description: 'Statistiques et journal visibles par tous',
+    icon: 'i-lucide-globe',
+  },
+  {
+    value: 'private',
+    label: 'Privé',
+    description: 'Statistiques et journal réservés à vos amis',
+    icon: 'i-lucide-lock',
+  },
+]
+
 // Garde-type unique du réglage de confidentialité. Sert là où une valeur
 // arrive non typée : le payload `string | undefined` du sélecteur en cartes
 // (CarteSelection expose un modèle string), un paramètre de route, etc.

@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { createRepository } from '../repositories'
 import type { TournamentRepository } from '../repositories'
 import type { Database } from '../types/database.types'
@@ -43,6 +43,15 @@ export const useProfileStore = defineStore('profile', () => {
   // n'entre jamais dans currentProfile ni dans profileById — un Profile ne
   // porte jamais le réglage. Null tant que non chargé ; reset au logout.
   const currentProfileVisibility = ref<ProfileVisibility | null>(null)
+
+  // Null tant que non chargé ; reset au logout.
+  const currentProfileIsConfirmed = ref<boolean | null>(null)
+
+  // Vrai seulement quand la base l'a dit : un chargement en cours ou en échec
+  // ne doit pas fermer l'application derrière l'écran de première connexion.
+  const profileNeedsConfirmation = computed<boolean>(
+    () => currentProfileIsConfirmed.value === false,
+  )
 
   // True dès qu'un loadCurrentProfile a terminé (succès OU échec)
   // pour la session courante. Permet à la UI (C.3) de distinguer
@@ -154,6 +163,7 @@ export const useProfileStore = defineStore('profile', () => {
       currentProfile.value = myProfile.profile
       profileById.value[myProfile.profile.id] = myProfile.profile
       currentProfileVisibility.value = myProfile.visibility
+      currentProfileIsConfirmed.value = myProfile.isConfirmed
       lastLoadCurrentProfileError.value = null
     }
     catch (error) {
@@ -235,6 +245,26 @@ export const useProfileStore = defineStore('profile', () => {
     if (identityStore.currentUserId === userId) {
       currentProfileVisibility.value = visibility
     }
+  }
+
+  // Première connexion : le joueur choisit son pseudo et sa visibilité. THROW
+  // en cas d'erreur, l'écran l'affiche. Même garde anti-écriture tardive que
+  // updateMyProfile.
+  async function confirmMyProfile(
+    displayName: string,
+    visibility: ProfileVisibility,
+  ): Promise<void> {
+    const userId = identityStore.requireAuthenticatedUserId()
+    await repository.confirmMyProfile(displayName, visibility)
+    if (identityStore.currentUserId !== userId) return
+
+    if (currentProfile.value !== null) {
+      const confirmedProfile: Profile = { ...currentProfile.value, displayName }
+      currentProfile.value = confirmedProfile
+      profileById.value[userId] = confirmedProfile
+    }
+    currentProfileVisibility.value = visibility
+    currentProfileIsConfirmed.value = true
   }
 
   // Recherche le compte portant EXACTEMENT ce pseudo (RPC
@@ -348,6 +378,7 @@ export const useProfileStore = defineStore('profile', () => {
         profileById.value = {}
         currentProfile.value = null
         currentProfileVisibility.value = null
+        currentProfileIsConfirmed.value = null
         hasFetchedCurrentProfile.value = false
         lastLoadCurrentProfileError.value = null
         ++lastLoadProfileBundleRequestId
@@ -363,6 +394,7 @@ export const useProfileStore = defineStore('profile', () => {
     profileById,
     currentProfile,
     currentProfileVisibility,
+    profileNeedsConfirmation,
     hasFetchedCurrentProfile,
     lastLoadCurrentProfileError,
     currentProfileBundle,
@@ -373,6 +405,7 @@ export const useProfileStore = defineStore('profile', () => {
     loadProfilesByIds,
     updateMyProfile,
     updateMyProfileVisibility,
+    confirmMyProfile,
     findAccountByDisplayName,
     loadUserProfile,
     refreshUserProfile,

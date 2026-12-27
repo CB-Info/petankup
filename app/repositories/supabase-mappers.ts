@@ -420,12 +420,16 @@ export function mapProfileRowToDomain(row: ProfileIdentityRow): Profile {
 // ordinaire, 4 colonnes) et le réglage — pour que visibility ne se glisse
 // jamais dans un Profile, donc jamais dans le cache des profils.
 
-type MyProfileRow = Database['public']['Functions']['get_my_profile']['Returns'][number]
+// `returns table` : le générateur type toute colonne non nulle, alors que
+// confirmed_at est vide tant que le joueur n'a rien confirmé.
+type GeneratedMyProfileRow = Database['public']['Functions']['get_my_profile']['Returns'][number]
+export type MyProfileRow = Omit<GeneratedMyProfileRow, 'confirmed_at'> & { confirmed_at: string | null }
 
 export function mapMyProfileRowToDomain(row: MyProfileRow): MyProfile {
   return {
     profile: mapProfileRowToDomain(row),
     visibility: row.visibility,
+    isConfirmed: row.confirmed_at !== null,
   }
 }
 

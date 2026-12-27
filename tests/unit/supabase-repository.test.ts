@@ -1237,7 +1237,7 @@ function makeProfileRow(overrides: Partial<{ id: string, display_name: string }>
 describe('SupabaseRepository — getMyProfile', () => {
   it('calls rpc(get_my_profile) without arguments and splits the row into profile + visibility', async () => {
     const { repo, rpc } = makeRepoWithRpcResult({
-      data: [{ ...makeProfileRow(), visibility: 'private' }],
+      data: [{ ...makeProfileRow(), visibility: 'private', confirmed_at: null }],
       error: null,
     })
 
@@ -1247,6 +1247,7 @@ describe('SupabaseRepository — getMyProfile', () => {
     expect(myProfile).toEqual({
       profile: { id: OWNER_ID, displayName: 'Alice', createdAt: NOW, updatedAt: NOW },
       visibility: 'private',
+      isConfirmed: false,
     })
   })
 
@@ -1269,6 +1270,39 @@ describe('SupabaseRepository — getMyProfile', () => {
     })
 
     await expect(repo.getMyProfile()).rejects.toThrow('not_authenticated')
+  })
+})
+
+describe('SupabaseRepository — confirmMyProfile', () => {
+  it('sends the display name and the visibility together', async () => {
+    const { repo, rpc } = makeRepoWithRpcResult({ data: null, error: null })
+
+    await repo.confirmMyProfile('Alice', 'private')
+
+    expect(rpc).toHaveBeenCalledWith('confirm_my_profile', {
+      p_display_name: 'Alice',
+      p_visibility: 'private',
+    })
+  })
+
+  it('throws a typed ProfileError when the display name is taken', async () => {
+    const { repo } = makeRepoWithRpcResult({
+      data: null,
+      error: { message: 'display_name_taken' },
+    })
+
+    const refusal = repo.confirmMyProfile('Alice', 'private')
+    await expect(refusal).rejects.toBeInstanceOf(ProfileError)
+    await expect(refusal).rejects.toMatchObject({ code: 'display_name_taken' })
+  })
+
+  it('relays any other error as a plain Error', async () => {
+    const { repo } = makeRepoWithRpcResult({
+      data: null,
+      error: { message: 'connection reset by peer' },
+    })
+
+    await expect(repo.confirmMyProfile('Alice', 'private')).rejects.toThrow('connection reset by peer')
   })
 })
 

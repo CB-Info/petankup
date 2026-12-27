@@ -23,11 +23,7 @@
 // Header (mode interne) déclaré via useAppHeader, rendu une fois par le
 // layout. La déconnexion vit ici (bouton « Se déconnecter ») : le layout n'a
 // plus de header legacy ni d'icône logout, donc /account en est l'unique point.
-import {
-  ProfileError,
-  type ProfileErrorCode,
-  type ProfileVisibility,
-} from "../types";
+import { ProfileError, type ProfileVisibility } from "../types";
 
 const profileStore = useProfileStore();
 const { currentProfile, currentProfileVisibility, hasFetchedCurrentProfile } =
@@ -99,16 +95,6 @@ const isSubmitting = ref(false);
 // à chaque soumission pour ne pas garder une erreur déjà corrigée.
 const displayNameError = ref<string | null>(null);
 
-// Switch exhaustif sans default : TypeScript signalera tout code ajouté à
-// ProfileErrorCode qui ne serait pas mappé ici (miroir de
-// inviteErrorMessage dans TournamentMembersModal).
-function profileErrorMessage(code: ProfileErrorCode): string {
-  switch (code) {
-    case "display_name_taken":
-      return "Ce pseudo est déjà utilisé. Choisissez-en un autre.";
-  }
-}
-
 // Rien à enregistrer si le pseudo est vide après trim, ou identique au
 // pseudo courant — on désactive le submit dans ces cas.
 const canSubmit = computed(() => {
@@ -156,23 +142,6 @@ async function onSubmit() {
 //     ignore ce cas (règle pure visibilityChangeToConfirm, testée) — sans
 //     ce garde, retaper « Public » ouvrirait « Rendre mon profil privé ? »,
 //     le seul geste de l'écran qui ne doit jamais partir par accident.
-// La copie des cartes nomme le CONTENU, pas la page : la page reste ouverte
-// à tous (le pseudo est toujours visible), ce sont les statistiques et le
-// journal qui se protègent.
-const PROFILE_VISIBILITY_OPTIONS = [
-  {
-    value: "public",
-    label: "Public",
-    description: "Statistiques et journal visibles par tous",
-    icon: "i-lucide-globe",
-  },
-  {
-    value: "private",
-    label: "Privé",
-    description: "Statistiques et journal réservés à vos amis",
-    icon: "i-lucide-lock",
-  },
-];
 
 // La cible de la bascule en attente de confirmation — la carte tapée. Null
 // tant qu'aucune carte n'a été tapée : la modale n'est pas montée avant.

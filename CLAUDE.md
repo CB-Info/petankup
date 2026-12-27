@@ -129,7 +129,7 @@ Contrôles **identitaires à état** (pastilles navy translucides, onglets actif
 
 ### Composants Direction C (design system maison)
 
-`AppHeader`, `BouleAvatar` (+ util `medalTone`), `StatutBadge`, `CarteTournoi`, `CarteEquipe`, `ScoreboardEquipe`, `LigneClassement` (+ `LigneClassementEntete`), `CarteSelection`, `GoogleLogo`. **Audit Nuxt UI obligatoire avant tout nouveau composant maison.**
+`AppHeader`, `BouleAvatar` (+ util `medalTone`), `StatutBadge`, `CarteTournoi`, `CarteEquipe`, `ScoreboardEquipe`, `LigneClassement` (+ `LigneClassementEntete`), `CarteSelection`, `GoogleLogo`, `PremiereConnexion`. **Audit Nuxt UI obligatoire avant tout nouveau composant maison.**
 
 ### Règles de couleur transverses
 
@@ -499,6 +499,10 @@ base restent le filet, jamais la première ligne :
   ni RPC de l'application ne la recopie ou ne la rend.
 - `confirm_my_profile` enregistre en une fois le pseudo et la visibilité choisis,
   et date ce choix (`confirmed_at`, vide tant que le joueur n'a rien confirmé).
+- **Première connexion** : tant que `confirmed_at` est vide, le layout par défaut
+  affiche `PremiereConnexion` à la place de la page, à la même adresse (pas de
+  redirection). « Privé » y est toujours coché, comptes déjà publics compris. Un
+  profil qui ne se charge pas laisse passer.
 - Son propre réglage ne se lit que par la RPC `get_my_profile` (la
   colonne `visibility` est masquée de toute lecture directe, y compris en
   `RETURNING` : l'écriture se fait sans relecture, avec le compte de
