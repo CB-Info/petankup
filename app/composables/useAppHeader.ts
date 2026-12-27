@@ -11,11 +11,13 @@ import type {
 
 // Action navy pill du slot #actions (page tournoi). Données pures : la page
 // fournit, le layout rend. `id` = clé stable de rendu (l'aria du toggle de
-// visibilité change selon l'état, donc on ne peut pas keyer dessus).
+// visibilité change selon l'état, donc on ne peut pas keyer dessus). `label` :
+// texte affiché à la place de l'icône.
 export interface HeaderAction {
   id: string;
   icon: string;
   ariaLabel: string;
+  label?: string;
   onClick: () => void;
 }
 

@@ -12,6 +12,7 @@ import type {
   ProfileViewpoint,
   ProfileVisibility,
   Pool,
+  TournamentContent,
   Team,
   Tournament,
   TournamentDetailsChange,
@@ -48,6 +49,7 @@ import {
   mapMyProfileRowToDomain,
   mapPoolTeamRowsToDomain,
   mapProfileRowToDomain,
+  mapPublicTournamentJsonToDomain,
   mapTeamRowToDomain,
   mapTournamentDetailsToUpdate,
   mapTournamentDomainToInsert,
@@ -56,6 +58,7 @@ import {
   mapFriendshipsJsonToDomain,
   mapUserProfileBundleJsonToDomain,
   type RawFriendshipsJson,
+  type RawPublicTournamentJson,
   type RawUserProfileBundleJson,
 } from './supabase-mappers'
 
@@ -144,6 +147,16 @@ export class SupabaseRepository implements TournamentRepository {
       .maybeSingle()
     if (error !== null) throw new Error(error.message)
     return data === null ? undefined : mapTournamentRowToDomain(data)
+  }
+
+  async getPublicTournament(id: string): Promise<TournamentContent | undefined> {
+    const { data, error } = await this.client.rpc('get_public_tournament', {
+      p_tournament_id: id,
+    })
+    if (error !== null) throw new Error(error.message)
+    return data === null
+      ? undefined
+      : mapPublicTournamentJsonToDomain(data as unknown as RawPublicTournamentJson)
   }
 
   // Le client rend le canal en cours de fermeture si on redemande le même

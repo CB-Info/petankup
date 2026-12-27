@@ -74,10 +74,10 @@ function resetStateFromProps() {
 // Hydrate les pseudos de l'owner + des invités à l'ouverture, pour que le
 // sélecteur affiche les pseudos live. Idempotent + fire-and-forget.
 function hydrateMemberProfiles() {
-  const tournament = currentTournament.value
-  if (tournament === null) return
+  const ownerId = currentTournament.value?.ownerId
+  if (ownerId === undefined) return
   const ids = [
-    tournament.ownerId,
+    ownerId,
     ...currentTournamentMembers.value.map(member => member.userId),
   ]
   void profileStore.loadProfilesByIds(ids)
@@ -97,10 +97,10 @@ watch(
 // Options de base du sélecteur (owner + invités, avec grisage des engagements
 // dans d'autres équipes). Recalculées quand membres / profils / équipes changent.
 const baseOptions = computed(() => {
-  const tournament = currentTournament.value
-  if (tournament === null) return []
+  const ownerId = currentTournament.value?.ownerId
+  if (ownerId === undefined) return []
   return computeAvailablePlayerOptions({
-    ownerId: tournament.ownerId,
+    ownerId,
     members: currentTournamentMembers.value,
     profileById: profileById.value,
     teams: teams.value,

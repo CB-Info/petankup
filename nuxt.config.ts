@@ -33,10 +33,14 @@ export default defineNuxtConfig({
     // Mais createClient sans override force flowType: 'implicit' → on
     // override explicitement pour conserver PKCE.
     //
-    // `redirect` et `redirectOptions.exclude` sont laissées implicites :
-    // leurs defaults (true, []) conviennent. `login` et `callback` gardent
-    // leurs valeurs par défaut, mais le typage du module les exige dès
-    // qu'on précise `redirectOptions`.
+    // `redirect` est laissée implicite : son défaut (true) convient. `login` et
+    // `callback` gardent leurs valeurs par défaut, mais le typage du module les
+    // exige dès qu'on précise `redirectOptions`.
+    //
+    // exclude : la page d'un tournoi et son podium s'ouvrent sans compte (la
+    // base ne rend que les tournois publics). Le module lit ce texte comme une
+    // expression régulière ; elle demande un identifiant, pour que
+    // /tournaments/new et /tournaments/{id}/edit restent réservés aux connectés.
     //
     // saveRedirectToCookie : quand un visiteur non connecté ouvre une page,
     // le module retient son adresse avant de l'envoyer sur /login. Les pages
@@ -46,6 +50,7 @@ export default defineNuxtConfig({
       login: "/login",
       callback: "/confirm",
       saveRedirectToCookie: true,
+      exclude: ["/tournaments/[0-9a-fA-F-]{36}(/results)?/?"],
     },
     clientOptions: {
       auth: {

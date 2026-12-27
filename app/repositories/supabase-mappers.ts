@@ -15,6 +15,7 @@ import type {
   TeamPlayer,
   Teammate,
   Tournament,
+  TournamentContent,
   TournamentDetailsChange,
   TournamentMatch,
   BracketPlace,
@@ -31,6 +32,8 @@ import { sortFreeMatchPlayers } from '../utils/free-match'
 // place dans le repository ou le store, pas ici.
 
 type TournamentRow = Database['public']['Tables']['tournaments']['Row']
+// Colonnes rendues à un visiteur sans compte.
+type TournamentRowWithoutOwner = Omit<TournamentRow, 'owner_id' | 'completed_at'>
 type TournamentInsert = Database['public']['Tables']['tournaments']['Insert']
 type TournamentUpdate = Database['public']['Tables']['tournaments']['Update']
 type TeamRow = Database['public']['Tables']['teams']['Row']
@@ -64,6 +67,12 @@ export type CreateFreeMatchRpcPayload
 // --- Tournament ---
 
 export function mapTournamentRowToDomain(row: TournamentRow): Tournament {
+  return { ...mapTournamentRowWithoutOwner(row), ownerId: row.owner_id }
+}
+
+function mapTournamentRowWithoutOwner(
+  row: TournamentRowWithoutOwner,
+): Omit<Tournament, 'ownerId'> {
   return {
     id: row.id,
     name: row.name,
@@ -74,7 +83,6 @@ export function mapTournamentRowToDomain(row: TournamentRow): Tournament {
     finalBracketSize: row.final_bracket_size ?? undefined,
     status: row.status,
     visibility: row.visibility,
-    ownerId: row.owner_id,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   }
@@ -136,6 +144,48 @@ export function mapTeamRowToDomain(row: TeamRowWithPlayers): Team {
     players: row.team_players.map(mapTeamPlayerRowToDomain),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
+  }
+}
+
+// --- Lecture sans compte ---
+
+// Réponse de la RPC get_public_tournament : les colonnes des tables, sans
+// organisateur, et des joueurs réduits à leur nom.
+export type RawPublicTournamentJson = {
+  tournament: TournamentRowWithoutOwner
+  teams: Array<TeamRow & { players: RawPublicPlayerJson[] }>
+  matches: MatchRow[]
+  pool_teams: PoolTeamRow[]
+}
+type RawPublicPlayerJson = Pick<TeamPlayerRow, 'id' | 'display_name'>
+
+export function mapPublicTournamentJsonToDomain(
+  json: RawPublicTournamentJson,
+): TournamentContent {
+  return {
+    tournament: mapTournamentRowWithoutOwner(json.tournament),
+    teams: json.teams.map(({ players, ...team }) =>
+      mapTeamRowToDomain({
+        ...team,
+        team_players: players.map(player => mapPublicPlayerToRow(player, team)),
+      }),
+    ),
+    matches: json.matches.map(mapMatchRowToDomain),
+    pools: mapPoolTeamRowsToDomain(json.pool_teams),
+  }
+}
+
+// La base ne dit pas si le joueur a un compte : sans user_id, son nom s'affiche
+// en texte simple, sans lien vers un profil que le visiteur ne peut pas ouvrir.
+function mapPublicPlayerToRow(player: RawPublicPlayerJson, team: TeamRow): TeamPlayerRow {
+  return {
+    id: player.id,
+    display_name: player.display_name,
+    user_id: null,
+    team_id: team.id,
+    tournament_id: team.tournament_id,
+    created_at: team.created_at,
+    updated_at: team.updated_at,
   }
 }
 

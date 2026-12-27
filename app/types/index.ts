@@ -24,6 +24,11 @@ export interface Tournament {
   updatedAt: string;
 }
 
+// Tournoi affiché. Pour un visiteur sans compte, la base ne dit pas qui
+// l'organise : ownerId est alors absent.
+export type DisplayedTournament = Omit<Tournament, "ownerId"> &
+  Partial<Pick<Tournament, "ownerId">>;
+
 // Ce que l'organisateur corrige après la création. `format` n'est présent que
 // pour en changer, ce qui n'est possible que sur un brouillon.
 export interface TournamentDetailsChange {
@@ -535,3 +540,11 @@ export class FriendshipError extends Error {
     this.name = "FriendshipError";
   }
 }
+
+// Un tournoi et tout ce que son écran affiche, lu en une fois.
+export type TournamentContent = {
+  tournament: DisplayedTournament;
+  teams: Team[];
+  matches: TournamentMatch[];
+  pools: Pool[];
+};

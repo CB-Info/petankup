@@ -2,7 +2,7 @@
 // Modifier les infos d'un tournoi : nom, date, lieu, description, et le format
 // tant que c'est un brouillon. La visibilité se change depuis le menu.
 import type { TournamentFormValues } from "../../../components/TournamentForm.vue";
-import type { Tournament } from "../../../types";
+import type { DisplayedTournament } from "../../../types";
 
 const route = useRoute();
 const tournamentStore = useTournamentStore();
@@ -53,7 +53,7 @@ const editableTournament = computed(() =>
 const isSubmitting = ref(false);
 
 async function saveDetails(
-  tournament: Tournament,
+  tournament: DisplayedTournament,
   values: TournamentFormValues,
 ) {
   if (isSubmitting.value) return;

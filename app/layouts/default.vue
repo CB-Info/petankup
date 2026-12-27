@@ -85,10 +85,14 @@ function handleReprendre() {
             :key="action.id"
             type="button"
             :aria-label="action.ariaLabel"
-            class="inline-flex size-8.5 items-center justify-center rounded-(--pk-r-sm) bg-(--pk-on-navy-10) text-(--pk-on-navy)"
+            class="inline-flex items-center justify-center rounded-(--pk-r-sm) bg-(--pk-on-navy-10) text-(--pk-on-navy)"
+            :class="action.label ? 'h-11 px-3.5' : 'size-8.5'"
             @click="action.onClick"
           >
-            <UIcon :name="action.icon" class="size-4.5" />
+            <span v-if="action.label" class="font-sans text-sm font-bold">
+              {{ action.label }}
+            </span>
+            <UIcon v-else :name="action.icon" class="size-4.5" />
           </button>
           <UDropdownMenu
             v-if="dropdownItems.length"
