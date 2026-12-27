@@ -218,6 +218,58 @@ async function onLogout() {
   }
 }
 
+// --- Suppression du compte ---
+
+const tournamentStore = useTournamentStore();
+const isDeleteModalOpen = ref(false);
+const isPreparingDeletion = ref(false);
+const isDeletingAccount = ref(false);
+const organizedTournaments = ref(NO_ORGANIZED_TOURNAMENTS);
+
+// La fenêtre nomme les tournois qui vont disparaître : la liste est relue, et
+// sans elle la fenêtre ne s'ouvre pas.
+async function openAccountDeletion() {
+  const userId = currentUserId.value;
+  if (userId === null || isPreparingDeletion.value) return;
+  isPreparingDeletion.value = true;
+  try {
+    await tournamentStore.loadTournaments();
+    organizedTournaments.value = sortOrganizedTournaments(
+      tournamentStore.tournaments,
+      userId,
+    );
+    isDeleteModalOpen.value = true;
+  } catch (error) {
+    showError(error);
+  } finally {
+    isPreparingDeletion.value = false;
+  }
+}
+
+async function confirmAccountDeletion() {
+  if (isDeletingAccount.value) return;
+  isDeletingAccount.value = true;
+  try {
+    await profileStore.deleteMyAccount();
+  } catch (error) {
+    showError(error);
+    isDeletingAccount.value = false;
+    return;
+  }
+
+  // Le compte n'existe plus, mais son jeton reste valide un moment. `local`
+  // retire la session de cet appareil avant tout appel réseau ; l'erreur
+  // éventuelle du serveur ne concerne qu'une session déjà effacée.
+  await client.auth.signOut({ scope: "local" });
+  isDeleteModalOpen.value = false;
+  toast.add({
+    title: "Votre compte est supprimé.",
+    color: "success",
+    icon: "i-lucide-check",
+  });
+  await navigateTo("/login");
+}
+
 const isRetrying = ref(false);
 
 async function retryLoadProfile() {
@@ -393,6 +445,25 @@ const FIELD_BASE_CLASS =
       >
         Se déconnecter
       </UButton>
+
+      <UButton
+        color="error"
+        variant="ghost"
+        block
+        :loading="isPreparingDeletion"
+        class="mt-8 h-11 font-sans text-sm"
+        @click="openAccountDeletion"
+      >
+        Supprimer mon compte
+      </UButton>
+
+      <AccountDeleteModal
+        v-model:open="isDeleteModalOpen"
+        :display-name="currentProfile.displayName"
+        :organized-tournaments="organizedTournaments"
+        :is-submitting="isDeletingAccount"
+        @confirmed="confirmAccountDeletion"
+      />
     </template>
   </div>
 </template>

@@ -163,6 +163,10 @@ export interface TournamentRepository {
   // Première connexion : enregistre ensemble le pseudo et la visibilité choisis
   // (RPC confirm_my_profile). ProfileError('display_name_taken') si pris.
   confirmMyProfile(displayName: string, visibility: ProfileVisibility): Promise<void>
+  // Supprime SON compte, sans retour possible (RPC delete_my_account). La base
+  // décide de ce qui part et de ce qui reste. Rappelée sur un compte déjà
+  // supprimé, elle ne lève pas.
+  deleteMyAccount(): Promise<void>
 
   // Récupère le bundle d'un profil (profil + stats agrégées + journal),
   // sous l'une de ses trois formes (kind : full / restricted / not_found).

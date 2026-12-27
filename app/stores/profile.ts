@@ -267,6 +267,14 @@ export const useProfileStore = defineStore('profile', () => {
     currentProfileIsConfirmed.value = true
   }
 
+  // Supprime le compte de l'utilisateur courant. THROW en cas d'erreur, l'écran
+  // l'affiche. Le jeton de connexion survit au compte : l'appelant doit
+  // déconnecter ensuite, ce qui vide tous les stores.
+  async function deleteMyAccount(): Promise<void> {
+    identityStore.requireAuthenticatedUserId()
+    await repository.deleteMyAccount()
+  }
+
   // Recherche le compte portant EXACTEMENT ce pseudo (RPC
   // find_account_by_display_name : égalité sur lower(trim), 0 ou 1 compte).
   // Retourne null si aucun compte ne le porte — cas nominal (joueur libre),
@@ -406,6 +414,7 @@ export const useProfileStore = defineStore('profile', () => {
     updateMyProfile,
     updateMyProfileVisibility,
     confirmMyProfile,
+    deleteMyAccount,
     findAccountByDisplayName,
     loadUserProfile,
     refreshUserProfile,

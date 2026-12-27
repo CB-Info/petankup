@@ -91,6 +91,7 @@ const UNCONFIGURED_REPOSITORY: TournamentRepository = {
   updateMyProfile: unconfigured('updateMyProfile'),
   updateMyProfileVisibility: unconfigured('updateMyProfileVisibility'),
   confirmMyProfile: unconfigured('confirmMyProfile'),
+  deleteMyAccount: unconfigured('deleteMyAccount'),
   getUserProfile: unconfigured('getUserProfile'),
 
   getFreeMatchById: unconfigured('getFreeMatchById'),

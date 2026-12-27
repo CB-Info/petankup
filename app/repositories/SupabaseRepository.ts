@@ -654,6 +654,11 @@ export class SupabaseRepository implements TournamentRepository {
     throw new Error(error.message)
   }
 
+  async deleteMyAccount(): Promise<void> {
+    const { error } = await this.client.rpc('delete_my_account')
+    if (error !== null) throw new Error(error.message)
+  }
+
   async getUserProfile(userId: string, viewpoint: ProfileViewpoint): Promise<UserProfileBundle> {
     // Le booléen est toujours envoyé explicitement (jamais omis) : le
     // point de vue fait partie du contrat de l'appel.
