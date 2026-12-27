@@ -84,7 +84,7 @@ function resetStateFromProps() {
 // sélecteur affiche les pseudos live. Idempotent + fire-and-forget.
 function hydrateMemberProfiles() {
   const ownerId = currentTournament.value?.ownerId
-  if (ownerId === undefined) return
+  if (!ownerId) return
   const ids = [
     ownerId,
     ...currentTournamentMembers.value.map(member => member.userId),
@@ -108,7 +108,7 @@ watch(
 // dans d'autres équipes). Recalculées quand membres / profils / équipes changent.
 const baseOptions = computed(() => {
   const ownerId = currentTournament.value?.ownerId
-  if (ownerId === undefined) return []
+  if (!ownerId) return []
   return computeAvailablePlayerOptions({
     ownerId,
     members: currentTournamentMembers.value,

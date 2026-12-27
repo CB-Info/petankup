@@ -52,7 +52,7 @@ const { goToLoginThenComeBack } = usePathAfterLogin();
 watch(
   currentTournament,
   (tournament) => {
-    if (tournament?.ownerId !== undefined) {
+    if (tournament?.ownerId) {
       void profileStore.loadProfilesByIds([tournament.ownerId]);
     }
   },
@@ -60,9 +60,10 @@ watch(
 );
 
 // Nom de l'organisateur si son profil est résolu, sinon null (la ligne
-// "Organisé par" est alors omise — pas de placeholder).
-function organizerName(ownerId: string | undefined): string | null {
-  if (ownerId === undefined) return null;
+// "Organisé par" est alors omise — pas de placeholder). Absent pour un visiteur
+// sans compte, null si l'organisateur a supprimé son compte.
+function organizerName(ownerId: string | null | undefined): string | null {
+  if (!ownerId) return null;
   return profileById.value[ownerId]?.displayName ?? null;
 }
 

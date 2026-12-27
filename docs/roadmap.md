@@ -43,7 +43,7 @@
 
 **Personnaliser les messages de confirmation** par action, plutôt qu'un libellé unique pour toutes les suppressions. À trancher après quelques jours d'usage réel.
 
-**Le pseudo figé, dans son principe.** Aucun service n'affiche l'ancien pseudo de quelqu'un. Mais il sert de filet quand un compte disparaît, et il est la seule donnée existante pour un joueur sans compte. Décider ce qu'affiche un tournoi dont un participant a supprimé son compte.
+**Le pseudo figé, dans son principe.** Aucun service n'affiche l'ancien pseudo de quelqu'un. Mais il est la seule donnée existante pour un joueur sans compte. Tranché le 27/12/2026 pour un compte supprimé : son nom devient « Joueur supprimé ».
 
 ### Assumées, documentées
 

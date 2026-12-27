@@ -242,9 +242,10 @@ supportées en fallback mais à éviter.
 6. **IDs : UUID v4 client** via `crypto.randomUUID()`. Pas d'auto-increment.
 7. **Dates : strings ISO** dans tous les types et la persistance. Jamais
    d'objet `Date` stocké.
-8. **`ownerId: string` non-nullable sur `Tournament`** — peuplé via
+8. **`ownerId: string | null` sur `Tournament`** — peuplé via
    `useSupabaseUser().value.sub` dans le store, mappé vers `owner_id`
-   côté DB.
+   côté DB. `null` seulement quand l'organisateur a supprimé son compte, donc
+   sur un tournoi Terminé (contrainte en base).
 
 ### Repository : écritures explicites
 
@@ -364,11 +365,12 @@ base restent le filet, jamais la première ligne :
 - Cycle de vie : Brouillon → En cours (au démarrage) → Terminé (à la
   complétion). Un tournoi Terminé est **gelé en base** — verrou livré
   (migration `20260819190000_tournament_freeze`) : scores, équipes,
-  joueurs et format immuables. Quatre exceptions : le **lien entre un nom et un
+  joueurs et format immuables. Cinq exceptions : le **lien entre un nom et un
   compte** (accord ou retrait du joueur ; le nom écrit reste), la **visibilité**, les
   **infos** (nom, date, lieu, description — migration
-  `20261226210000_organizer_corrections`) et la **suppression** par l'owner
-  (cohérence des stats garantie). **Réouverture** Terminé → En cours par
+  `20261226210000_organizer_corrections`), la **suppression** par l'owner
+  (cohérence des stats garantie) et l'**effacement** (nom remplacé par « Joueur
+  supprimé », organisateur retiré ; voir « Suppression d'un compte »). **Réouverture** Terminé → En cours par
   l'organisateur (`reopenTournament`, qui ne vise qu'un tournoi terminé) :
   les stats matérialisées sont retirées à la réouverture et recalculées à la
   re-complétion. Jamais de retour en Brouillon.
@@ -454,6 +456,23 @@ base restent le filet, jamais la première ligne :
 - `tournament_members`, `team_players` et les deux tables d'invitations ne
   s'écrivent que par RPC : une écriture directe contournerait l'accord. Ne pas y
   ajouter de droit d'écriture.
+
+### Suppression d'un compte
+
+- Migration `20261228100000_delete_account`. La règle vit dans un trigger
+  `before delete` sur `auth.users` : elle est la même par la RPC
+  `delete_my_account` et par le tableau de bord Supabase. Pas de clé
+  `service_role`.
+- Le nom devient « Joueur supprimé » partout où le compte était relié, et là où
+  il n'avait pas encore répondu à une invitation. Les scores, le classement et
+  les statistiques des autres ne changent pas.
+- Ses brouillons et tournois en cours sont supprimés. Ses tournois terminés
+  restent sans organisateur tant qu'un joueur y est relié à un compte ; ils
+  disparaissent avec le dernier. Plus personne ne peut les modifier.
+- Une table qui garde une donnée d'un compte doit avoir une cascade depuis
+  `auth.users`, ou être vidée par ce trigger.
+- Effacer un nom sans compte, à la demande d'une personne : dans le SQL Editor,
+  `select private.erase_player_name('<id de la partie>', 'Nom écrit');`.
 
 ### Blocage
 
@@ -630,7 +649,8 @@ PAS pour la concision ni pour la performance d'écriture.
 - ❌ Ajouter un `Co-Authored-By` dans un message de commit
 - ❌ Contourner le gel d'un tournoi `terminé` — invariant produit,
   verrou en place côté base (seules exceptions : visibilité, infos,
-  suppression, lien entre un nom et un compte, réouverture vers `en cours`)
+  suppression, lien entre un nom et un compte, effacement d'un nom ou de
+  l'organisateur, réouverture vers `en cours`)
 
 ## Conventions Git
 
