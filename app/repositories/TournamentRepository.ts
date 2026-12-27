@@ -67,6 +67,11 @@ export interface TournamentRepository {
   // la promesse échoue en WriteRefusedError.
   updateTournamentDetails(id: string, change: TournamentDetailsChange): Promise<void>
   deleteTournament(id: string): Promise<void>
+  // Suivi en direct : onChange est appelé à chaque changement du tournoi, de ses
+  // équipes ou de ses matchs, et à chaque (re)connexion, car un signal a pu
+  // passer avant. Il ne porte aucune donnée : relire le tournoi. La fonction
+  // rendue arrête l'écoute.
+  followTournament(tournamentId: string, onChange: () => void): () => void
   // Démarre un brouillon : passe le tournoi en cours ET insère le lot de
   // matchs en une seule transaction (RPC start_tournament, tout ou rien).
   // Le lot est généré par l'application (generateRoundRobinMatches) ; la

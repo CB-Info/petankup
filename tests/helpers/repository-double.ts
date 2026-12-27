@@ -37,6 +37,16 @@ function unconfigured(methodName: RepositoryMethodName): () => Promise<never> {
   }
 }
 
+// Même règle pour une méthode qui ne rend pas une promesse.
+function unconfiguredSynchronous(methodName: RepositoryMethodName): () => never {
+  return () => {
+    unconfiguredCalls.push(methodName)
+    throw new Error(
+      `Repository method "${methodName}" was called but this test did not configure it`,
+    )
+  }
+}
+
 const UNCONFIGURED_REPOSITORY: TournamentRepository = {
   getAllTournaments: unconfigured('getAllTournaments'),
   getTournamentById: unconfigured('getTournamentById'),
@@ -46,6 +56,7 @@ const UNCONFIGURED_REPOSITORY: TournamentRepository = {
   reopenTournament: unconfigured('reopenTournament'),
   updateTournamentDetails: unconfigured('updateTournamentDetails'),
   deleteTournament: unconfigured('deleteTournament'),
+  followTournament: unconfiguredSynchronous('followTournament'),
   startTournament: unconfigured('startTournament'),
   startPoolTournament: unconfigured('startPoolTournament'),
   startFinalPhase: unconfigured('startFinalPhase'),

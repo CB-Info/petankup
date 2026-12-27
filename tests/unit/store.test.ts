@@ -1764,3 +1764,129 @@ describe('useTournamentStore — writes from a stale screen', () => {
     expect(storedTournament?.visibility).toBe('public')
   })
 })
+
+describe('useTournamentStore — live refresh', () => {
+  // Un tournoi à deux équipes, lancé et affiché. Les écritures directes sur le
+  // faux dépôt jouent le rôle d'un autre appareil.
+  async function showStartedTournament() {
+    const repository = mockRepositoryRef.current!
+    const store = useTournamentStore()
+    await repository.createTournament(makeTournament({ id: 'live' }))
+    await store.loadTournament('live')
+    await store.addTeam({ name: 'Alpha', players: [{ userId: null, displayName: 'Ana' }] })
+    await store.addTeam({ name: 'Bravo', players: [{ userId: null, displayName: 'Bo' }] })
+    await store.startTournament()
+    return { repository, store }
+  }
+
+  async function saveScoreElsewhere(repository: TournamentRepository) {
+    const [match] = await repository.getMatchesByTournament('live')
+    await repository.updateMatch({
+      ...match!,
+      scoreA: 13,
+      scoreB: 7,
+      winnerId: match!.teamAId,
+      status: 'completed',
+    })
+  }
+
+  it('shows a score saved elsewhere, without any loading state', async () => {
+    const { repository, store } = await showStartedTournament()
+    await saveScoreElsewhere(repository)
+
+    const refresh = store.refreshCurrentTournament()
+    expect(store.isLoading).toBe(false)
+    expect(store.currentTournament?.id).toBe('live')
+    await refresh
+
+    expect(store.matches[0]).toMatchObject({ scoreA: 13, scoreB: 7 })
+    expect(store.ranking[0]).toMatchObject({ wins: 1 })
+  })
+
+  it('refreshes when the followed tournament announces a change', async () => {
+    const { repository, store } = await showStartedTournament()
+    let announceChange: () => void = () => undefined
+    const stopFollowing = vi.fn()
+    repository.followTournament = (_tournamentId, onChange) => {
+      announceChange = onChange
+      return stopFollowing
+    }
+
+    expect(store.followTournament('live')).toBe(stopFollowing)
+    await saveScoreElsewhere(repository)
+    announceChange()
+    await flushPromises()
+
+    expect(store.matches[0]!.status).toBe('completed')
+  })
+
+  it('forgets a tournament that is no longer visible', async () => {
+    const { repository, store } = await showStartedTournament()
+    await repository.deleteTournament('live')
+    await store.refreshCurrentTournament()
+
+    expect(store.currentTournament).toBeNull()
+    expect(store.teams).toEqual([])
+    expect(store.matches).toEqual([])
+  })
+
+  it('never undoes a score saved while the refresh was reading', async () => {
+    const { repository, store } = await showStartedTournament()
+    const matchesBeforeScore = await repository.getMatchesByTournament('live')
+    const readMatches = repository.getMatchesByTournament
+    let finishStaleRead: (matches: TournamentMatch[]) => void = () => undefined
+    repository.getMatchesByTournament = () =>
+      new Promise((resolve) => { finishStaleRead = resolve })
+
+    const refresh = store.refreshCurrentTournament()
+    await flushPromises()
+    await store.submitScore(matchesBeforeScore[0]!.id, 13, 4)
+    repository.getMatchesByTournament = readMatches
+    finishStaleRead(matchesBeforeScore)
+    await refresh
+
+    expect(store.matches[0]).toMatchObject({ scoreA: 13, scoreB: 4 })
+  })
+
+  it('waits for a running action, so a new team never appears twice', async () => {
+    const repository = mockRepositoryRef.current!
+    const store = useTournamentStore()
+    await repository.createTournament(makeTournament({ id: 'live' }))
+    await store.loadTournament('live')
+    const createTeam = repository.createTeam
+    let answerCreation: () => void = () => undefined
+    repository.createTeam = async (...input) => {
+      const createdTeam = await createTeam(...input)
+      await new Promise<void>((resolve) => { answerCreation = resolve })
+      return createdTeam
+    }
+
+    const creation = store.addTeam({ name: 'Alpha', players: [] })
+    await flushPromises()
+    await store.refreshCurrentTournament()
+    expect(store.teams).toEqual([])
+    answerCreation()
+    await creation
+    await flushPromises()
+
+    expect(store.teams.map(team => team.name)).toEqual(['Alpha'])
+  })
+
+  it('keeps the last state when the refresh fails, and can refresh again', async () => {
+    const { repository, store } = await showStartedTournament()
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const readTournament = repository.getTournamentById
+    repository.getTournamentById = async () => {
+      throw new Error('offline')
+    }
+    await store.refreshCurrentTournament()
+    expect(store.matches).toHaveLength(1)
+    expect(warn).toHaveBeenCalledOnce()
+    warn.mockRestore()
+
+    repository.getTournamentById = readTournament
+    await saveScoreElsewhere(repository)
+    await store.refreshCurrentTournament()
+    expect(store.matches[0]!.status).toBe('completed')
+  })
+})

@@ -30,6 +30,7 @@ type MockChain = {
   select: ReturnType<typeof vi.fn>
   eq: ReturnType<typeof vi.fn>
   in: ReturnType<typeof vi.fn>
+  order: ReturnType<typeof vi.fn>
   insert: ReturnType<typeof vi.fn>
   delete: ReturnType<typeof vi.fn>
   update: ReturnType<typeof vi.fn>
@@ -43,6 +44,7 @@ function makeChainWithResult(result: ChainResult): MockChain {
   chain.select = vi.fn(() => chain)
   chain.eq = vi.fn(() => chain)
   chain.in = vi.fn(() => chain)
+  chain.order = vi.fn(() => chain)
   chain.insert = vi.fn(() => chain)
   chain.delete = vi.fn(() => chain)
   chain.update = vi.fn(() => chain)
@@ -440,6 +442,97 @@ describe('SupabaseRepository — deleteTournament', () => {
   })
 })
 
+// --- Suivi en direct ---
+
+type FakeChannel = {
+  announceChange: () => void
+  announceStatus: (status: string) => void
+}
+
+function makeRepoWithRealtime(removeChannel: () => Promise<string>) {
+  const openedChannels: FakeChannel[] = []
+  const channel = vi.fn(() => {
+    const fakeChannel: FakeChannel = {
+      announceChange: () => undefined,
+      announceStatus: () => undefined,
+    }
+    const builder = {
+      on: vi.fn((_type: string, _filter: object, onSignal: () => void) => {
+        fakeChannel.announceChange = onSignal
+        return builder
+      }),
+      subscribe: vi.fn((onStatus: (status: string) => void) => {
+        fakeChannel.announceStatus = onStatus
+        return builder
+      }),
+    }
+    openedChannels.push(fakeChannel)
+    return builder
+  })
+  const client = {
+    channel,
+    removeChannel: vi.fn(removeChannel),
+    realtime: { setAuth: vi.fn(async () => undefined) },
+  }
+  const repo = new SupabaseRepository(client as unknown as SupabaseClient<Database>)
+  return { repo, client, openedChannels }
+}
+
+describe('SupabaseRepository — followTournament', () => {
+  it('opens the private channel of the tournament with the user token', async () => {
+    const { repo, client, openedChannels } = makeRepoWithRealtime(async () => 'ok')
+    repo.followTournament(TOURNAMENT_ID, vi.fn())
+
+    await vi.waitFor(() => expect(openedChannels).toHaveLength(1))
+    expect(client.realtime.setAuth).toHaveBeenCalledOnce()
+    expect(client.channel).toHaveBeenCalledWith(
+      `tournament:${TOURNAMENT_ID}`,
+      { config: { private: true } },
+    )
+  })
+
+  it('calls back on a signal and on every connection, not on a lost one', async () => {
+    const { repo, openedChannels } = makeRepoWithRealtime(async () => 'ok')
+    const onChange = vi.fn()
+    repo.followTournament(TOURNAMENT_ID, onChange)
+    await vi.waitFor(() => expect(openedChannels).toHaveLength(1))
+
+    openedChannels[0]!.announceStatus('SUBSCRIBED')
+    openedChannels[0]!.announceChange()
+    openedChannels[0]!.announceStatus('CHANNEL_ERROR')
+    openedChannels[0]!.announceStatus('SUBSCRIBED')
+
+    expect(onChange).toHaveBeenCalledTimes(3)
+  })
+
+  it('opens nothing when stopped before the connection starts', async () => {
+    const { repo, client } = makeRepoWithRealtime(async () => 'ok')
+    const stopFollowing = repo.followTournament(TOURNAMENT_ID, vi.fn())
+    stopFollowing()
+
+    await vi.waitFor(() => expect(client.realtime.setAuth).toHaveBeenCalled())
+    await Promise.resolve()
+    expect(client.channel).not.toHaveBeenCalled()
+  })
+
+  it('waits for the previous channel to close before opening the next one', async () => {
+    let finishClosing: (status: string) => void = () => undefined
+    const { repo, openedChannels } = makeRepoWithRealtime(
+      () => new Promise((resolve) => { finishClosing = resolve }),
+    )
+    const stopFollowing = repo.followTournament(TOURNAMENT_ID, vi.fn())
+    await vi.waitFor(() => expect(openedChannels).toHaveLength(1))
+
+    stopFollowing()
+    repo.followTournament(TOURNAMENT_ID, vi.fn())
+    await new Promise(resolve => setTimeout(resolve, 5))
+    expect(openedChannels).toHaveLength(1)
+
+    finishClosing('ok')
+    await vi.waitFor(() => expect(openedChannels).toHaveLength(2))
+  })
+})
+
 // --- Teams ---
 
 describe('SupabaseRepository — getTeamsByTournament', () => {
@@ -619,6 +712,7 @@ describe('SupabaseRepository — getMatchesByTournament', () => {
     expect(from).toHaveBeenCalledWith('tournament_matches')
     expect(chain.select).toHaveBeenCalledWith('*')
     expect(chain.eq).toHaveBeenCalledWith('tournament_id', TOURNAMENT_ID)
+    expect(chain.order.mock.calls).toEqual([['created_at'], ['id']])
     expect(matches).toHaveLength(1)
     expect(matches[0]!.roundNumber).toBe(1)
   })
