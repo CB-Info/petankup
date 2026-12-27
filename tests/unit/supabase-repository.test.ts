@@ -115,7 +115,6 @@ function makeMemberRow() {
     id: MEMBER_ID,
     tournament_id: TOURNAMENT_ID,
     user_id: INVITEE_USER_ID,
-    member_email: 'guest@example.com',
     created_at: NOW,
     updated_at: NOW,
   }
@@ -1013,7 +1012,6 @@ describe('SupabaseRepository — getMembersByTournament', () => {
     expect(members[0]!.id).toBe(MEMBER_ID)
     expect(members[0]!.tournamentId).toBe(TOURNAMENT_ID)
     expect(members[0]!.userId).toBe(INVITEE_USER_ID)
-    expect(members[0]!.memberEmail).toBe('guest@example.com')
   })
 
   it('throws when Supabase returns an error', async () => {
@@ -1079,7 +1077,6 @@ describe('SupabaseRepository — inviteMemberByDisplayName', () => {
       id: MEMBER_ID,
       tournamentId: TOURNAMENT_ID,
       userId: INVITEE_USER_ID,
-      memberEmail: 'guest@example.com',
       createdAt: NOW,
       updatedAt: NOW,
     })
@@ -1321,39 +1318,34 @@ describe('SupabaseRepository — updateMyProfileVisibility', () => {
 
 describe('SupabaseRepository — getProfilesByIds', () => {
   it('returns [] without touching the client when ids is empty', async () => {
-    const chain = makeChainWithResult({ data: [], error: null })
-    const { repo, from } = makeRepoWithChain(chain)
+    const { repo, rpc } = makeRepoWithRpcResult({ data: [], error: null })
 
     expect(await repo.getProfilesByIds([])).toEqual([])
-    expect(from).not.toHaveBeenCalled()
+    expect(rpc).not.toHaveBeenCalled()
   })
 
-  it('deduplicates ids before calling .in', async () => {
-    const chain = makeChainWithResult({
+  it('deduplicates ids and never reads the table directly', async () => {
+    const { repo, rpc, from } = makeRepoWithRpcResult({
       data: [makeProfileRow({ id: OWNER_ID }), makeProfileRow({ id: INVITEE_USER_ID, display_name: 'Bob' })],
       error: null,
     })
-    const { repo, from } = makeRepoWithChain(chain)
 
     await repo.getProfilesByIds([OWNER_ID, OWNER_ID, INVITEE_USER_ID])
 
-    expect(from).toHaveBeenCalledWith('profiles')
-    expect(chain.in).toHaveBeenCalledTimes(1)
-    const [column, values] = chain.in.mock.calls[0]!
-    expect(column).toBe('id')
-    expect(values).toHaveLength(2)
-    expect(values).toEqual(expect.arrayContaining([OWNER_ID, INVITEE_USER_ID]))
+    expect(rpc).toHaveBeenCalledExactlyOnceWith('get_profiles_by_ids', {
+      p_user_ids: [OWNER_ID, INVITEE_USER_ID],
+    })
+    expect(from).not.toHaveBeenCalled()
   })
 
   it('maps the returned rows to Profile[]', async () => {
-    const chain = makeChainWithResult({
+    const { repo } = makeRepoWithRpcResult({
       data: [
         makeProfileRow({ id: OWNER_ID, display_name: 'Alice' }),
         makeProfileRow({ id: INVITEE_USER_ID, display_name: 'Bob' }),
       ],
       error: null,
     })
-    const { repo } = makeRepoWithChain(chain)
 
     const profiles = await repo.getProfilesByIds([OWNER_ID, INVITEE_USER_ID])
     expect(profiles).toEqual([
@@ -1362,19 +1354,17 @@ describe('SupabaseRepository — getProfilesByIds', () => {
     ])
   })
 
-  it('returns [] when data is null (no row matches RLS)', async () => {
-    const chain = makeChainWithResult({ data: null, error: null })
-    const { repo } = makeRepoWithChain(chain)
+  it('returns [] when data is null (no known id)', async () => {
+    const { repo } = makeRepoWithRpcResult({ data: null, error: null })
 
     expect(await repo.getProfilesByIds([OWNER_ID])).toEqual([])
   })
 
   it('throws when Supabase returns an error', async () => {
-    const chain = makeChainWithResult({
+    const { repo } = makeRepoWithRpcResult({
       data: null,
       error: { message: 'profiles batch failed' },
     })
-    const { repo } = makeRepoWithChain(chain)
 
     await expect(repo.getProfilesByIds([OWNER_ID])).rejects.toThrow(
       'profiles batch failed',

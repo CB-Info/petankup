@@ -780,7 +780,7 @@ export const useTournamentStore = defineStore('tournament', () => {
   }
 
   // Invitation d'un membre au tournoi. La RPC repo retourne la ligne
-  // insérée (snapshot member_email + ids) que l'on append au state du
+  // insérée (ids et dates) que l'on append au state du
   // modal SI le modal vise toujours le même tournoi. Sinon (cas
   // défensif : navigation entre invitation déclenchée et résolution),
   // l'écriture serait incohérente avec ce que l'utilisateur regarde

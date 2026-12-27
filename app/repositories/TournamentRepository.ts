@@ -124,9 +124,9 @@ export interface TournamentRepository {
 
   // Profils utilisateurs. La table est peuplée par le trigger DB
   // au signup (cf. C.1), le repo ne fait ni création ni
-  // suppression. Depuis A2, la table est lisible par tout utilisateur
-  // authentifié (le pseudo est public ; c'est le CONTENU du profil,
-  // stats et journal, qui est protégé en base via get_user_profile).
+  // suppression. En direct, chacun ne lit que sa ligne ; le pseudo d'un
+  // autre se lit par son identifiant (RPC get_profiles_by_ids), et le
+  // CONTENU du profil, stats et journal, via get_user_profile.
   // getMyProfile lit SA ligne avec son réglage de confidentialité via la
   // RPC get_my_profile — la colonne visibility est masquée de toute
   // lecture directe, c'est la seule voie ; undefined si la ligne manque

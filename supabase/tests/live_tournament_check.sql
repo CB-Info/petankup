@@ -80,9 +80,8 @@ insert into public.tournaments (id, owner_id, name, date, visibility) values
   ('f2000000-0000-4000-8000-000000000002', 'f1000000-0000-4000-8000-000000000001',
    'Privé', current_date, 'private');
 
-insert into public.tournament_members (tournament_id, user_id, member_email) values
-  ('f2000000-0000-4000-8000-000000000002', 'f1000000-0000-4000-8000-000000000002',
-   'live-member@example.test');
+insert into public.tournament_members (tournament_id, user_id) values
+  ('f2000000-0000-4000-8000-000000000002', 'f1000000-0000-4000-8000-000000000002');
 
 insert into public.teams (id, tournament_id, name) values
   ('f3000000-0000-4000-8000-000000000001', 'f2000000-0000-4000-8000-000000000001', 'Alpha'),

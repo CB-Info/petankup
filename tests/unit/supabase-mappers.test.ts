@@ -535,7 +535,6 @@ describe('mapTournamentMemberRowToDomain', () => {
       id: MEMBER_ID,
       tournament_id: TOURNAMENT_ID,
       user_id: INVITEE_USER_ID,
-      member_email: 'guest@example.com',
       created_at: NOW,
       updated_at: NOW,
     }
@@ -544,28 +543,9 @@ describe('mapTournamentMemberRowToDomain', () => {
       id: MEMBER_ID,
       tournamentId: TOURNAMENT_ID,
       userId: INVITEE_USER_ID,
-      memberEmail: 'guest@example.com',
       createdAt: NOW,
       updatedAt: NOW,
     })
-  })
-
-  it('preserves the snapshot member_email field as-is', () => {
-    // Le snapshot d'email est conservé pour permettre au modal "Gérer
-    // les invités" d'afficher l'email original sans appel auth.users —
-    // pas de transformation côté mapper.
-    const row: TournamentMemberRow = {
-      id: MEMBER_ID,
-      tournament_id: TOURNAMENT_ID,
-      user_id: INVITEE_USER_ID,
-      member_email: 'Mixed.Case+tag@Example.COM',
-      created_at: NOW,
-      updated_at: NOW,
-    }
-
-    expect(mapTournamentMemberRowToDomain(row).memberEmail).toBe(
-      'Mixed.Case+tag@Example.COM',
-    )
   })
 })
 

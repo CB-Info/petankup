@@ -309,7 +309,6 @@ export function mapTournamentMemberRowToDomain(
     id: row.id,
     tournamentId: row.tournament_id,
     userId: row.user_id,
-    memberEmail: row.member_email,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   }

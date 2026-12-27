@@ -491,15 +491,13 @@ export class SupabaseRepository implements TournamentRepository {
 
   // --- Profiles ---
   // La table profiles est peuplée par le trigger DB au signup (cf.
-  // migration C.1). Le repo ne fait ni insert ni delete : SELECT batch,
-  // et pour soi la RPC get_my_profile (lecture) et deux UPDATE
-  // (display_name, visibility).
-  // Depuis A2 (20260902100000), la table est lisible par tout
-  // authentifié (colonnes id/display_name/created_at/updated_at — le
-  // réglage visibility n'est PAS lisible en direct, ni en select ni en
-  // RETURNING : seule get_my_profile le rend, à son propriétaire) : le
-  // pseudo est public, c'est le CONTENU du profil qui est protégé en
-  // base, dans get_user_profile. L'UPDATE n'autorise toujours que self.
+  // migration C.1). Le repo ne fait ni insert ni delete : la RPC
+  // get_profiles_by_ids pour les pseudos des autres, et pour soi la RPC
+  // get_my_profile (lecture) et deux UPDATE (display_name, visibility).
+  // En direct, chacun ne lit que sa propre ligne (20261227190000), et
+  // jamais le réglage visibility, ni en select ni en RETURNING : seule
+  // get_my_profile le rend, à son propriétaire. Le CONTENU d'un profil est
+  // protégé en base, dans get_user_profile.
 
   async getMyProfile(): Promise<MyProfile | undefined> {
     const { data, error } = await this.client.rpc('get_my_profile')
@@ -513,10 +511,9 @@ export class SupabaseRepository implements TournamentRepository {
   async getProfilesByIds(ids: string[]): Promise<Profile[]> {
     if (ids.length === 0) return []
     const uniqueIds = [...new Set(ids)]
-    const { data, error } = await this.client
-      .from('profiles')
-      .select('id, display_name, created_at, updated_at')
-      .in('id', uniqueIds)
+    const { data, error } = await this.client.rpc('get_profiles_by_ids', {
+      p_user_ids: uniqueIds,
+    })
     if (error !== null) throw new Error(error.message)
     return (data ?? []).map(mapProfileRowToDomain)
   }

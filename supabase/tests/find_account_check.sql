@@ -19,7 +19,7 @@
 --   8  NON-RÉGRESSION DE L'INVITATION — bloc délimité par des marqueurs,
 --      placé EN PREMIER pour pouvoir être rejoué tel quel sur le schéma
 --      d'avant migration (aucun harnais ne couvrait l'invitation jusqu'ici) :
---      succès (member_email = email de l'invité), already_member, self_invite,
+--      succès (sans adresse e-mail), already_member, self_invite,
 --      display_name_not_found, not_owner, tournament_completed,
 --      not_authenticated, casse/espaces sur le pseudo invité.
 --   1  pseudo existant, casse identique → trouvé (id + pseudo canonique).
@@ -152,12 +152,13 @@ grant select on table pg_temp.fixture_names to authenticated;
 
 select pg_temp.act_as('e1000000-0000-4000-8000-000000000001');
 
--- 8a. Succès : A invite B sur T1 ; la ligne porte l'email de B.
+-- 8a. Succès : A invite B sur T1 ; la ligne rendue ne contient pas son e-mail.
 select pg_temp.assert_eq_text(
-  (select member_email from public.invite_tournament_member_by_display_name(
+  (select (to_jsonb(invited)->>'user_id') || ' ' || (to_jsonb(invited)::text like '%@%')::text
+     from public.invite_tournament_member_by_display_name(
      'f6000000-0000-4000-8000-000000000001',
-     (select display_name from pg_temp.fixture_names where id = 'e1000000-0000-4000-8000-000000000002'))),
-  'find-check-b@petankup.test', 'cas 8a: invitation réussie, member_email = email de l''invité');
+     (select display_name from pg_temp.fixture_names where id = 'e1000000-0000-4000-8000-000000000002')) as invited),
+  'e1000000-0000-4000-8000-000000000002 false', 'cas 8a: invitation réussie, sans adresse e-mail');
 
 reset role;
 select pg_temp.assert_eq_int(
@@ -197,10 +198,10 @@ select pg_temp.assert_blocked(
 -- MAJUSCULES entouré d'espaces (lu dans la fixture postgres : la RLS des
 -- profils ne montre pas C à A, ils n'ont aucun tournoi commun).
 select pg_temp.assert_eq_text(
-  (select member_email from public.invite_tournament_member_by_display_name(
+  (select user_id::text from public.invite_tournament_member_by_display_name(
      'f6000000-0000-4000-8000-000000000001',
      '  ' || upper((select display_name from pg_temp.fixture_names where id = 'e1000000-0000-4000-8000-000000000003')) || '  ')),
-  'find-check-c@petankup.test', 'cas 8f: casse et espaces normalisés à l''invitation');
+  'e1000000-0000-4000-8000-000000000003', 'cas 8f: casse et espaces normalisés à l''invitation');
 
 -- 8g. Non-owner.
 reset role;
