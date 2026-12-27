@@ -1122,6 +1122,8 @@ useHead(() => ({
         </div>
       </div>
 
+      <LiensLegaux v-if="isVisitorWithoutAccount" class="mt-8" />
+
       <TeamFormModal
         v-model:open="formModalOpen"
         :team="editingTeam"

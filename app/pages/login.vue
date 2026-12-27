@@ -163,9 +163,15 @@ useHead({ title: "Connexion — Pétankup" });
           </UButton>
         </UForm>
 
-        <p class="mt-5.5 font-sans text-xs leading-[1.6] text-(--pk-on-navy-3)">
-          En continuant, vous acceptez nos conditions. Aucune publicité,
-          aucune revente de données.
+        <!-- Nouvel onglet : la page demandée avant la connexion reste retenue. -->
+        <p class="mt-5.5 font-sans text-sm leading-[1.6] text-(--pk-on-navy-2)">
+          En continuant, vous acceptez nos
+          <NuxtLink to="/conditions" target="_blank" class="underline"
+            >conditions d’utilisation</NuxtLink
+          >. Aucune publicité, aucune revente de
+          <NuxtLink to="/donnees-personnelles" target="_blank" class="underline"
+            >vos données</NuxtLink
+          >.
         </p>
       </template>
 

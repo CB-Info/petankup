@@ -120,6 +120,17 @@ const FIELD_LABEL_CLASS =
         >
           Continuer
         </UButton>
+
+        <!-- Nouvel onglet : le pseudo en cours de saisie n'est pas perdu. -->
+        <p class="font-sans text-sm text-(--pk-subtle)">
+          En continuant, vous acceptez les
+          <NuxtLink to="/conditions" target="_blank" class="underline"
+            >conditions d’utilisation</NuxtLink
+          >. Voir aussi
+          <NuxtLink to="/donnees-personnelles" target="_blank" class="underline"
+            >ce que deviennent vos données</NuxtLink
+          >.
+        </p>
       </UForm>
     </main>
   </div>
