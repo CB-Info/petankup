@@ -26,6 +26,7 @@ import {
   mapTournamentMemberRowToDomain,
   mapTournamentRowToDomain,
   mapUserProfileBundleJsonToDomain,
+  type MyProfileRow,
   type RawFullUserProfileBundleJson,
   type RawRestrictedUserProfileBundleJson,
 } from '../../app/repositories/supabase-mappers'
@@ -588,7 +589,7 @@ describe('mapProfileRowToDomain', () => {
 
 describe('mapMyProfileRowToDomain', () => {
   it('splits the get_my_profile row into a plain Profile and the visibility setting', () => {
-    const row: Database['public']['Functions']['get_my_profile']['Returns'][number] = {
+    const row: MyProfileRow = {
       id: OWNER_ID,
       display_name: 'Alice',
       created_at: NOW,
@@ -600,7 +601,21 @@ describe('mapMyProfileRowToDomain', () => {
     expect(mapMyProfileRowToDomain(row)).toEqual<MyProfile>({
       profile: { id: OWNER_ID, displayName: 'Alice', createdAt: NOW, updatedAt: NOW },
       visibility: 'private',
+      isConfirmed: true,
     })
+  })
+
+  it('tells a profile its owner has not confirmed yet', () => {
+    const myProfile = mapMyProfileRowToDomain({
+      id: OWNER_ID,
+      display_name: 'Alice',
+      created_at: NOW,
+      updated_at: NOW,
+      visibility: 'private',
+      confirmed_at: null,
+    })
+
+    expect(myProfile.isConfirmed).toBe(false)
   })
 
   it('never lets the setting leak into the Profile half', () => {

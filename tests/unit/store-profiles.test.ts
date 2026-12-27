@@ -11,6 +11,7 @@ import type {
   Team,
   Tournament,
 } from '../../app/types'
+import { ProfileError } from '../../app/types'
 import { useTournamentStore } from '../../app/stores/tournament'
 import { useProfileStore } from '../../app/stores/profile'
 import { useIdentityStore } from '../../app/stores/identity'
@@ -95,6 +96,7 @@ type ProfileMockRepository = TournamentRepository & {
   __getProfilesByIdsSpy: ReturnType<typeof vi.fn>
   __updateMyProfileSpy: ReturnType<typeof vi.fn>
   __updateMyProfileVisibilitySpy: ReturnType<typeof vi.fn>
+  __confirmMyProfileSpy: ReturnType<typeof vi.fn>
   __findAccountByDisplayNameSpy: ReturnType<typeof vi.fn>
 }
 
@@ -110,14 +112,16 @@ type ProfileMockRepositoryOverrides = Partial<Pick<
   | 'getProfilesByIds'
   | 'updateMyProfile'
   | 'updateMyProfileVisibility'
+  | 'confirmMyProfile'
   | 'findAccountByDisplayName'
   | 'getAllTournaments'
   | 'getMyMemberships'
 >> & {
   initialProfiles?: Profile[]
-  // Réglage de confidentialité servi par getMyProfile (public par défaut,
-  // comme la base).
+  // Réglage de confidentialité servi par getMyProfile (public si absent).
   initialVisibility?: ProfileVisibility
+  // Le profil a déjà été confirmé (oui si absent).
+  initialIsConfirmed?: boolean
 }
 
 function createMockRepository(overrides: ProfileMockRepositoryOverrides = {}): ProfileMockRepository {
@@ -129,7 +133,11 @@ function createMockRepository(overrides: ProfileMockRepositoryOverrides = {}): P
     const tokenUserId = stubUserRef.value?.sub ?? stubClaimsSub.value
     const mine = profiles.find(profile => profile.id === tokenUserId)
     if (mine === undefined) return undefined
-    return { profile: mine, visibility: overrides.initialVisibility ?? 'public' }
+    return {
+      profile: mine,
+      visibility: overrides.initialVisibility ?? 'public',
+      isConfirmed: overrides.initialIsConfirmed ?? true,
+    }
   }
 
   const defaultGetProfilesByIds = async (ids: string[]): Promise<Profile[]> => {
@@ -161,6 +169,7 @@ function createMockRepository(overrides: ProfileMockRepositoryOverrides = {}): P
   const updateMyProfileVisibilitySpy = vi.fn(
     overrides.updateMyProfileVisibility ?? (async () => {}),
   )
+  const confirmMyProfileSpy = vi.fn(overrides.confirmMyProfile ?? (async () => {}))
 
   // Recherche par pseudo exact : même normalisation que la base
   // (lower(trim)) sur les profils in-memory.
@@ -181,6 +190,7 @@ function createMockRepository(overrides: ProfileMockRepositoryOverrides = {}): P
       getProfilesByIds: getProfilesByIdsSpy,
       updateMyProfile: updateMyProfileSpy,
       updateMyProfileVisibility: updateMyProfileVisibilitySpy,
+      confirmMyProfile: confirmMyProfileSpy,
       findAccountByDisplayName: findAccountByDisplayNameSpy,
       // Sans valeur par défaut : une entrée `undefined` laisse la méthode
       // non configurée (elle échoue si un test l'atteint sans la fournir).
@@ -192,6 +202,7 @@ function createMockRepository(overrides: ProfileMockRepositoryOverrides = {}): P
     __getProfilesByIdsSpy: getProfilesByIdsSpy,
     __updateMyProfileSpy: updateMyProfileSpy,
     __updateMyProfileVisibilitySpy: updateMyProfileVisibilitySpy,
+    __confirmMyProfileSpy: confirmMyProfileSpy,
     __findAccountByDisplayNameSpy: findAccountByDisplayNameSpy,
   }
 }
@@ -210,7 +221,7 @@ function makeMyProfile(
   profileOverrides: Partial<Profile> = {},
   visibility: ProfileVisibility = 'public',
 ): MyProfile {
-  return { profile: makeProfile(profileOverrides), visibility }
+  return { profile: makeProfile(profileOverrides), visibility, isConfirmed: true }
 }
 
 beforeEach(() => {
@@ -729,6 +740,70 @@ describe('useProfileStore — updateMyProfileVisibility', () => {
   })
 })
 
+describe('useProfileStore — confirmMyProfile', () => {
+  it('asks for a confirmation only once the base has said it is missing', async () => {
+    mockRepositoryRef.current = createMockRepository({
+      initialProfiles: [makeProfile()],
+      initialIsConfirmed: false,
+    })
+    const store = useProfileStore()
+    expect(store.profileNeedsConfirmation).toBe(false)
+
+    await store.loadCurrentProfile()
+
+    expect(store.profileNeedsConfirmation).toBe(true)
+  })
+
+  it('does not lock the user out when the profile cannot be loaded', async () => {
+    mockRepositoryRef.current = createMockRepository({
+      getMyProfile: async () => {
+        throw new Error('network down')
+      },
+    })
+    const store = useProfileStore()
+
+    await store.loadCurrentProfile()
+
+    expect(store.profileNeedsConfirmation).toBe(false)
+  })
+
+  it('saves both choices and lets the user in', async () => {
+    const repo = createMockRepository({
+      initialProfiles: [makeProfile()],
+      initialIsConfirmed: false,
+    })
+    mockRepositoryRef.current = repo
+    const store = useProfileStore()
+    await store.loadCurrentProfile()
+
+    await store.confirmMyProfile('La Pointeuse', 'private')
+
+    expect(repo.__confirmMyProfileSpy).toHaveBeenCalledWith('La Pointeuse', 'private')
+    expect(store.currentProfile?.displayName).toBe('La Pointeuse')
+    expect(store.profileById[STUB_USER_ID]?.displayName).toBe('La Pointeuse')
+    expect(store.currentProfileVisibility).toBe('private')
+    expect(store.profileNeedsConfirmation).toBe(false)
+  })
+
+  it('keeps asking when the base refuses', async () => {
+    const refusal = new ProfileError('display_name_taken')
+    mockRepositoryRef.current = createMockRepository({
+      initialProfiles: [makeProfile()],
+      initialIsConfirmed: false,
+      confirmMyProfile: async () => {
+        throw refusal
+      },
+    })
+    const store = useProfileStore()
+    await store.loadCurrentProfile()
+
+    await expect(store.confirmMyProfile('Bob', 'private')).rejects.toBe(refusal)
+
+    expect(store.profileNeedsConfirmation).toBe(true)
+    expect(store.currentProfile?.displayName).toBe('Alice')
+  })
+})
+
 describe('useProfileStore — reset on logout', () => {
   // Note : la transition login → logout repose sur la réactivité de
   // session.value, qui passe par useSupabaseSession() — un POJO
@@ -753,6 +828,7 @@ describe('useProfileStore — reset on logout', () => {
 
     expect(store.currentProfile).toBeNull()
     expect(store.currentProfileVisibility).toBeNull()
+    expect(store.profileNeedsConfirmation).toBe(false)
     expect(store.profileById).toEqual({})
     expect(store.hasFetchedCurrentProfile).toBe(false)
     expect(store.lastLoadCurrentProfileError).toBeNull()

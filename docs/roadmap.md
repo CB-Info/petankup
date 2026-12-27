@@ -97,7 +97,7 @@ Décision de Clément du 2026-12-26 : ouvrir à tout le monde dès avril, sans p
 | 2 | **Faire entrer tout le monde** : connexion avec Google, retour au lien d'origine après connexion | Livré le 26/12/2026 | Un nouveau joueur reçoit le lien d'un tournoi, se connecte avec Google et arrive sur ce tournoi |
 | 3 | **Corriger une erreur d'organisation** : modifier les infos d'un tournoi, supprimer un tournoi lancé, rouvrir un tournoi terminé, corriger une équipe après le lancement | Livré le 27/12/2026 | Les quatre actions se font depuis l'application |
 | 4 | **Suivre un tournoi en direct** : scores mis à jour sans recharger, tournoi public consultable sans compte par lien ou QR code | Livré le 27/12/2026 | Un score saisi sur un téléphone apparaît seul sur un autre, non connecté |
-| 5 | **Protéger les joueurs** : accord avant d'être inscrit à une partie, blocage, revue de ce que montre un profil public | Février | Les points R3 à R6 et les statistiques auto-déclarées sont tranchés, et les remèdes retenus sont livrés |
+| 5 | **Protéger les joueurs** : accord avant d'être inscrit à une partie, blocage, revue de ce que montre un profil public, choix du pseudo à la première connexion | Livré le 27/12/2026 | Les points R3 à R6 et les statistiques auto-déclarées sont tranchés, et les remèdes retenus sont livrés |
 | 6 | **Être en règle** : conditions d'utilisation, page sur les données personnelles, suppression de son compte | Mars | L'écran de connexion mène à de vraies conditions, et un compte se supprime depuis l'application |
 | 7 | **Donner envie de jouer** : un podium animé en fin de tournoi, dont chacun peut partager l'image | Mars | Le podium s'anime à la fin du tournoi et son image s'envoie depuis un téléphone |
 | 8 | **Accueillir un nouveau venu** : premier écran, premiers pas, et passe de design sur les écrans du parcours principal | Mars | Une personne qui découvre l'application crée un tournoi sans aide, et Clément valide ces écrans sur son téléphone |
@@ -105,7 +105,7 @@ Décision de Clément du 2026-12-26 : ouvrir à tout le monde dès avril, sans p
 
 **Avant d'annoncer l'ouverture**, vérifier les quotas et le coût de l'hébergement : sur l'offre gratuite, Supabase met en pause un projet peu actif pendant 7 jours.
 
-**À trancher au chantier 5 :**
+**Tranché au chantier 5 :**
 
 - **R3 — Enrôlement sans consentement** : tranché le 27/12/2026. Une invitation à chaque tournoi et à chaque match libre, amis compris ; le compte n'est relié qu'à l'accord du joueur, qui peut se retirer à tout moment. Son pseudo reste écrit, sans lien avec son compte.
 - **R4 — Insistance possible** : tranché le 27/12/2026. Un joueur se bloque depuis son profil ou une demande reçue. Refuser une demande autorise toujours à redemander.

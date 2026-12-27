@@ -160,6 +160,9 @@ export interface TournamentRepository {
   // compte de lignes — un UPDATE filtré par la RLS à 0 ligne ressemble à
   // un succès, il est remonté en WriteRefusedError (update_refused).
   updateMyProfileVisibility(userId: string, visibility: ProfileVisibility): Promise<void>
+  // Première connexion : enregistre ensemble le pseudo et la visibilité choisis
+  // (RPC confirm_my_profile). ProfileError('display_name_taken') si pris.
+  confirmMyProfile(displayName: string, visibility: ProfileVisibility): Promise<void>
 
   // Récupère le bundle d'un profil (profil + stats agrégées + journal),
   // sous l'une de ses trois formes (kind : full / restricted / not_found).
