@@ -145,7 +145,6 @@ export interface TournamentMember {
   id: string;
   tournamentId: string;
   userId: string;
-  memberEmail: string;
   createdAt: string;
   updatedAt: string;
 }

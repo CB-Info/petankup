@@ -17,7 +17,6 @@ function makeMember(userId: string): TournamentMember {
     id: `member-${userId}`,
     tournamentId: TOURNAMENT_ID,
     userId,
-    memberEmail: `${userId}@example.com`,
     createdAt: NOW,
     updatedAt: NOW,
   }

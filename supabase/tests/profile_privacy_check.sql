@@ -326,14 +326,14 @@ reset role;
 -- ET co-match (les DEUX branches de l'ancienne règle).
 insert into public.tournaments (id, owner_id, name, date, status) values
   ('f7000000-0000-4000-8000-000000000001', 'd2000000-0000-4000-8000-000000000002', 'pp-tournoi', current_date, 'draft');
-insert into public.tournament_members (tournament_id, user_id, member_email) values
-  ('f7000000-0000-4000-8000-000000000001', 'd2000000-0000-4000-8000-000000000004', 'pp-d@petankup.test');
+insert into public.tournament_members (tournament_id, user_id) values
+  ('f7000000-0000-4000-8000-000000000001', 'd2000000-0000-4000-8000-000000000004');
 
 -- Amitié U2-U3 via les RPC A1.
 select pg_temp.act_as('d2000000-0000-4000-8000-000000000002');
 select pg_temp.assert_eq_text(
   (select public.request_friendship(
-     (select display_name from public.profiles where id = 'd2000000-0000-4000-8000-000000000003'))::text),
+     (select display_name from public.get_profiles_by_ids(array['d2000000-0000-4000-8000-000000000003']::uuid[])))::text),
   'pending', 'setup: U2 demande U3');
 reset role;
 select pg_temp.act_as('d2000000-0000-4000-8000-000000000003');
@@ -460,9 +460,8 @@ select pg_temp.assert_keys(
 reset role;
 
 -- ----------------------------------------------------------------------------
--- Cas 7 — deux inconnus, public : complet (déjà cas 1) ; preuve TABLE de
--- l'ouverture : U5 lit les 5 lignes de fixtures (l'ancienne policy n'en
--- aurait montré qu'une — la sienne).
+-- Cas 7 — deux inconnus, public : complet (déjà cas 1). Les pseudos se lisent
+-- par identifiants (20261227190000) : la table ne rend que sa propre ligne.
 -- ----------------------------------------------------------------------------
 
 select pg_temp.act_as('d2000000-0000-4000-8000-000000000005');
@@ -471,7 +470,13 @@ select pg_temp.assert_eq_int(
     where id in ('d2000000-0000-4000-8000-000000000001', 'd2000000-0000-4000-8000-000000000002',
                  'd2000000-0000-4000-8000-000000000003', 'd2000000-0000-4000-8000-000000000004',
                  'd2000000-0000-4000-8000-000000000005')),
-  5, 'cas 7: la page est ouverte — un inconnu lit les 5 lignes de la table');
+  1, 'cas 7: en direct, un inconnu ne lit que sa propre ligne');
+select pg_temp.assert_eq_int(
+  (select count(*) from public.get_profiles_by_ids(array[
+     'd2000000-0000-4000-8000-000000000001', 'd2000000-0000-4000-8000-000000000002',
+     'd2000000-0000-4000-8000-000000000003', 'd2000000-0000-4000-8000-000000000004',
+     'd2000000-0000-4000-8000-000000000005']::uuid[])),
+  5, 'cas 7: un inconnu lit les 5 pseudos dont il connaît l''identifiant');
 
 -- ----------------------------------------------------------------------------
 -- Cas 8 — une demande EN ATTENTE n'ouvre pas le contenu.
@@ -479,7 +484,7 @@ select pg_temp.assert_eq_int(
 
 select pg_temp.assert_eq_text(
   (select public.request_friendship(
-     (select display_name from public.profiles where id = 'd2000000-0000-4000-8000-000000000002'))::text),
+     (select display_name from public.get_profiles_by_ids(array['d2000000-0000-4000-8000-000000000002']::uuid[])))::text),
   'pending', 'cas 8a: U5 demande U2 — pending');
 select pg_temp.assert_keys(
   pg_temp.bundle('d2000000-0000-4000-8000-000000000002'),

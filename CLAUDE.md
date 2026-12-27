@@ -451,7 +451,13 @@ base restent le filet, jamais la première ligne :
   la RPC renvoie le pseudo seul, accompagné du marqueur `restricted`
   (règle partagée : `private.profile_content_is_visible_to_current_user`).
   Le filtrage n'est jamais fait côté client. Le pseudo, lui, reste
-  toujours lisible (et déjà résoluble par recherche exacte).
+  toujours lisible (et déjà résoluble par recherche exacte), mais jamais
+  par liste : en direct, un utilisateur ne lit que sa propre ligne de
+  `profiles` ; les pseudos des autres passent par la RPC
+  `get_profiles_by_ids`, qui demande des identifiants connus (migration
+  `20261227190000_close_personal_data_leaks`).
+- L'adresse e-mail d'un compte ne sort jamais de `auth.users` : aucune table
+  ni RPC de l'application ne la recopie ou ne la rend.
 - Son propre réglage ne se lit que par la RPC `get_my_profile` (la
   colonne `visibility` est masquée de toute lecture directe, y compris en
   `RETURNING` : l'écriture se fait sans relecture, avec le compte de

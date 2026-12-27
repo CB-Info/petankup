@@ -313,7 +313,6 @@ export type Database = {
         Row: {
           created_at: string
           id: string
-          member_email: string
           tournament_id: string
           updated_at: string
           user_id: string
@@ -321,7 +320,6 @@ export type Database = {
         Insert: {
           created_at?: string
           id?: string
-          member_email: string
           tournament_id: string
           updated_at?: string
           user_id: string
@@ -329,7 +327,6 @@ export type Database = {
         Update: {
           created_at?: string
           id?: string
-          member_email?: string
           tournament_id?: string
           updated_at?: string
           user_id?: string
@@ -596,6 +593,15 @@ export type Database = {
           visibility: Database["public"]["Enums"]["profile_visibility"]
         }[]
       }
+      get_profiles_by_ids: {
+        Args: { p_user_ids: string[] }
+        Returns: {
+          created_at: string
+          display_name: string
+          id: string
+          updated_at: string
+        }[]
+      }
       get_public_tournament: {
         Args: { p_tournament_id: string }
         Returns: Json
@@ -609,7 +615,6 @@ export type Database = {
         Returns: {
           created_at: string
           id: string
-          member_email: string
           tournament_id: string
           updated_at: string
           user_id: string

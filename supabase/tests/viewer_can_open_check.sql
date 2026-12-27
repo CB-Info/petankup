@@ -83,8 +83,8 @@ insert into public.tournaments (id, owner_id, name, date, status, visibility) va
 
 -- B est membre de T3 (posé AVANT complétion : le gel des membres
 -- s'applique aux tournois terminés).
-insert into public.tournament_members (tournament_id, user_id, member_email) values
-  ('f2000000-0000-4000-8000-000000000003', 'c0000000-0000-4000-8000-000000000002', 'viewer-b@petankup.test');
+insert into public.tournament_members (tournament_id, user_id) values
+  ('f2000000-0000-4000-8000-000000000003', 'c0000000-0000-4000-8000-000000000002');
 
 insert into public.teams (id, tournament_id, name) values
   ('a2222222-2222-4222-8222-000000000001', 'f2000000-0000-4000-8000-000000000001', 'Alpha'),

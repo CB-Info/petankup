@@ -172,7 +172,7 @@ export const useProfileStore = defineStore('profile', () => {
   // Hydrate profileById en batch avec les ids manquants du cache.
   // Dédupe les ids, exclut ceux déjà connus, et déléguie au repo.
   // Best-effort : capture les erreurs en interne sans state d'erreur
-  // store dédié — l'UI tombera sur le fallback (member_email, etc.)
+  // store dédié — l'UI tombera sur le nom enregistré
   // si profileById[id] est absent. Pas de toast.
   //
   // Garde anti-écriture tardive identique à loadCurrentProfile.

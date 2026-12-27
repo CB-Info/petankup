@@ -136,7 +136,7 @@ function makeTournament(overrides: Partial<Tournament> = {}): Tournament {
 //   - sinon : insert + retour de la ligne TournamentMember.
 // Pas de normalisation côté mock (le repo réel est pass-through). Le mock
 // dérive un user_id stable depuis le pseudo afin que la contrainte unique
-// fonctionne entre appels, et un member_email snapshot.
+// fonctionne entre appels.
 //
 // Seules les méthodes que les tests de ce fichier atteignent sont
 // configurées ; toute autre méthode appelée échoue bruyamment
@@ -310,7 +310,6 @@ function createMockRepository(): TournamentRepository {
         id: crypto.randomUUID(),
         tournamentId,
         userId,
-        memberEmail: `${displayName.trim().toLowerCase()}@example.com`,
         createdAt: NOW,
         updatedAt: NOW,
       }
@@ -1137,7 +1136,6 @@ describe('useTournamentStore — tournament_members partitioning', () => {
       id: crypto.randomUUID(),
       tournamentId,
       userId: STUB_USER_ID,
-      memberEmail: 'guest@example.com',
       createdAt: NOW,
       updatedAt: NOW,
       ...overrides,
@@ -1298,7 +1296,6 @@ describe('useTournamentStore — invite/remove members', () => {
       id: crypto.randomUUID(),
       tournamentId,
       userId: '11111111-1111-4111-8111-111111111111',
-      memberEmail: 'guest@example.com',
       createdAt: NOW,
       updatedAt: NOW,
     }
@@ -1322,7 +1319,6 @@ describe('useTournamentStore — invite/remove members', () => {
       id: crypto.randomUUID(),
       tournamentId: idA,
       userId: '11111111-1111-4111-8111-111111111111',
-      memberEmail: 'a@example.com',
       createdAt: NOW,
       updatedAt: NOW,
     }
@@ -1351,7 +1347,6 @@ describe('useTournamentStore — invite/remove members', () => {
       id: crypto.randomUUID(),
       tournamentId: idA,
       userId: '11111111-1111-4111-8111-111111111111',
-      memberEmail: 'a@example.com',
       createdAt: NOW,
       updatedAt: NOW,
     }
@@ -1359,7 +1354,6 @@ describe('useTournamentStore — invite/remove members', () => {
       id: crypto.randomUUID(),
       tournamentId: idB,
       userId: '22222222-2222-4222-8222-222222222222',
-      memberEmail: 'b@example.com',
       createdAt: NOW,
       updatedAt: NOW,
     }
@@ -1406,7 +1400,6 @@ describe('useTournamentStore — invite/remove members', () => {
 
     expect(store.currentTournamentMembers).toHaveLength(1)
     expect(store.currentTournamentMembers[0]!.id).toBe(invited.id)
-    expect(store.currentTournamentMembers[0]!.memberEmail).toBe('bob@example.com')
   })
 
   it('inviteMemberByDisplayName — does NOT append when current modal targets a different tournament', async () => {

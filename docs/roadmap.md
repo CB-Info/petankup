@@ -35,7 +35,6 @@
 | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
 | Lire le statut d'amitié **d'une seule personne** — la page de profil charge aujourd'hui toutes les relations                                                                           | A3      |
 | Demander en ami **par identifiant** plutôt que par pseudo — un renommage entre l'affichage et le clic fait échouer                                                                     | A3      |
-| **Email des membres de tournoi** : vestige d'un système d'invitation par email abandonné. Vérifier qu'aucun consommateur ne le lit avant de retirer                                    | ancien  |
 | **Deux fenêtres de visibilité** (tournoi, profil) qui font la même chose — à unifier                                                                                                   | A4      |
 | **Pseudo figé** affiché au lieu du pseudo à jour pour un visiteur non-propriétaire sur les cartes d'équipe. Corriger exigerait une requête supplémentaire                              | ancien  |
 | Contrainte orpheline en base ; commentaire manquant sur le helper de visibilité des matchs libres                                                                                      | ancien  |
