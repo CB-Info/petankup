@@ -111,6 +111,28 @@ const runnersUp = computed(() =>
   podiumDisplayOrder.value.filter((entry) => entry.rank !== 1),
 );
 
+// Le podium se dévoile quand il s'affiche, y compris quand le tournoi se termine
+// en direct pendant qu'on attend sur cette page.
+const podiumIsVisible = computed(
+  () =>
+    !isLoadingDetail.value &&
+    currentTournament.value?.id === tournamentId.value &&
+    tournamentIsCompleted.value &&
+    championEntry.value !== null,
+);
+
+const {
+  isRevealing,
+  canReplayReveal,
+  confettiStartDelay,
+  showWholePodium,
+  replayReveal,
+  revealWithRank,
+} = usePodiumReveal(
+  () => podiumIsVisible.value,
+  () => podiumEntries.value.length,
+);
+
 // Nombre de manches jouées (footer) : manches distinctes des matchs déjà
 // chargés — calcul d'affichage, pas une règle métier.
 const roundCount = computed(
@@ -244,48 +266,54 @@ useHead(() => ({
           >
             {{ currentTournament.name }}
           </p>
-          <h1
-            class="mt-1 font-disp text-[40px] font-extrabold tracking-[-0.02em] uppercase text-(--pk-cream)"
+          <div
+            v-bind="revealWithRank(1, 'animate-podium-rise')"
+            class="flex w-full flex-col items-center"
           >
-            Champions
-          </h1>
+            <h1
+              class="mt-1 font-disp text-[40px] font-extrabold tracking-[-0.02em] uppercase text-(--pk-cream)"
+            >
+              Champions
+            </h1>
 
-          <div class="relative mt-4">
-            <span
-              aria-hidden="true"
-              class="pointer-events-none absolute top-1/2 left-1/2 size-75 -translate-x-1/2 -translate-y-1/2 [background:radial-gradient(circle,rgb(var(--pk-gold-rgb)/0.28),transparent_65%)]"
-            />
-            <BouleAvatar
-              tone="gold"
-              :size="110"
-              :aria-label="`Champions : ${championEntry.team.name}`"
-            >
-              <UIcon name="i-lucide-trophy" class="size-9 text-(--pk-navy)" />
-            </BouleAvatar>
-          </div>
+            <div class="relative mt-4">
+              <span
+                aria-hidden="true"
+                class="pointer-events-none absolute top-1/2 left-1/2 size-75 -translate-x-1/2 -translate-y-1/2 [background:radial-gradient(circle,rgb(var(--pk-gold-rgb)/0.28),transparent_65%)]"
+              />
+              <BouleAvatar
+                v-bind="revealWithRank(1, 'animate-podium-pop')"
+                tone="gold"
+                :size="110"
+                :aria-label="`Champions : ${championEntry.team.name}`"
+              >
+                <UIcon name="i-lucide-trophy" class="size-9 text-(--pk-navy)" />
+              </BouleAvatar>
+            </div>
 
-          <h2
-            class="mt-4 truncate font-disp text-[26px] font-extrabold tracking-[-0.01em] text-(--pk-cream)"
-          >
-            {{ championEntry.team.name }}
-          </h2>
+            <h2
+              class="mt-4 max-w-full truncate font-disp text-[26px] font-extrabold tracking-[-0.01em] text-(--pk-cream)"
+            >
+              {{ championEntry.team.name }}
+            </h2>
 
-          <div class="mt-3 flex flex-wrap items-center justify-center gap-2">
-            <span
-              class="rounded-lg bg-[rgb(var(--pk-gold-rgb)/0.14)] px-2.5 py-1.25 font-disp text-[11px] font-extrabold tracking-[0.04em] uppercase text-secondary"
-            >
-              {{ championWinsLabel }}
-            </span>
-            <span
-              class="rounded-lg bg-[rgb(var(--pk-gold-rgb)/0.14)] px-2.5 py-1.25 font-disp text-[11px] font-extrabold tracking-[0.04em] uppercase text-secondary"
-            >
-              {{ championLossesLabel }}
-            </span>
-            <span
-              class="rounded-lg bg-[rgb(var(--pk-gold-rgb)/0.14)] px-2.5 py-1.25 font-disp text-[11px] font-extrabold tracking-[0.04em] uppercase text-secondary"
-            >
-              {{ championDiffLabel }}
-            </span>
+            <div class="mt-3 flex flex-wrap items-center justify-center gap-2">
+              <span
+                class="rounded-lg bg-[rgb(var(--pk-gold-rgb)/0.14)] px-2.5 py-1.25 font-disp text-[11px] font-extrabold tracking-[0.04em] uppercase text-secondary"
+              >
+                {{ championWinsLabel }}
+              </span>
+              <span
+                class="rounded-lg bg-[rgb(var(--pk-gold-rgb)/0.14)] px-2.5 py-1.25 font-disp text-[11px] font-extrabold tracking-[0.04em] uppercase text-secondary"
+              >
+                {{ championLossesLabel }}
+              </span>
+              <span
+                class="rounded-lg bg-[rgb(var(--pk-gold-rgb)/0.14)] px-2.5 py-1.25 font-disp text-[11px] font-extrabold tracking-[0.04em] uppercase text-secondary"
+              >
+                {{ championDiffLabel }}
+              </span>
+            </div>
           </div>
         </div>
 
@@ -294,6 +322,7 @@ useHead(() => ({
           <div
             v-for="entry in runnersUp"
             :key="entry.team.id"
+            v-bind="revealWithRank(entry.rank, 'animate-podium-rise')"
             class="flex flex-col items-center gap-1.5 rounded-(--pk-r-card) bg-white/6 p-3.5 text-center"
           >
             <BouleAvatar :tone="medalTone(entry.rank)" :size="48" />
@@ -341,6 +370,18 @@ useHead(() => ({
           Revoir le classement complet
         </UButton>
 
+        <UButton
+          v-if="canReplayReveal && championEntry"
+          variant="ghost"
+          color="neutral"
+          icon="i-lucide-rotate-ccw"
+          block
+          class="mt-1 min-h-11 font-sans text-sm font-bold text-(--pk-on-navy-2) hover:bg-white/5 active:bg-white/5"
+          @click="replayReveal"
+        >
+          Revoir l'animation
+        </UButton>
+
         <p
           class="mt-4.5 text-center font-sans text-[11.5px] tracking-[0.04em] text-(--pk-on-navy-3)"
         >
@@ -353,6 +394,21 @@ useHead(() => ({
             · {{ roundCount }} {{ roundCount > 1 ? "manches" : "manche" }}
           </template>
         </p>
+
+        <template v-if="isRevealing">
+          <ConfettisPodium :start-delay="confettiStartDelay" />
+          <!-- Couvre l'écran : un appui n'importe où passe l'animation, sans
+               toucher par erreur un bouton placé dessous. -->
+          <button
+            type="button"
+            class="fixed inset-0 z-50 flex items-end justify-center pb-[calc(1.5rem+env(safe-area-inset-bottom))] font-sans text-sm text-(--pk-cream)"
+            @click="showWholePodium"
+          >
+            <span class="rounded-full bg-(--pk-navy-deep) px-4 py-2">
+              Toucher pour passer
+            </span>
+          </button>
+        </template>
       </div>
     </div>
   </div>

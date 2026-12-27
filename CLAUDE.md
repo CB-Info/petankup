@@ -134,7 +134,7 @@ Contrôles **identitaires à état** (pastilles navy translucides, onglets actif
 
 ### Composants Direction C (design system maison)
 
-`AppHeader`, `BouleAvatar` (+ util `medalTone`), `StatutBadge`, `CarteTournoi`, `CarteEquipe`, `ScoreboardEquipe`, `LigneClassement` (+ `LigneClassementEntete`), `CarteSelection`, `GoogleLogo`, `PremiereConnexion`, `PageLegale`, `LiensLegaux`. **Audit Nuxt UI obligatoire avant tout nouveau composant maison.**
+`AppHeader`, `BouleAvatar` (+ util `medalTone`), `StatutBadge`, `CarteTournoi`, `CarteEquipe`, `ScoreboardEquipe`, `LigneClassement` (+ `LigneClassementEntete`), `CarteSelection`, `GoogleLogo`, `PremiereConnexion`, `PageLegale`, `LiensLegaux`, `ConfettisPodium`. **Audit Nuxt UI obligatoire avant tout nouveau composant maison.**
 
 ### Règles de couleur transverses
 
@@ -419,6 +419,11 @@ base restent le filet, jamais la première ligne :
   `updateTournamentDetails`), qui n'envoie que ses colonnes. Ne jamais
   renvoyer le tournoi entier : depuis un écran périmé, l'ancien statut
   rouvrirait un tournoi Terminé.
+- **Podium animé** : la page de résultats dévoile le podium à chaque ouverture
+  (`usePodiumReveal`, durées dans `app/utils/podium-reveal.ts`), sauf si le
+  téléphone demande de réduire les animations. L'organisateur qui termine y est
+  amené ; ceux qui suivent en direct reçoivent une annonce
+  (`usePodiumAnnouncement`), leur écran ne change pas seul.
 - Deux visibilités : `private` (par défaut : owner + membres invités)
   ou `public` (visible de tous les utilisateurs authentifiés, et d'un
   visiteur sans compte qui a son identifiant). Modifiable à tout moment,
