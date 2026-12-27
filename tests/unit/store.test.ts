@@ -989,6 +989,18 @@ describe('useTournamentStore — visibility partition', () => {
     expect(store.publicTournaments[0]!.name).toBe('Their public')
   })
 
+  it('a tournament whose organizer deleted their account is public, never mine', async () => {
+    const store = useTournamentStore()
+    await flushPromises()
+    await mockRepositoryRef.current!.createTournament(
+      makeTournament({ visibility: 'public', status: 'completed', ownerId: null }),
+    )
+    await store.loadTournaments()
+
+    expect(store.myTournaments).toHaveLength(0)
+    expect(store.publicTournaments).toHaveLength(1)
+  })
+
   it('myTournaments and publicTournaments are empty when session is null (logout)', async () => {
     stubSessionRef.value = null
     stubUserRef.value = null

@@ -19,7 +19,9 @@ export interface Tournament {
   finalBracketSize?: number;
   status: TournamentStatus;
   visibility: TournamentVisibility;
-  ownerId: string;
+  // null = l'organisateur a supprimé son compte. N'arrive qu'à un tournoi
+  // terminé, qui n'est alors plus modifiable.
+  ownerId: string | null;
   createdAt: string;
   updatedAt: string;
 }

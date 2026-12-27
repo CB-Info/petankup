@@ -486,7 +486,7 @@ export type Database = {
           id: string
           location: string | null
           name: string
-          owner_id: string
+          owner_id: string | null
           status: Database["public"]["Enums"]["tournament_status"]
           updated_at: string
           visibility: Database["public"]["Enums"]["tournament_visibility"]
@@ -501,7 +501,7 @@ export type Database = {
           id?: string
           location?: string | null
           name: string
-          owner_id: string
+          owner_id?: string | null
           status?: Database["public"]["Enums"]["tournament_status"]
           updated_at?: string
           visibility?: Database["public"]["Enums"]["tournament_visibility"]
@@ -516,7 +516,7 @@ export type Database = {
           id?: string
           location?: string | null
           name?: string
-          owner_id?: string
+          owner_id?: string | null
           status?: Database["public"]["Enums"]["tournament_status"]
           updated_at?: string
           visibility?: Database["public"]["Enums"]["tournament_visibility"]
@@ -700,6 +700,7 @@ export type Database = {
         Args: { p_name: string; p_players: Json; p_tournament_id: string }
         Returns: string
       }
+      delete_my_account: { Args: never; Returns: undefined }
       find_account_by_display_name: {
         Args: { p_display_name: string }
         Returns: {

@@ -61,7 +61,7 @@
 --      avant la suppression ; le résultat matérialisé subsiste, et c'est lui
 --      qui déclenche le recompute fautif.
 --   10 S7 : suppression du compte U2 → le match avec U3 survit, pseudo
---      conservé, stats de U3 inchangées ; les matchs dont U2 était le
+--      effacé, stats de U3 inchangées ; les matchs dont U2 était le
 --      dernier compte disparaissent (S8 en passant).
 --   11 S8 : suppression de U3, dernier compte du match restant → plus rien.
 --   12 non-régression : tournament_freeze_check, ranking_fixtures_check et
@@ -643,9 +643,8 @@ select pg_temp.assert_eq_int(
   5, 'cas 13d: les matchs de U1 survivent (S7)');
 select pg_temp.assert_eq_int(
   (select count(*) from public.free_match_players p
-     join pg_temp.fixture_profile f on f.id = 'c1000000-0000-4000-8000-000000000001'
-    where p.user_id is null and p.display_name = f.display_name),
-  5, 'cas 13e: U1 détaché de ses 5 matchs, pseudo conservé');
+    where p.user_id is null and p.display_name = 'Joueur supprimé'),
+  5, 'cas 13e: U1 détaché de ses 5 matchs, pseudo effacé');
 select pg_temp.assert_eq_int(
   (select count(*) from public.free_matches where created_by = 'c1000000-0000-4000-8000-000000000001'),
   0, 'cas 13f: créateur détaché (R2)');
@@ -653,11 +652,11 @@ select pg_temp.assert_free_stats('c1000000-0000-4000-8000-000000000002', 5, 1, 4
 select pg_temp.assert_free_stats('c1000000-0000-4000-8000-000000000003', 1, 0, 1, 11, 13, 'cas 13h: stats U3 inchangées');
 select pg_temp.assert_eq_int(
   (select count(*) from public.tournaments where id = 'f5000000-0000-4000-8000-000000000001'),
-  0, 'cas 13i: tournoi de U1 supprimé en cascade (comportement existant)');
+  1, 'cas 13i: le tournoi terminé de U1 reste, U4 y étant relié');
 
 -- ----------------------------------------------------------------------------
 -- Cas 10 — S7 : suppression du compte U2. M2 (U3 encore lié) survit, la ligne
--- de U2 garde son pseudo ; les stats de U3 sont inchangées ; celles de U2
+-- de U2 devient « Joueur supprimé » (20261228100000) ; les stats de U3 sont inchangées ; celles de U2
 -- disparaissent. M3..M6 n'avaient plus que U2 comme compte : S8 les supprime.
 -- ----------------------------------------------------------------------------
 
@@ -668,10 +667,9 @@ select pg_temp.assert_eq_int(
   1, 'cas 10a: le match avec un autre compte survit (S7)');
 select pg_temp.assert_eq_int(
   (select count(*) from public.free_match_players p
-     join pg_temp.fixture_profile f on f.id = 'c1000000-0000-4000-8000-000000000002'
     where p.match_id = pg_temp.match_id('M2') and p.side = 'B'
-      and p.user_id is null and p.display_name = f.display_name),
-  1, 'cas 10b: ligne de U2 détachée, pseudo conservé');
+      and p.user_id is null and p.display_name = 'Joueur supprimé'),
+  1, 'cas 10b: ligne de U2 détachée, pseudo effacé');
 select pg_temp.assert_free_stats('c1000000-0000-4000-8000-000000000003', 1, 0, 1, 11, 13, 'cas 10c: stats U3 inchangées');
 select pg_temp.assert_eq_int(
   (select count(*) from public.user_free_match_stats where user_id = 'c1000000-0000-4000-8000-000000000002'),

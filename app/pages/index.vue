@@ -152,11 +152,11 @@ const sortedPublicTournaments = computed(() => {
 // n'affiche pas "Organisé par moi".
 const ownerIdsToHydrate = computed(() => {
   const ownerIds = new Set<string>();
-  for (const tournament of sortedSharedTournaments.value) {
-    ownerIds.add(tournament.ownerId);
-  }
-  for (const tournament of sortedPublicTournaments.value) {
-    ownerIds.add(tournament.ownerId);
+  for (const { ownerId } of [
+    ...sortedSharedTournaments.value,
+    ...sortedPublicTournaments.value,
+  ]) {
+    if (ownerId !== null) ownerIds.add(ownerId);
   }
   return [...ownerIds];
 });
@@ -173,8 +173,10 @@ watch(
 );
 
 // Nom de l'organisateur si son profil est déjà résolu, sinon null (la
-// ligne "Organisé par" est alors omise — pas de placeholder).
-function organizerName(ownerId: string): string | null {
+// ligne "Organisé par" est alors omise — pas de placeholder). Pas de nom non
+// plus quand l'organisateur a supprimé son compte.
+function organizerName(ownerId: string | null): string | null {
+  if (ownerId === null) return null;
   return profileById.value[ownerId]?.displayName ?? null;
 }
 
@@ -189,7 +191,7 @@ const allEmpty = computed(
 // l'organisateur pour les tournois partagés/publics quand son profil est
 // résolu. Le statut n'y figure pas (porté par le label de la carte).
 function tournamentSubInfo(
-  tournament: { date: string; location?: string; ownerId: string },
+  tournament: { date: string; location?: string; ownerId: string | null },
   withOrganizer = false,
 ): string {
   const parts = [formatDate(tournament.date)];

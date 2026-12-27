@@ -87,6 +87,26 @@ describe('mapTournamentRowToDomain', () => {
     })
   })
 
+  it('keeps a null owner when the organizer deleted their account', () => {
+    const row: TournamentRow = {
+      id: TOURNAMENT_ID,
+      name: 'Tournoi sans organisateur',
+      date: '2026-05-10',
+      location: null,
+      description: null,
+      format: 'round_robin',
+      status: 'completed',
+      visibility: 'public',
+      owner_id: null,
+      created_at: NOW,
+      updated_at: NOW,
+      completed_at: NOW,
+      final_bracket_size: null,
+    }
+
+    expect(mapTournamentRowToDomain(row).ownerId).toBeNull()
+  })
+
   it('converts null location and description to undefined', () => {
     const row: TournamentRow = {
       id: TOURNAMENT_ID,
