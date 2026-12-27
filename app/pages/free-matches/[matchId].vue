@@ -12,6 +12,7 @@
 //
 // Header (mode interne) déclaré via useAppHeader, rendu une fois par le layout.
 import type { CarteEquipePlayer } from "../../components/CarteEquipe.vue";
+import type { HeaderAction } from "../../composables/useAppHeader";
 import type { FreeMatch, FreeMatchSide, FreeMatchVisibility } from "../../types";
 import {
   FREE_MATCH_FORMAT_LABELS,
@@ -19,6 +20,7 @@ import {
   playersOnSide,
   winnerSideOf,
 } from "../../utils/free-match";
+import { describeFreeMatchLeave } from "../../utils/leave-description";
 import { shouldReloadProfile } from "../../utils/profile-load";
 
 const route = useRoute();
@@ -32,6 +34,7 @@ const { currentUserId, identityUnavailable, lastResolveError } =
   storeToRefs(identityStore);
 const { showError } = useErrorToast();
 const { announceWriteRefusal } = useWriteRefusedFeedback();
+const { announceInvitationRefusal } = useInvitationFeedback();
 const toast = useToast();
 
 const matchId = computed(() => route.params.matchId as string);
@@ -174,6 +177,7 @@ function cardPlayersOf(side: FreeMatchSide): CarteEquipePlayer[] {
   return playersOnSide(players, side).map((player) => ({
     displayName: getPlayerDisplayName(player, profileById.value),
     userId: player.userId,
+    isPending: player.pendingUserId !== undefined,
   }));
 }
 
@@ -239,6 +243,72 @@ async function confirmDelete() {
   }
 }
 
+// --- Retrait (tout joueur relié au match) ---
+
+const isLinkedToMatch = computed(
+  () =>
+    freeMatch.value?.players.some(
+      (player) => player.userId !== null && player.userId === currentUserId.value,
+    ) ?? false,
+);
+
+const leaveModalOpen = ref(false);
+const isLeaving = ref(false);
+
+const leaveDescription = computed(() =>
+  describeFreeMatchLeave(freeMatch.value?.players ?? []),
+);
+
+function askLeaveConfirmation() {
+  if (!isLinkedToMatch.value) return;
+  leaveModalOpen.value = true;
+}
+
+watch(isLinkedToMatch, (canLeave) => {
+  if (!canLeave) leaveModalOpen.value = false;
+});
+
+async function confirmLeave() {
+  if (isLeaving.value) return;
+  isLeaving.value = true;
+  try {
+    await freeMatchStore.leaveFreeMatch(matchId.value);
+    leaveModalOpen.value = false;
+    toast.add({
+      title: "Votre compte n'est plus relié à ce match",
+      color: "success",
+      icon: "i-lucide-check",
+    });
+    await navigateTo("/");
+  } catch (error) {
+    if (!announceInvitationRefusal(error)) showError(error);
+  } finally {
+    isLeaving.value = false;
+  }
+}
+
+function buildHeaderActions(): HeaderAction[] {
+  const headerActions: HeaderAction[] = [];
+  if (isLinkedToMatch.value) {
+    headerActions.push({
+      id: "leave",
+      icon: "i-lucide-log-out",
+      label: "Me retirer",
+      ariaLabel: "Me retirer du match",
+      onClick: askLeaveConfirmation,
+    });
+  }
+  if (isCreatorOfCurrentFreeMatch.value) {
+    headerActions.push({
+      id: "delete",
+      icon: "i-lucide-trash-2",
+      ariaLabel: "Supprimer le match",
+      onClick: askDeleteConfirmation,
+    });
+  }
+  return headerActions;
+}
+
 // Config header. Pas de header sur les états chargement / introuvable /
 // erreur (comme la page tournoi) : on mirror la branche valide du template.
 const { set: setHeader, clear: clearHeader } = useAppHeader();
@@ -254,16 +324,7 @@ watchEffect(() => {
     kicker: "● Match libre",
     title: formatLabel.value,
     subtitle: headerSubtitle.value,
-    actions: isCreatorOfCurrentFreeMatch.value
-      ? [
-          {
-            id: "delete",
-            icon: "i-lucide-trash-2",
-            ariaLabel: "Supprimer le match",
-            onClick: askDeleteConfirmation,
-          },
-        ]
-      : [],
+    actions: buildHeaderActions(),
   });
 });
 
@@ -365,6 +426,14 @@ useHead(() => ({
         v-model:open="deleteModalOpen"
         :is-submitting="isDeleting"
         @confirmed="confirmDelete"
+      />
+
+      <LeaveConfirmModal
+        v-model:open="leaveModalOpen"
+        title="Me retirer du match"
+        :description="leaveDescription"
+        :is-submitting="isLeaving"
+        @confirmed="confirmLeave"
       />
     </div>
   </div>

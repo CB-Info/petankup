@@ -101,7 +101,7 @@ describe('SupabaseRepository — getFreeMatchById', () => {
     const freeMatch = await repo.getFreeMatchById(MATCH_ID)
 
     expect(from).toHaveBeenCalledWith('free_matches')
-    expect(chain.select).toHaveBeenCalledWith('*, free_match_players(*)')
+    expect(chain.select).toHaveBeenCalledWith('*, free_match_players(*, free_match_invitations(user_id))')
     expect(chain.eq).toHaveBeenCalledWith('id', MATCH_ID)
     expect(chain.maybeSingle).toHaveBeenCalled()
     expect(freeMatch?.id).toBe(MATCH_ID)

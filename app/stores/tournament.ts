@@ -13,6 +13,7 @@ import type {
   Tournament,
   TournamentContent,
   TournamentDetailsChange,
+  TournamentInvitation,
   TournamentMember,
   TournamentVisibility,
 } from '../types'
@@ -79,6 +80,10 @@ export const useTournamentStore = defineStore('tournament', () => {
   // tournoi courant, chargée à la demande par loadTournamentMembers.
   // Exposé dans le `return` car consommé par le composant.
   const currentTournamentMembers = ref<TournamentMember[]>([])
+
+  // Invitations sans réponse du tournoi courant, chargées avec les membres.
+  // Toujours vide pour qui n'est pas l'organisateur.
+  const currentTournamentInvitations = ref<TournamentInvitation[]>([])
 
   // Garde de cohérence : id du tournoi pour lequel
   // currentTournamentMembers a été chargé. Permet à inviteMemberByDisplayName de
@@ -149,6 +154,20 @@ export const useTournamentStore = defineStore('tournament', () => {
     if (userId === null) return false
     if (currentTournament.value === null) return false
     return currentTournament.value.ownerId === userId
+  })
+
+  // Le compte de l'utilisateur est-il relié au tournoi affiché, dans une équipe
+  // ou comme membre ? L'organisateur ne l'est que s'il joue.
+  const currentUserIsInCurrentTournament = computed<boolean>(() => {
+    const userId = identityStore.currentUserId
+    if (userId === null || currentTournament.value === null) return false
+    const isInATeam = teams.value.some(team =>
+      team.players.some(player => player.userId === userId),
+    )
+    const isMember = currentTournamentMembers.value.some(
+      member => member.userId === userId,
+    )
+    return isInATeam || isMember
   })
 
   // Erreur du dernier loadTournaments. La home la surface dans une
@@ -299,8 +318,7 @@ export const useTournamentStore = defineStore('tournament', () => {
       matches.value = []
       ranking.value = []
       pools.value = []
-      currentTournamentMembers.value = []
-      currentTournamentMembersTournamentId.value = null
+      clearTournamentPeople()
 
       const reading = await readTournament(id)
       if (requestId !== lastLoadTournamentRequestId) return
@@ -385,7 +403,10 @@ export const useTournamentStore = defineStore('tournament', () => {
     if (tournamentId === undefined) return true
 
     const operationCountBeforeReading = startedOperationCount
-    const reading = await readTournament(tournamentId)
+    const [reading, people] = await Promise.all([
+      readTournament(tournamentId),
+      rereadTournamentPeople(tournamentId),
+    ])
     if (startedOperationCount !== operationCountBeforeReading) return false
 
     if (reading === undefined) {
@@ -396,6 +417,7 @@ export const useTournamentStore = defineStore('tournament', () => {
     teams.value = keepDisplayedOrder(teams.value, reading.teams)
     matches.value = keepDisplayedOrder(matches.value, reading.matches)
     pools.value = reading.pools
+    if (people !== undefined) showTournamentPeople(people)
     refreshRanking()
     return true
   }
@@ -766,33 +788,67 @@ export const useTournamentStore = defineStore('tournament', () => {
   // que lastLoadTournamentRequestId.
   let lastLoadTournamentMembersRequestId = 0
 
+  // Qui a accepté, et qui n'a pas encore répondu.
+  type TournamentPeople = {
+    members: TournamentMember[]
+    invitations: TournamentInvitation[]
+  }
+
+  async function readTournamentPeople(tournamentId: string): Promise<TournamentPeople> {
+    const [members, invitations] = await Promise.all([
+      repository.getMembersByTournament(tournamentId),
+      isOwnerOfCurrentTournament.value
+        ? repository.getInvitationsByTournament(tournamentId)
+        : [],
+    ])
+    return { members, invitations }
+  }
+
+  // Suivi en direct : rien à relire si cet écran ne les a jamais chargés.
+  async function rereadTournamentPeople(
+    tournamentId: string,
+  ): Promise<TournamentPeople | undefined> {
+    if (currentTournamentMembersTournamentId.value !== tournamentId) return undefined
+    return readTournamentPeople(tournamentId)
+  }
+
+  function showTournamentPeople(people: TournamentPeople): void {
+    currentTournamentMembers.value = people.members
+    currentTournamentInvitations.value = people.invitations
+  }
+
+  function clearTournamentPeople(): void {
+    showTournamentPeople({ members: [], invitations: [] })
+    currentTournamentMembersTournamentId.value = null
+  }
+
   async function loadTournamentMembers(tournamentId: string): Promise<void> {
     const requestId = ++lastLoadTournamentMembersRequestId
     // Clear-at-start : pas de flash des membres du tournoi précédent
     // pendant le RTT Supabase lors d'une navigation cross-tournament.
-    currentTournamentMembers.value = []
+    clearTournamentPeople()
     currentTournamentMembersTournamentId.value = tournamentId
     return withLoading(async () => {
-      const fetched = await repository.getMembersByTournament(tournamentId)
+      const people = await readTournamentPeople(tournamentId)
       if (requestId !== lastLoadTournamentMembersRequestId) return
-      currentTournamentMembers.value = fetched
+      showTournamentPeople(people)
     })
   }
 
-  // Invitation d'un membre au tournoi. La RPC repo retourne la ligne
-  // insérée (ids et dates) que l'on append au state du
+  // Invitation d'un joueur au tournoi : il n'en sera membre qu'en acceptant. La
+  // RPC repo retourne l'invitation, que l'on append au state du
   // modal SI le modal vise toujours le même tournoi. Sinon (cas
   // défensif : navigation entre invitation déclenchée et résolution),
   // l'écriture serait incohérente avec ce que l'utilisateur regarde
-  // — on laisse passer la promesse sans toucher à currentTournamentMembers.
+  // — on laisse passer la promesse sans toucher à la liste.
   // InviteMemberError se propage naturellement (withLoading ne swallow
   // pas) ; le composant en B.3 dispatch via `instanceof InviteMemberError`.
   async function inviteMemberByDisplayName(
     tournamentId: string,
     displayName: string,
-  ): Promise<TournamentMember> {
+  ): Promise<TournamentInvitation> {
     return withLoading(async () => {
-      const insertedMember = await repository.inviteMemberByDisplayName(
+      const newInvitation = await repository.inviteMemberByDisplayName(
         tournamentId,
         displayName,
       )
@@ -800,13 +856,42 @@ export const useTournamentStore = defineStore('tournament', () => {
       // rend jamais sans son pseudo en cache, donc aucun placeholder/identité
       // ne flashe. loadProfilesByIds est best-effort (ne throw pas) ; en cas
       // d'échec, l'UI retombe sur le placeholder neutre, jamais l'email.
-      await profileStore.loadProfilesByIds([insertedMember.userId])
+      await profileStore.loadProfilesByIds([newInvitation.userId])
       if (
-        currentTournamentMembersTournamentId.value === insertedMember.tournamentId
+        currentTournamentMembersTournamentId.value === newInvitation.tournamentId
       ) {
-        currentTournamentMembers.value.push(insertedMember)
+        currentTournamentInvitations.value.push(newInvitation)
       }
-      return insertedMember
+      return newInvitation
+    })
+  }
+
+  // Le nom déjà écrit dans une équipe y reste : une relecture retire son
+  // « en attente ».
+  async function cancelInvitation(invitationId: string): Promise<void> {
+    return withLoading(async () => {
+      await repository.cancelTournamentInvitation(invitationId)
+      currentTournamentInvitations.value = currentTournamentInvitations.value.filter(
+        invitation => invitation.id !== invitationId,
+      )
+      refreshIsRequested = true
+    })
+  }
+
+  // Se retirer du tournoi affiché. Rend false s'il ne lui est plus visible (un
+  // tournoi privé organisé par un autre) : la page doit alors être quittée.
+  async function leaveCurrentTournament(): Promise<boolean> {
+    return withLoading(async () => {
+      const tournament = requireCurrentTournament()
+      const staysVisible
+        = isOwnerOfCurrentTournament.value || tournament.visibility === 'public'
+      await repository.leaveTournament(tournament.id)
+      myMemberships.value = myMemberships.value.filter(
+        membership => membership.tournamentId !== tournament.id,
+      )
+      if (staysVisible) refreshIsRequested = true
+      else forgetTournament(tournament.id)
+      return staysVisible
     })
   }
 
@@ -833,8 +918,7 @@ export const useTournamentStore = defineStore('tournament', () => {
       if (currentSession === null) {
         tournaments.value = []
         myMemberships.value = []
-        currentTournamentMembers.value = []
-        currentTournamentMembersTournamentId.value = null
+        clearTournamentPeople()
         hasFetchedTournaments.value = false
         lastLoadTournamentsError.value = null
       }
@@ -856,7 +940,9 @@ export const useTournamentStore = defineStore('tournament', () => {
     isOwnerOfCurrentTournament,
     hasFetchedTournaments,
     lastLoadTournamentsError,
+    currentUserIsInCurrentTournament,
     currentTournamentMembers,
+    currentTournamentInvitations,
     loadTournaments,
     loadTournamentsForCurrentSession,
     createTournament,
@@ -880,6 +966,8 @@ export const useTournamentStore = defineStore('tournament', () => {
     reopenTournament,
     loadTournamentMembers,
     inviteMemberByDisplayName,
+    cancelInvitation,
+    leaveCurrentTournament,
     removeMember,
   }
 })

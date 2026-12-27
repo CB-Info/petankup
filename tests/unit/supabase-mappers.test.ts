@@ -266,6 +266,25 @@ describe('mapTeamPlayerRowToDomain', () => {
   })
 })
 
+describe('mapTeamPlayerRowToDomain — invitation without an answer', () => {
+  it('keeps the invited account apart from the linked one', () => {
+    const player = mapTeamPlayerRowToDomain({
+      ...makeTeamPlayerRow(),
+      tournament_invitations: { user_id: INVITEE_USER_ID },
+    })
+    expect(player.userId).toBeNull()
+    expect(player.pendingUserId).toBe(INVITEE_USER_ID)
+  })
+
+  it('has no pending account when the reader may not see the invitation', () => {
+    const player = mapTeamPlayerRowToDomain({
+      ...makeTeamPlayerRow(),
+      tournament_invitations: null,
+    })
+    expect(player.pendingUserId).toBeUndefined()
+  })
+})
+
 describe('mapTeamRowToDomain', () => {
   it('translates a complete row with embedded team_players to a Team', () => {
     const row: TeamRowWithPlayers = {

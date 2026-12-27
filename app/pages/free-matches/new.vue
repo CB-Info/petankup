@@ -178,7 +178,7 @@ const visibilityOptions = [
   {
     value: "private",
     label: "Privé",
-    description: "Visible des joueurs à compte",
+    description: "Visible des joueurs qui ont accepté",
     icon: "i-lucide-lock",
   },
   {

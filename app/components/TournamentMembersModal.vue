@@ -10,7 +10,7 @@
 // - removeMember : InviteMemberError traduite en toast. Load initial : toast
 //   via useErrorToast (la liste reste affichée, l'utilisateur retentera).
 import { z } from 'zod'
-import { InviteMemberError, type InviteMemberErrorCode, type TournamentMember } from '../types'
+import { InviteMemberError, type InviteMemberErrorCode, type TournamentInvitation, type TournamentMember } from '../types'
 
 // Validation du pseudo saisi avant envoi à la RPC. trim + 1–50 chars,
 // aligné sur la CHECK display_name côté DB. La RPC fait elle-même le
@@ -39,7 +39,8 @@ const openModel = computed({
 })
 
 const tournamentStore = useTournamentStore()
-const { currentTournamentMembers } = storeToRefs(tournamentStore)
+const { currentTournamentMembers, currentTournamentInvitations }
+  = storeToRefs(tournamentStore)
 const profileStore = useProfileStore()
 const { profileById } = storeToRefs(profileStore)
 const { showError } = useErrorToast()
@@ -49,6 +50,7 @@ const inviteState = reactive({ displayName: '' })
 const inviteError = ref<InviteMemberErrorCode | null>(null)
 const isInviting = ref(false)
 const removingMemberId = ref<string | null>(null)
+const cancellingInvitationId = ref<string | null>(null)
 const isLoadingMembers = ref(false)
 
 // UForm valide sur la valeur trimmée tout en bindant l'input sur l'état
@@ -62,16 +64,22 @@ const trimmedInviteState = computed(() => ({
 // (l'invitant invite par pseudo et ne doit pas voir l'email du membre). Le
 // pseudo étant NOT NULL + unique depuis la Phase D, aucun fallback email n'a
 // de raison d'exister.
-function memberDisplayName(member: TournamentMember): string {
+function memberDisplayName(member: TournamentMember | TournamentInvitation): string {
   return profileById.value[member.userId]?.displayName ?? '…'
 }
 
-// Hydrate les profils des membres affichés à chaque évolution de la liste.
+const nobodyIsInvited = computed(
+  () =>
+    currentTournamentMembers.value.length === 0
+    && currentTournamentInvitations.value.length === 0,
+)
+
+// Hydrate les profils des membres et invités affichés à chaque évolution de la liste.
 // void : fire-and-forget, best-effort (loadProfilesByIds ne throw pas).
 watch(
-  currentTournamentMembers,
-  (members) => {
-    const memberUserIds = members.map(member => member.userId)
+  [currentTournamentMembers, currentTournamentInvitations],
+  ([members, invitations]) => {
+    const memberUserIds = [...members, ...invitations].map(({ userId }) => userId)
     if (memberUserIds.length > 0) {
       void profileStore.loadProfilesByIds(memberUserIds)
     }
@@ -96,6 +104,7 @@ async function loadAndReset(tournamentId: string): Promise<void> {
   inviteState.displayName = ''
   inviteError.value = null
   removingMemberId.value = null
+  cancellingInvitationId.value = null
   isLoadingMembers.value = true
   try {
     await tournamentStore.loadTournamentMembers(tournamentId)
@@ -125,7 +134,7 @@ async function submitInvite(): Promise<void> {
   // Garde-fous ceinture+bretelle (les :disabled du formulaire les
   // couvrent déjà, mais on protège un appel programmatique imprévu).
   // Le check isLoadingMembers en particulier coupe la race load↔invite
-  // qui ferait disparaître le membre fraîchement ajouté quand la
+  // qui ferait disparaître l'invitation fraîchement ajoutée quand la
   // réponse tardive du load arrive APRÈS l'append de l'invite.
   if (isLoadingMembers.value) return
   if (inviteState.displayName.trim() === '') return
@@ -172,19 +181,37 @@ async function removeMemberAt(member: TournamentMember): Promise<void> {
       })
       return
     }
-    if (error instanceof InviteMemberError) {
-      const isUnexpectedFailure = error.code === 'unknown'
-      toast.add({
-        title: inviteErrorMessage(error.code),
-        color: isUnexpectedFailure ? 'error' : 'warning',
-        icon: isUnexpectedFailure ? 'i-lucide-alert-triangle' : 'i-lucide-info',
-      })
-      return
-    }
-    showError(error)
+    announceMemberFailure(error)
   }
   finally {
     removingMemberId.value = null
+  }
+}
+
+function announceMemberFailure(error: unknown): void {
+  if (error instanceof InviteMemberError) {
+    const isUnexpectedFailure = error.code === 'unknown'
+    toast.add({
+      title: inviteErrorMessage(error.code),
+      color: isUnexpectedFailure ? 'error' : 'warning',
+      icon: isUnexpectedFailure ? 'i-lucide-alert-triangle' : 'i-lucide-info',
+    })
+    return
+  }
+  showError(error)
+}
+
+async function cancelInvitationAt(invitation: TournamentInvitation): Promise<void> {
+  if (cancellingInvitationId.value !== null) return
+  cancellingInvitationId.value = invitation.id
+  try {
+    await tournamentStore.cancelInvitation(invitation.id)
+  }
+  catch (error) {
+    announceMemberFailure(error)
+  }
+  finally {
+    cancellingInvitationId.value = null
   }
 }
 
@@ -201,7 +228,9 @@ function inviteErrorMessage(code: InviteMemberErrorCode): string {
     case 'self_invite':
       return 'Vous ne pouvez pas vous inviter vous-même.'
     case 'already_member':
-      return 'Cette personne est déjà invitée.'
+      return 'Cette personne participe déjà au tournoi.'
+    case 'already_invited':
+      return 'Cette personne a déjà une invitation en attente.'
     case 'tournament_completed':
       return 'Ce tournoi est terminé, ses invités ne peuvent plus changer.'
     case 'member_in_team':
@@ -225,7 +254,7 @@ function inviteErrorMessage(code: InviteMemberErrorCode): string {
           Chargement…
         </p>
         <p
-          v-else-if="currentTournamentMembers.length === 0"
+          v-else-if="nobodyIsInvited"
           class="text-sm text-toned"
         >
           Aucun invité pour l'instant. Ajoutez le premier ci-dessous.
@@ -255,7 +284,39 @@ function inviteErrorMessage(code: InviteMemberErrorCode): string {
               @click="removeMemberAt(member)"
             />
           </li>
+          <li
+            v-for="invitation in currentTournamentInvitations"
+            :key="invitation.id"
+            class="flex items-center justify-between gap-2 rounded-lg border border-default bg-elevated p-3"
+          >
+            <UUser
+              class="min-w-0 flex-1"
+              :name="memberDisplayName(invitation)"
+              :avatar="{ alt: memberDisplayName(invitation) }"
+              :to="`/profile/${invitation.userId}`"
+            />
+            <UBadge color="neutral" variant="subtle" class="shrink-0">
+              En attente
+            </UBadge>
+            <UButton
+              variant="ghost"
+              color="neutral"
+              icon="i-lucide-x"
+              class="size-11 shrink-0 justify-center"
+              :loading="cancellingInvitationId === invitation.id"
+              :disabled="
+                cancellingInvitationId !== null
+                  && cancellingInvitationId !== invitation.id
+              "
+              :aria-label="`Annuler l'invitation de ${memberDisplayName(invitation)}`"
+              @click="cancelInvitationAt(invitation)"
+            />
+          </li>
         </ul>
+        <p class="text-sm text-toned">
+          Un joueur est relié au tournoi quand il accepte. Vous pouvez déjà le
+          mettre dans une équipe et lancer le tournoi sans attendre sa réponse.
+        </p>
       </div>
     </template>
 

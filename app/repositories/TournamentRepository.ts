@@ -7,6 +7,7 @@ import type {
   MyProfile,
   Pool,
   Profile,
+  ReceivedInvitations,
   ProfileViewpoint,
   ProfileVisibility,
   TournamentContent,
@@ -14,6 +15,7 @@ import type {
   Tournament,
   TournamentDetailsChange,
   TournamentMatch,
+  TournamentInvitation,
   TournamentMember,
   TournamentVisibility,
   UserProfileBundle,
@@ -39,8 +41,9 @@ import type {
 // en succès ; les RPC lèvent leurs codes typés. Une suppression à zéro ligne
 // peut être un refus OU une ligne déjà disparue : indistinguable ici.
 //
-// Membres : les insertions passent par la RPC inviteMemberByDisplayName (la
-// DB y normalise le pseudo et applique les règles owner / self / doublon).
+// Membres : un joueur n'entre dans un tournoi qu'en acceptant une invitation.
+// L'organisateur invite par inviteMemberByDisplayName (la DB y normalise le
+// pseudo et applique les règles owner / self / doublon) ; l'invité répond.
 // Le repository reste pass-through : aucune normalisation côté client.
 // Le repository est agnostique d'identité — getMyMemberships reçoit le
 // userId résolu par le store (cf. currentUserId), il ne le découvre pas
@@ -119,8 +122,25 @@ export interface TournamentRepository {
 
   getMembersByTournament(tournamentId: string): Promise<TournamentMember[]>
   getMyMemberships(userId: string): Promise<TournamentMember[]>
-  inviteMemberByDisplayName(tournamentId: string, displayName: string): Promise<TournamentMember>
   removeMember(memberId: string): Promise<void>
+  // Côté organisateur : les invitations sans réponse. La liste est vide pour
+  // tout autre lecteur. Annuler est sans effet si la réponse est déjà arrivée.
+  getInvitationsByTournament(tournamentId: string): Promise<TournamentInvitation[]>
+  inviteMemberByDisplayName(tournamentId: string, displayName: string): Promise<TournamentInvitation>
+  cancelTournamentInvitation(invitationId: string): Promise<void>
+
+  // Côté joueur : ses invitations aux tournois et aux matchs libres. Accepter
+  // relie son nom à son compte, même tournoi terminé ; refuser laisse le nom
+  // écrit, comme joueur libre. Échecs en InvitationError.
+  getMyInvitations(): Promise<ReceivedInvitations>
+  acceptTournamentInvitation(invitationId: string): Promise<void>
+  refuseTournamentInvitation(invitationId: string): Promise<void>
+  acceptFreeMatchInvitation(invitationId: string): Promise<void>
+  refuseFreeMatchInvitation(invitationId: string): Promise<void>
+  // Se retirer : le pseudo reste écrit, sans lien vers le compte. Sans effet
+  // pour qui n'y joue pas. Un match sans plus aucun compte relié est supprimé.
+  leaveTournament(tournamentId: string): Promise<void>
+  leaveFreeMatch(matchId: string): Promise<void>
 
   // Profils utilisateurs. La table est peuplée par le trigger DB
   // au signup (cf. C.1), le repo ne fait ni création ni

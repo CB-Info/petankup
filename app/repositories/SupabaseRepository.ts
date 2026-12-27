@@ -9,6 +9,7 @@ import type {
   InviteMemberErrorCode,
   MyProfile,
   Profile,
+  ReceivedInvitations,
   ProfileViewpoint,
   ProfileVisibility,
   Pool,
@@ -17,6 +18,7 @@ import type {
   Tournament,
   TournamentDetailsChange,
   TournamentMatch,
+  TournamentInvitation,
   TournamentMember,
   TournamentStatus,
   TournamentVisibility,
@@ -26,6 +28,7 @@ import {
   FinalPhaseError,
   FreeMatchError,
   FriendshipError,
+  InvitationError,
   InviteMemberError,
   ProfileError,
   StartTournamentError,
@@ -35,6 +38,7 @@ import {
 import { parseFinalPhaseErrorCode } from '../utils/final-phase-errors'
 import { parseFreeMatchErrorCode } from '../utils/free-match-errors'
 import { parseFriendshipErrorCode } from '../utils/friendship-errors'
+import { parseInvitationErrorCode } from '../utils/invitation-errors'
 import { parseStartTournamentErrorCode } from '../utils/start-tournament-errors'
 import { parseTeamErrorCode } from '../utils/team-errors'
 import type { TournamentRepository } from './TournamentRepository'
@@ -50,15 +54,18 @@ import {
   mapPoolTeamRowsToDomain,
   mapProfileRowToDomain,
   mapPublicTournamentJsonToDomain,
+  mapReceivedInvitationsJsonToDomain,
   mapTeamRowToDomain,
   mapTournamentDetailsToUpdate,
   mapTournamentDomainToInsert,
+  mapTournamentInvitationRowToDomain,
   mapTournamentMemberRowToDomain,
   mapTournamentRowToDomain,
   mapFriendshipsJsonToDomain,
   mapUserProfileBundleJsonToDomain,
   type RawFriendshipsJson,
   type RawPublicTournamentJson,
+  type RawReceivedInvitationsJson,
   type RawUserProfileBundleJson,
 } from './supabase-mappers'
 
@@ -73,6 +80,7 @@ const KNOWN_INVITE_ERROR_CODES: readonly InviteMemberErrorCode[] = [
   'display_name_not_found',
   'self_invite',
   'already_member',
+  'already_invited',
   'tournament_completed',
   'member_in_team',
 ]
@@ -95,6 +103,11 @@ function mapPlayersToRpcPayload(
     display_name: player.displayName,
   }))
 }
+
+// Lectures avec les joueurs. L'invitation rattachée à un joueur n'est rendue
+// qu'à celui qui a invité ; null pour tout autre lecteur.
+const TEAM_WITH_PLAYERS = '*, team_players(*, tournament_invitations(user_id))' as const
+const FREE_MATCH_WITH_PLAYERS = '*, free_match_players(*, free_match_invitations(user_id))' as const
 
 // Une intention par écriture : jamais le tournoi entier.
 type TournamentColumnsUpdate =
@@ -344,7 +357,7 @@ export class SupabaseRepository implements TournamentRepository {
   async getTeamsByTournament(tournamentId: string): Promise<Team[]> {
     const { data, error } = await this.client
       .from('teams')
-      .select('*, team_players(*)')
+      .select(TEAM_WITH_PLAYERS)
       .eq('tournament_id', tournamentId)
       .order('created_at')
       .order('id')
@@ -357,7 +370,7 @@ export class SupabaseRepository implements TournamentRepository {
   private async getTeamByIdWithPlayers(teamId: string): Promise<Team> {
     const { data, error } = await this.client
       .from('teams')
-      .select('*, team_players(*)')
+      .select(TEAM_WITH_PLAYERS)
       .eq('id', teamId)
       .single()
     if (error !== null) throw new Error(error.message)
@@ -453,6 +466,17 @@ export class SupabaseRepository implements TournamentRepository {
     return (data ?? []).map(mapTournamentMemberRowToDomain)
   }
 
+  async getInvitationsByTournament(tournamentId: string): Promise<TournamentInvitation[]> {
+    const { data, error } = await this.client
+      .from('tournament_invitations')
+      .select('*')
+      .eq('tournament_id', tournamentId)
+      .order('created_at')
+      .order('id')
+    if (error !== null) throw new Error(error.message)
+    return (data ?? []).map(mapTournamentInvitationRowToDomain)
+  }
+
   // Invitation par pseudo. Pass-through total : pas de normalisation côté
   // client — la RPC fait `lower(trim(p_display_name))` côté DB. Les erreurs
   // métier (display_name_not_found, already_member, self_invite, not_owner)
@@ -462,7 +486,7 @@ export class SupabaseRepository implements TournamentRepository {
   async inviteMemberByDisplayName(
     tournamentId: string,
     displayName: string,
-  ): Promise<TournamentMember> {
+  ): Promise<TournamentInvitation> {
     const { data, error } = await this.client.rpc(
       'invite_tournament_member_by_display_name',
       { p_tournament_id: tournamentId, p_display_name: displayName },
@@ -473,7 +497,16 @@ export class SupabaseRepository implements TournamentRepository {
     if (data === null) {
       throw new InviteMemberError('unknown')
     }
-    return mapTournamentMemberRowToDomain(data)
+    return mapTournamentInvitationRowToDomain(data)
+  }
+
+  async cancelTournamentInvitation(invitationId: string): Promise<void> {
+    const { error } = await this.client.rpc('cancel_tournament_invitation', {
+      p_invitation_id: invitationId,
+    })
+    if (error !== null) {
+      throw new InviteMemberError(parseInviteErrorCode(error.message))
+    }
   }
 
   // Retrait d'un membre via la RPC remove_tournament_member (le DELETE direct
@@ -487,6 +520,59 @@ export class SupabaseRepository implements TournamentRepository {
     if (error !== null) {
       throw new InviteMemberError(parseInviteErrorCode(error.message))
     }
+  }
+
+  // --- Accord et retrait du joueur ---
+
+  private static throwOnInvitationError(error: { message: string } | null): void {
+    if (error !== null) throw new InvitationError(parseInvitationErrorCode(error.message))
+  }
+
+  async getMyInvitations(): Promise<ReceivedInvitations> {
+    const { data, error } = await this.client.rpc('get_my_invitations')
+    SupabaseRepository.throwOnInvitationError(error)
+    if (data === null) throw new InvitationError('unknown')
+    return mapReceivedInvitationsJsonToDomain(data as unknown as RawReceivedInvitationsJson)
+  }
+
+  async acceptTournamentInvitation(invitationId: string): Promise<void> {
+    const { error } = await this.client.rpc('accept_tournament_invitation', {
+      p_invitation_id: invitationId,
+    })
+    SupabaseRepository.throwOnInvitationError(error)
+  }
+
+  async refuseTournamentInvitation(invitationId: string): Promise<void> {
+    const { error } = await this.client.rpc('refuse_tournament_invitation', {
+      p_invitation_id: invitationId,
+    })
+    SupabaseRepository.throwOnInvitationError(error)
+  }
+
+  async acceptFreeMatchInvitation(invitationId: string): Promise<void> {
+    const { error } = await this.client.rpc('accept_free_match_invitation', {
+      p_invitation_id: invitationId,
+    })
+    SupabaseRepository.throwOnInvitationError(error)
+  }
+
+  async refuseFreeMatchInvitation(invitationId: string): Promise<void> {
+    const { error } = await this.client.rpc('refuse_free_match_invitation', {
+      p_invitation_id: invitationId,
+    })
+    SupabaseRepository.throwOnInvitationError(error)
+  }
+
+  async leaveTournament(tournamentId: string): Promise<void> {
+    const { error } = await this.client.rpc('leave_tournament', {
+      p_tournament_id: tournamentId,
+    })
+    SupabaseRepository.throwOnInvitationError(error)
+  }
+
+  async leaveFreeMatch(matchId: string): Promise<void> {
+    const { error } = await this.client.rpc('leave_free_match', { p_match_id: matchId })
+    SupabaseRepository.throwOnInvitationError(error)
   }
 
   // --- Profiles ---
@@ -580,7 +666,7 @@ export class SupabaseRepository implements TournamentRepository {
   async getFreeMatchById(id: string): Promise<FreeMatch | undefined> {
     const { data, error } = await this.client
       .from('free_matches')
-      .select('*, free_match_players(*)')
+      .select(FREE_MATCH_WITH_PLAYERS)
       .eq('id', id)
       .maybeSingle()
     if (error !== null) throw new Error(error.message)

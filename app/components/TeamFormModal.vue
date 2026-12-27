@@ -22,8 +22,12 @@ const emit = defineEmits<{
 }>()
 
 const tournamentStore = useTournamentStore()
-const { teams, currentTournament, currentTournamentMembers }
-  = storeToRefs(tournamentStore)
+const {
+  teams,
+  currentTournament,
+  currentTournamentMembers,
+  currentTournamentInvitations,
+} = storeToRefs(tournamentStore)
 const profileStore = useProfileStore()
 const { profileById } = storeToRefs(profileStore)
 const { showError } = useErrorToast()
@@ -53,8 +57,13 @@ const state = reactive<{ name: string, players: PlayerSlot[] }>({
   players: [{ userId: null, displayName: '' }],
 })
 
+// Un invité en attente garde son compte dans le slot : sans lui, corriger
+// l'équipe ferait de lui un joueur libre et détacherait son invitation.
 function playerToSlot(player: TeamPlayer): PlayerSlot {
-  return { userId: player.userId, displayName: player.displayNameSnapshot }
+  return {
+    userId: player.userId ?? player.pendingUserId ?? null,
+    displayName: player.displayNameSnapshot,
+  }
 }
 
 // Le state du formulaire reflète la team passée à l'ouverture, et repart à
@@ -79,6 +88,7 @@ function hydrateMemberProfiles() {
   const ids = [
     ownerId,
     ...currentTournamentMembers.value.map(member => member.userId),
+    ...currentTournamentInvitations.value.map(invitation => invitation.userId),
   ]
   void profileStore.loadProfilesByIds(ids)
 }
@@ -102,6 +112,7 @@ const baseOptions = computed(() => {
   return computeAvailablePlayerOptions({
     ownerId,
     members: currentTournamentMembers.value,
+    invitations: currentTournamentInvitations.value,
     profileById: profileById.value,
     teams: teams.value,
     editingTeamId: props.team?.id ?? null,

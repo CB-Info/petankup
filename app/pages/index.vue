@@ -78,6 +78,15 @@ watchEffect(() => {
 // matchsJoues/matchsTotal/equipes du tournoi in_progress (prop `tournoi`
 // d'AppHeader, cf. HeaderTournoi) — l'ajouter à la config ci-dessus.
 
+// Un tournoi accepté rejoint la liste. En échec, homeError prend le relais.
+async function reloadTournamentsAfterAcceptance() {
+  try {
+    await tournamentStore.loadTournaments();
+  } catch (error) {
+    showError(error);
+  }
+}
+
 const isRetrying = ref(false);
 
 async function retryLoadTournaments() {
@@ -197,6 +206,12 @@ useHead({ title: "Pétankup — Gestion de tournois" });
 
 <template>
   <div>
+    <InvitationsRecues
+      v-if="!homeError"
+      class="mb-6"
+      @tournament-accepted="reloadTournamentsAfterAcceptance"
+    />
+
     <div
       v-if="homeError"
       class="flex flex-col items-center gap-3 py-16 text-center"

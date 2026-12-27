@@ -14,6 +14,48 @@ export type Database = {
   }
   public: {
     Tables: {
+      free_match_invitations: {
+        Row: {
+          created_at: string
+          id: string
+          match_id: string
+          player_id: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          match_id: string
+          player_id: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          match_id?: string
+          player_id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "free_match_invitations_match_id_fkey"
+            columns: ["match_id"]
+            isOneToOne: false
+            referencedRelation: "free_matches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "free_match_invitations_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: true
+            referencedRelation: "free_match_players"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       free_match_players: {
         Row: {
           created_at: string
@@ -202,6 +244,48 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "teams_tournament_id_fkey"
+            columns: ["tournament_id"]
+            isOneToOne: false
+            referencedRelation: "tournaments"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      tournament_invitations: {
+        Row: {
+          created_at: string
+          id: string
+          team_player_id: string | null
+          tournament_id: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          team_player_id?: string | null
+          tournament_id: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          team_player_id?: string | null
+          tournament_id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tournament_invitations_team_player_id_fkey"
+            columns: ["team_player_id"]
+            isOneToOne: true
+            referencedRelation: "team_players"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tournament_invitations_tournament_id_fkey"
             columns: ["tournament_id"]
             isOneToOne: false
             referencedRelation: "tournaments"
@@ -552,13 +636,25 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      accept_free_match_invitation: {
+        Args: { p_invitation_id: string }
+        Returns: undefined
+      }
       accept_friendship: { Args: { p_user_id: string }; Returns: undefined }
+      accept_tournament_invitation: {
+        Args: { p_invitation_id: string }
+        Returns: undefined
+      }
       cancel_final_phase: {
         Args: { p_tournament_id: string }
         Returns: undefined
       }
       cancel_friendship_request: {
         Args: { p_user_id: string }
+        Returns: undefined
+      }
+      cancel_tournament_invitation: {
+        Args: { p_invitation_id: string }
         Returns: undefined
       }
       create_free_match: {
@@ -583,6 +679,7 @@ export type Database = {
         }[]
       }
       get_friendships: { Args: never; Returns: Json }
+      get_my_invitations: { Args: never; Returns: Json }
       get_my_profile: {
         Args: never
         Returns: {
@@ -615,18 +712,32 @@ export type Database = {
         Returns: {
           created_at: string
           id: string
+          team_player_id: string | null
           tournament_id: string
           updated_at: string
           user_id: string
         }
         SetofOptions: {
           from: "*"
-          to: "tournament_members"
+          to: "tournament_invitations"
           isOneToOne: true
           isSetofReturn: false
         }
       }
+      leave_free_match: { Args: { p_match_id: string }; Returns: undefined }
+      leave_tournament: {
+        Args: { p_tournament_id: string }
+        Returns: undefined
+      }
+      refuse_free_match_invitation: {
+        Args: { p_invitation_id: string }
+        Returns: undefined
+      }
       refuse_friendship: { Args: { p_user_id: string }; Returns: undefined }
+      refuse_tournament_invitation: {
+        Args: { p_invitation_id: string }
+        Returns: undefined
+      }
       remove_friendship: { Args: { p_user_id: string }; Returns: undefined }
       remove_tournament_member: {
         Args: { p_member_id: string }
@@ -714,8 +825,7 @@ export type Tables<
 
 export type TablesInsert<
   DefaultSchemaTableNameOrOptions extends
-    | keyof DefaultSchema["Tables"]
-    | { schema: keyof DatabaseWithoutInternals },
+    keyof DefaultSchema["Tables"] | { schema: keyof DatabaseWithoutInternals },
   TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
@@ -739,8 +849,7 @@ export type TablesInsert<
 
 export type TablesUpdate<
   DefaultSchemaTableNameOrOptions extends
-    | keyof DefaultSchema["Tables"]
-    | { schema: keyof DatabaseWithoutInternals },
+    keyof DefaultSchema["Tables"] | { schema: keyof DatabaseWithoutInternals },
   TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
@@ -764,8 +873,7 @@ export type TablesUpdate<
 
 export type Enums<
   DefaultSchemaEnumNameOrOptions extends
-    | keyof DefaultSchema["Enums"]
-    | { schema: keyof DatabaseWithoutInternals },
+    keyof DefaultSchema["Enums"] | { schema: keyof DatabaseWithoutInternals },
   EnumName extends (DefaultSchemaEnumNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }

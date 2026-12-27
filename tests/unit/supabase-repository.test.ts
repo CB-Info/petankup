@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '../../app/types/database.types'
-import type { TournamentMatch, Tournament, TournamentMember, UserProfileBundle } from '../../app/types'
+import type { TournamentMatch, Tournament, TournamentInvitation, UserProfileBundle } from '../../app/types'
 import { FinalPhaseError, InviteMemberError, ProfileError, StartTournamentError, TeamError, WriteRefusedError } from '../../app/types'
 import { SupabaseRepository } from '../../app/repositories/SupabaseRepository'
 
@@ -580,7 +580,7 @@ describe('SupabaseRepository — getTeamsByTournament', () => {
     const teams = await repo.getTeamsByTournament(TOURNAMENT_ID)
 
     expect(from).toHaveBeenCalledWith('teams')
-    expect(chain.select).toHaveBeenCalledWith('*, team_players(*)')
+    expect(chain.select).toHaveBeenCalledWith('*, team_players(*, tournament_invitations(user_id))')
     expect(chain.eq).toHaveBeenCalledWith('tournament_id', TOURNAMENT_ID)
     expect(teams).toHaveLength(1)
     expect(teams[0]!.tournamentId).toBe(TOURNAMENT_ID)
@@ -618,7 +618,7 @@ describe('SupabaseRepository — createTeam', () => {
     })
     // Refetch ciblé de l'équipe complète.
     expect(from).toHaveBeenCalledWith('teams')
-    expect(chain.select).toHaveBeenCalledWith('*, team_players(*)')
+    expect(chain.select).toHaveBeenCalledWith('*, team_players(*, tournament_invitations(user_id))')
     expect(chain.eq).toHaveBeenCalledWith('id', TEAM_A_ID)
     expect(chain.single).toHaveBeenCalled()
     expect(team.id).toBe(TEAM_A_ID)
@@ -1073,7 +1073,7 @@ describe('SupabaseRepository — inviteMemberByDisplayName', () => {
         p_display_name: 'Bob',
       },
     )
-    expect(inserted).toEqual<TournamentMember>({
+    expect(inserted).toEqual<TournamentInvitation>({
       id: MEMBER_ID,
       tournamentId: TOURNAMENT_ID,
       userId: INVITEE_USER_ID,
@@ -1102,6 +1102,7 @@ describe('SupabaseRepository — inviteMemberByDisplayName', () => {
   it.each([
     'display_name_not_found',
     'already_member',
+    'already_invited',
     'self_invite',
     'not_owner',
     'not_authenticated',
