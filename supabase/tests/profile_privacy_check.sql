@@ -62,7 +62,7 @@
 --   12 le contenu autorisé est identique à avant (forme du bundle, clés
 --      d'une entrée) ; not_authenticated / anon sur la RPC ; l'ACL des
 --      fonctions recréées n'est pas retombée sur EXECUTE TO PUBLIC.
---   13 get_my_profile : SA ligne avec SON réglage (public par défaut, puis
+--   13 get_my_profile : SA ligne avec SON réglage (public au départ, puis
 --      privé après bascule), jamais celle d'autrui ; sans identité →
 --      not_authenticated ; anon bloqué.
 --   14 aperçu extérieur (p_as_stranger) : sur AUTRUI → not_owner, ami
@@ -282,15 +282,13 @@ insert into auth.users (id, email, aud, role, created_at, updated_at) values
   ('d2000000-0000-4000-8000-000000000004', 'pp-d@petankup.test', 'authenticated', 'authenticated', now(), now()),
   ('d2000000-0000-4000-8000-000000000005', 'pp-e@petankup.test', 'authenticated', 'authenticated', now(), now());
 
--- Décor clé : le DÉFAUT est 'public' pour les 5 fixtures (C2/P2), scopé par
--- ids — jamais de count global.
-select pg_temp.assert_eq_int(
-  (select count(*) from public.profiles
-    where id in ('d2000000-0000-4000-8000-000000000001', 'd2000000-0000-4000-8000-000000000002',
-                 'd2000000-0000-4000-8000-000000000003', 'd2000000-0000-4000-8000-000000000004',
-                 'd2000000-0000-4000-8000-000000000005')
-      and visibility = 'public'),
-  5, 'setup: les 5 profils de fixture sont publics par défaut');
+-- Décor clé : les 5 fixtures partent PUBLIQUES. Un nouveau profil est privé
+-- depuis 20261227230000.
+update public.profiles
+   set visibility = 'public'
+ where id in ('d2000000-0000-4000-8000-000000000001', 'd2000000-0000-4000-8000-000000000002',
+              'd2000000-0000-4000-8000-000000000003', 'd2000000-0000-4000-8000-000000000004',
+              'd2000000-0000-4000-8000-000000000005');
 
 -- Matchs libres via la RPC (le pseudo figé = pseudo courant au moment du
 -- match). M1 PUBLIC U2 vs U4 (13-7) ; M3 PRIVÉ U2 + libre (13-5).
@@ -468,8 +466,8 @@ select pg_temp.act_as('d2000000-0000-4000-8000-000000000005');
 select pg_temp.assert_eq_int(
   (select count(*) from public.profiles
     where id in ('d2000000-0000-4000-8000-000000000001', 'd2000000-0000-4000-8000-000000000002',
-                 'd2000000-0000-4000-8000-000000000003', 'd2000000-0000-4000-8000-000000000004',
-                 'd2000000-0000-4000-8000-000000000005')),
+              'd2000000-0000-4000-8000-000000000003', 'd2000000-0000-4000-8000-000000000004',
+              'd2000000-0000-4000-8000-000000000005')),
   1, 'cas 7: en direct, un inconnu ne lit que sa propre ligne');
 select pg_temp.assert_eq_int(
   (select count(*) from public.get_profiles_by_ids(array[

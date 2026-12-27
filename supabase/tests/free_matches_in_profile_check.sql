@@ -306,14 +306,12 @@ grant select on table pg_temp.fixture_profile to authenticated;
 select pg_temp.assert_eq_int((select count(*) from pg_temp.fixture_profile), 4, 'setup: 4 profils créés');
 
 -- Dépendance A2 (20260902100000) : les lectures croisées des cas 3-9
--- supposent des profils PUBLICS (défaut) — sinon les bundles seraient
--- restreints et les échecs seraient trompeurs.
-select pg_temp.assert_eq_int(
-  (select count(*) from public.profiles
-    where id in ('c3000000-0000-4000-8000-000000000001', 'c3000000-0000-4000-8000-000000000002',
-                 'c3000000-0000-4000-8000-000000000003', 'c3000000-0000-4000-8000-000000000004')
-      and visibility = 'public'),
-  4, 'setup: profils publics par défaut (dépendance A2)');
+-- supposent des profils PUBLICS — un nouveau profil est privé depuis
+-- 20261227230000.
+update public.profiles
+   set visibility = 'public'
+ where id in ('c3000000-0000-4000-8000-000000000001', 'c3000000-0000-4000-8000-000000000002',
+              'c3000000-0000-4000-8000-000000000003', 'c3000000-0000-4000-8000-000000000004');
 
 create function pg_temp.pseudo(p_user uuid) returns text
 language sql
@@ -512,8 +510,8 @@ select pg_temp.assert_fm_can_open('c3000000-0000-4000-8000-000000000001', pg_tem
   true, 'cas 5a: U3, participant de M1, peut l''ouvrir');
 select pg_temp.assert_names(
   pg_temp.free_match_entry('c3000000-0000-4000-8000-000000000001', pg_temp.match_id('M1'))->'opponents',
-  array[pg_temp.pseudo('c3000000-0000-4000-8000-000000000003'), 'zoe'],
-  'cas 5b: U3 voit les adversaires de U1 dans M1 (lui-même inclus)');
+  array[pg_temp.pseudo('c3000000-0000-4000-8000-000000000003'), 'Un joueur'],
+  'cas 5b: U3 voit les adversaires de U1 dans M1 (lui-même inclus, nom sans compte masqué)');
 
 reset role;
 select pg_temp.act_as('c3000000-0000-4000-8000-000000000002');
@@ -521,7 +519,7 @@ select pg_temp.assert_fm_can_open('c3000000-0000-4000-8000-000000000001', pg_tem
   true, 'cas 5c: U2, participant de M3, peut l''ouvrir');
 select pg_temp.assert_names(
   pg_temp.free_match_entry('c3000000-0000-4000-8000-000000000001', pg_temp.match_id('M3'))->'opponents',
-  array['bob', 'carl'], 'cas 5d: U2 voit les adversaires de M3');
+  array['Un joueur', 'Un joueur'], 'cas 5d: U2 voit les adversaires de M3, noms sans compte masqués');
 select pg_temp.assert_fm_can_open('c3000000-0000-4000-8000-000000000001', pg_temp.match_id('M1'),
   false, 'cas 5e: M1 reste fermé à U2');
 
@@ -609,7 +607,7 @@ begin
   perform pg_temp.assert_eq_text(v_t1->>'tournament_name', 'fmp-tournoi', 'cas 9j: nom du tournoi');
   perform pg_temp.assert_eq_text(v_t1->>'viewer_can_open', 'true', 'cas 9k: tournoi public ouvrable par U4');
   perform pg_temp.assert_eq_text(v_t1->>'is_winner', 'true', 'cas 9l: U1 vainqueur de T1');
-  perform pg_temp.assert_names(v_t1->'teammates', array['libre'], 'cas 9m: coéquipier libre de T1');
+  perform pg_temp.assert_names(v_t1->'teammates', array['Un joueur'], 'cas 9m: coéquipier libre de T1, nom masqué à un inconnu');
 end;
 $$;
 

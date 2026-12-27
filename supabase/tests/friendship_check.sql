@@ -371,7 +371,7 @@ select pg_temp.assert_blocked(
 -- ----------------------------------------------------------------------------
 
 select pg_temp.assert_keys(pg_temp.lists(),
-  array['friends', 'received', 'sent'], 'cas 5a: les trois listes du bundle');
+  array['friends', 'received', 'sent', 'blocked'], 'cas 5a: les quatre listes du bundle');
 select pg_temp.assert_names(pg_temp.lists()->'friends',
   array[pg_temp.pseudo('a1000000-0000-4000-8000-000000000001')], 'cas 5b: B voit A dans ses amis');
 select pg_temp.assert_names(pg_temp.lists()->'received', '{}'::text[], 'cas 5c: plus de demande reçue');

@@ -594,6 +594,7 @@ describe('mapMyProfileRowToDomain', () => {
       created_at: NOW,
       updated_at: NOW,
       visibility: 'private',
+      confirmed_at: '2026-12-27T12:00:00Z',
     }
 
     expect(mapMyProfileRowToDomain(row)).toEqual<MyProfile>({
@@ -609,6 +610,7 @@ describe('mapMyProfileRowToDomain', () => {
       created_at: NOW,
       updated_at: NOW,
       visibility: 'public',
+      confirmed_at: '2026-12-27T12:00:00Z',
     })
 
     expect(Object.keys(myProfile.profile).sort()).toEqual(
