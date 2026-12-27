@@ -133,6 +133,42 @@ const {
   () => podiumEntries.value.length,
 );
 
+const shareModalOpen = ref(false);
+
+// L'image reste chez ceux qui la reçoivent : on y écrit les pseudos actuels, pas
+// ceux enregistrés à la création de l'équipe.
+const profileStore = useProfileStore();
+const { profileById } = storeToRefs(profileStore);
+
+watch(
+  podiumEntries,
+  (entries) => {
+    const playerUserIds = entries
+      .flatMap((entry) => entry.team.players)
+      .map((player) => player.userId)
+      .filter((userId) => userId !== null);
+    void profileStore.loadProfilesByIds(playerUserIds);
+  },
+  { immediate: true },
+);
+
+const podiumImageContent = computed(() =>
+  currentTournament.value === null
+    ? null
+    : buildPodiumImageContent({
+        tournament: currentTournament.value,
+        podium: podiumEntries.value,
+        teamCount: teams.value.length,
+        profileById: profileById.value,
+      }),
+);
+
+const publicLink = computed(() =>
+  currentTournament.value?.visibility === "public"
+    ? buildTournamentShareLink(window.location.origin, tournamentId.value)
+    : null,
+);
+
 // Nombre de manches jouées (footer) : manches distinctes des matchs déjà
 // chargés — calcul d'affichage, pas une règle métier.
 const roundCount = computed(
@@ -346,14 +382,13 @@ useHead(() => ({
           </div>
         </div>
 
-        <!-- Partage : pas encore construit — bouton désactivé -->
         <UButton
           color="primary"
           block
-          disabled
           icon="i-lucide-share"
           class="mt-7 h-13.5 gap-2.25 rounded-[14px] font-disp text-[14.5px] font-extrabold tracking-[0.03em] uppercase text-(--pk-cream)"
           :ui="{ leadingIcon: 'size-4.5' }"
+          @click="shareModalOpen = true"
         >
           Partager le podium
         </UButton>
@@ -394,6 +429,13 @@ useHead(() => ({
             · {{ roundCount }} {{ roundCount > 1 ? "manches" : "manche" }}
           </template>
         </p>
+
+        <PodiumShareModal
+          v-if="podiumImageContent"
+          v-model:open="shareModalOpen"
+          :content="podiumImageContent"
+          :public-link="publicLink"
+        />
 
         <template v-if="isRevealing">
           <ConfettisPodium :start-delay="confettiStartDelay" />

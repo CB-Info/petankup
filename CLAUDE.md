@@ -424,6 +424,9 @@ base restent le filet, jamais la première ligne :
   téléphone demande de réduire les animations. L'organisateur qui termine y est
   amené ; ceux qui suivent en direct reçoivent une annonce
   (`usePodiumAnnouncement`), leur écran ne change pas seul.
+- **Image du podium** : dessinée sur le téléphone (`usePodiumImage`), jamais
+  envoyée ni gardée par Pétankup. Elle porte les noms des équipes et des
+  joueurs. L'adresse du tournoi ne l'accompagne que s'il est public.
 - Deux visibilités : `private` (par défaut : owner + membres invités)
   ou `public` (visible de tous les utilisateurs authentifiés, et d'un
   visiteur sans compte qui a son identifiant). Modifiable à tout moment,

@@ -1,4 +1,6 @@
 <script lang="ts">
+import { BOULE_GRADIENTS } from '../utils/boule-gradients'
+
 // Type public du composant : les consommateurs (ScoreboardEquipe,
 // CarteTournoi…) typent leur prop `tone` dessus via
 // `import type { BouleTone } from './BouleAvatar.vue'`.
@@ -38,19 +40,6 @@ const props = withDefaults(
   },
 )
 
-// Palette propre de la boule (rendu matière), distincte des tokens sémantiques
-// du socle : une boule est une texture, pas une couleur d'action. Chaque entrée
-// est la liste de color-stops injectée dans `radial-gradient(circle at 34% 28%, …)`.
-const TONE_GRADIENTS: Record<BouleTone, string> = {
-  horizon: '#D6E8ED 0%, #7FA9B5 32%, #3D6E7C 64%, #15303A 100%',
-  sand: '#F7F1DE 0%, #DBC987 32%, #B49E55 64%, #6E6430 100%',
-  gold: '#FBEFC0 0%, #E6C45C 30%, #C29A2E 64%, #806012 100%',
-  silver: '#FBFAF6 0%, #D2CEC4 34%, #A6A199 66%, #66625A 100%',
-  bronze: '#F0D4B8 0%, #C78A5C 34%, #9A5E34 66%, #5C3A22 100%',
-  clay: '#E8B79A 0%, #C8632F 36%, #9C4A22 66%, #5E2D14 100%',
-  dark: '#45616B 0%, #2B5060 36%, #1A3540 66%, #0C1E25 100%',
-}
-
 // Trois striures verticales fines (pas un linear-gradient : plus net). Le
 // conteneur les clippe au cercle via `overflow: hidden`.
 const STRIAE = [
@@ -64,7 +53,7 @@ const sphereStyle = computed(() => {
   return {
     width: `${size}px`,
     height: `${size}px`,
-    background: `radial-gradient(circle at 34% 28%, ${TONE_GRADIENTS[props.tone]})`,
+    background: `radial-gradient(circle at 34% 28%, ${BOULE_GRADIENTS[props.tone]})`,
     // Ombre interne bas-droite (terminator de la sphère) + ombre portée dessous.
     boxShadow:
       `inset ${-size * 0.05}px ${-size * 0.09}px ${size * 0.16}px rgba(0, 0, 0, 0.28), ` +
