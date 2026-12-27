@@ -14,8 +14,9 @@
 --
 -- Le visiteur sans compte (rôle anon) n'obtient aucun droit de table ni aucune
 -- règle de lecture. Il passe par une fonction qui rend UN tournoi, d'après son
--- identifiant : il ne peut pas lister les tournois publics. Elle ne rend ni les
--- joueurs, ni l'organisateur (décision de Clément, 2026-12-27).
+-- identifiant : il ne peut pas lister les tournois publics. Il y lit les noms des
+-- joueurs (décision de Clément, 2026-12-27), jamais l'identifiant d'un compte, ni
+-- l'organisateur.
 --
 -- Ce qui ne change pas : les droits des utilisateurs connectés. Aucune ligne
 -- existante n'est relue ni modifiée.
@@ -172,7 +173,11 @@ create policy tournament_changes_select_visible
 -- null si le tournoi est privé ou n'existe pas : la réponse ne dit pas lequel.
 -- Les colonnes sont nommées une à une : une colonne ajoutée plus tard n'est pas
 -- rendue par défaut. Réservée au rôle anon ; un utilisateur connecté lit les
--- tables, avec les joueurs.
+-- tables.
+--
+-- Nom d'un joueur : le pseudo actuel de son compte, sinon le nom enregistré dans
+-- l'équipe (même règle que getPlayerDisplayName dans l'application). Rien
+-- n'indique si le joueur a un compte.
 -- ----------------------------------------------------------------------------
 
 create or replace function private.get_public_tournament(p_tournament_id uuid)
@@ -202,6 +207,18 @@ as $$
                  'id', team.id,
                  'tournament_id', team.tournament_id,
                  'name', team.name,
+                 'players', (
+                   select coalesce(jsonb_agg(
+                            jsonb_build_object(
+                              'id', player.id,
+                              'display_name',
+                              coalesce(profile.display_name, player.display_name)
+                            ) order by player.created_at, player.id
+                          ), '[]'::jsonb)
+                     from public.team_players player
+                     left join public.profiles profile on profile.id = player.user_id
+                    where player.team_id = team.id
+                 ),
                  'created_at', team.created_at,
                  'updated_at', team.updated_at
                ) order by team.created_at, team.id
@@ -269,5 +286,5 @@ grant execute on function public.get_public_tournament(uuid) to anon;
 
 comment on function public.get_public_tournament(uuid) is
   'Un tournoi public et ses équipes, matchs et poules, pour un visiteur sans '
-  'compte. null si privé ou inexistant. Ne rend ni les joueurs, ni '
-  'l''organisateur. Réservée au rôle anon.';
+  'compte. null si privé ou inexistant. Rend les noms des joueurs, sans '
+  'identifiant de compte, et pas l''organisateur. Réservée au rôle anon.';

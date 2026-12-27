@@ -9,7 +9,7 @@
 --
 -- Couvre :
 --   cas 1 : lecture sans compte (public, privé, inconnu)
---   cas 2 : ni joueur, ni organisateur dans la réponse
+--   cas 2 : les noms des joueurs, sans identifiant de compte ni organisateur
 --   cas 3 : le visiteur n'a aucun autre accès, ni en lecture ni en écriture
 --   cas 4 : qui peut écouter quel canal, et personne ne peut y écrire
 --   cas 5 : un signal par changement, un seul par transaction
@@ -71,6 +71,9 @@ insert into auth.users (id, email) values
   ('f1000000-0000-4000-8000-000000000002', 'live-member@example.test'),
   ('f1000000-0000-4000-8000-000000000003', 'live-stranger@example.test');
 
+update public.profiles set display_name = 'PseudoActuel'
+ where id = 'f1000000-0000-4000-8000-000000000001';
+
 insert into public.tournaments (id, owner_id, name, date, visibility) values
   ('f2000000-0000-4000-8000-000000000001', 'f1000000-0000-4000-8000-000000000001',
    'Public', current_date, 'public'),
@@ -88,7 +91,7 @@ insert into public.teams (id, tournament_id, name) values
 
 insert into public.team_players (team_id, tournament_id, user_id, display_name) values
   ('f3000000-0000-4000-8000-000000000001', 'f2000000-0000-4000-8000-000000000001',
-   'f1000000-0000-4000-8000-000000000001', 'JoueurAvecCompte'),
+   'f1000000-0000-4000-8000-000000000001', 'AncienPseudo'),
   ('f3000000-0000-4000-8000-000000000002', 'f2000000-0000-4000-8000-000000000001',
    null, 'JoueurLibre');
 
@@ -113,9 +116,17 @@ select pg_temp.assert_equal(
   null, 'cas 1 : tournoi inconnu');
 
 select pg_temp.assert_equal(
+  (select string_agg(
+            (team ->> 'name') || ' : ' || coalesce(team #>> '{players,0,display_name}', 'aucun'),
+            ', ' order by team ->> 'name')
+     from jsonb_array_elements(
+       public.get_public_tournament('f2000000-0000-4000-8000-000000000001') -> 'teams') as team),
+  'Alpha : PseudoActuel, Bravo : JoueurLibre, Charlie : aucun',
+  'cas 2 : pseudo actuel, sinon nom enregistré');
+select pg_temp.assert_equal(
   (public.get_public_tournament('f2000000-0000-4000-8000-000000000001')::text
-     ~ 'Joueur|f1000000|owner|display_name|user_id|players')::text,
-  'false', 'cas 2 : ni joueur, ni organisateur');
+     ~ 'f1000000|owner|user_id|AncienPseudo')::text,
+  'false', 'cas 2 : ni identifiant de compte, ni organisateur');
 
 -- ----------------------------------------------------------------------------
 -- Cas 3 : rien d'autre pour un visiteur

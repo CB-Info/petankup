@@ -413,7 +413,8 @@ base restent le filet, jamais la première ligne :
   y compris sur un tournoi terminé (exception au gel).
 - **Visiteur sans compte** (migration `20261227150000_live_tournament`) : il
   lit un tournoi public par la RPC `get_public_tournament`, réservée au rôle
-  `anon`. Elle ne rend ni les joueurs, ni l'organisateur. Le rôle `anon` n'a
+  `anon`. Elle rend les noms des joueurs (pseudo actuel, sinon nom
+  enregistré), jamais un identifiant de compte ni l'organisateur. Le rôle `anon` n'a
   aucune règle de lecture sur les tables : ne pas en ajouter, il pourrait
   alors lister tous les tournois publics.
 - **Suivi en direct** (même migration) : tout changement d'un tournoi, de ses
