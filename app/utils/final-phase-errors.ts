@@ -23,6 +23,7 @@ const KNOWN_FINAL_PHASE_ERROR_CODES: readonly Exclude<
   "next_match_has_score",
   "tournament_completed",
   "final_phase_not_completed",
+  "matches_not_completed",
 ];
 
 // Égalité stricte (après trim), et tout ce qui n'est pas une chaîne est
@@ -64,11 +65,13 @@ export function finalPhaseErrorMessage(code: FinalPhaseErrorCode): string {
     case "match_pairing_locked":
       return "Les équipes de ce match ne peuvent pas changer.";
     case "next_match_has_score":
-      return "Le match suivant a déjà un score : celui-ci n'est plus modifiable.";
+      return "Le match suivant a déjà un score : effacez-le d'abord.";
     case "tournament_completed":
       return "Ce tournoi est terminé : ses scores ne sont plus modifiables.";
     case "final_phase_not_completed":
       return "Il manque le score de la finale ou de la petite finale.";
+    case "matches_not_completed":
+      return "Il manque le score d'au moins un match.";
     case "unknown":
       return "Une erreur est survenue. Réessayez.";
   }
@@ -93,6 +96,7 @@ export function finalPhaseErrorMeansStaleScreen(
     case "next_match_has_score":
     case "tournament_completed":
     case "final_phase_not_completed":
+    case "matches_not_completed":
       return true;
     case "not_authenticated":
     case "not_owner":

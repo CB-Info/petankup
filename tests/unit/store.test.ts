@@ -188,6 +188,11 @@ function createMockRepository(): TournamentRepository {
         tournament.id === id ? { ...tournament, status: 'completed' } : tournament,
       )
     },
+    reopenTournament: async (id) => {
+      tournaments = tournaments.map(tournament =>
+        tournament.id === id ? { ...tournament, status: 'in_progress' } : tournament,
+      )
+    },
     deleteTournament: async (id) => {
       tournaments = tournaments.filter(tournament => tournament.id !== id)
       teams = teams.filter(team => team.tournamentId !== id)
@@ -346,6 +351,25 @@ beforeEach(() => {
   supabaseClientStub.auth.getClaims.mockClear()
   setActivePinia(createPinia())
 })
+
+async function setupDraftTournamentWithTwoTeams() {
+  const store = useTournamentStore()
+  const created = await store.createTournament({
+    name: 'Tournoi',
+    date: NOW,
+    format: 'round_robin',
+  })
+  await store.loadTournament(created.id)
+  await store.addTeam({ name: 'Les Boulistes', players: [{ userId: null, displayName: 'Alice' }] })
+  await store.addTeam({ name: 'Les Pointus', players: [{ userId: null, displayName: 'Carla' }] })
+  return { store, tournamentId: created.id }
+}
+
+async function setupTournamentWithTwoTeamsAndOneMatch() {
+  const { store, tournamentId } = await setupDraftTournamentWithTwoTeams()
+  await store.startTournament()
+  return { store, tournamentId }
+}
 
 describe('useTournamentStore — tournaments', () => {
   it('createTournament: returns a draft tournament with a UUID and timestamps, and pushes it to the list', async () => {
@@ -822,6 +846,65 @@ describe('useTournamentStore — completeTournament', () => {
 
     expect(result).toBe(false)
     expect(store.currentTournament?.status).toBe('in_progress')
+  })
+})
+
+describe('useTournamentStore — reopenTournament and eraseScore', () => {
+  async function setupCompletedTournament() {
+    const { store } = await setupTournamentWithTwoTeamsAndOneMatch()
+    await store.submitScore(store.matches[0]!.id, 13, 7)
+    await store.completeTournament()
+    return store
+  }
+
+  it('reopens the tournament, keeps its scores, and completes it again', async () => {
+    const store = await setupCompletedTournament()
+
+    await store.reopenTournament()
+
+    expect(store.currentTournament?.status).toBe('in_progress')
+    expect(store.tournaments[0]?.status).toBe('in_progress')
+    expect(store.matches[0]).toMatchObject({ scoreA: 13, scoreB: 7 })
+    await expect(store.completeTournament()).resolves.toBe(true)
+  })
+
+  it('stays completed when the reopening is refused', async () => {
+    const store = await setupCompletedTournament()
+    vi.spyOn(mockRepositoryRef.current!, 'reopenTournament').mockRejectedValue(
+      new WriteRefusedError('update_refused'),
+    )
+
+    await expect(store.reopenTournament()).rejects.toBeInstanceOf(WriteRefusedError)
+
+    expect(store.currentTournament?.status).toBe('completed')
+  })
+
+  it('erases a score: the match is pending and the ranking forgets it', async () => {
+    const store = await setupCompletedTournament()
+    await store.reopenTournament()
+
+    await store.eraseScore(store.matches[0]!.id)
+
+    expect(store.matches[0]).toMatchObject({
+      scoreA: null,
+      scoreB: null,
+      winnerId: null,
+      status: 'pending',
+    })
+    expect(store.ranking.every(entry => entry.wins === 0 && entry.pointsFor === 0)).toBe(true)
+    await expect(store.completeTournament()).resolves.toBe(false)
+  })
+
+  it('keeps the score when the erasure is refused', async () => {
+    const store = await setupCompletedTournament()
+    const matchBefore = { ...store.matches[0]! }
+    vi.spyOn(mockRepositoryRef.current!, 'updateMatch').mockRejectedValue(
+      new WriteRefusedError('update_refused'),
+    )
+
+    await expect(store.eraseScore(matchBefore.id)).rejects.toBeInstanceOf(WriteRefusedError)
+
+    expect(store.matches[0]).toEqual(matchBefore)
   })
 })
 
@@ -1578,25 +1661,6 @@ describe('useTournamentStore — refused writes leave the local state untouched'
   // WriteRefusedError, le store ne doit rien avoir modifié — l'écran reflète
   // toujours la base, jusqu'au rechargement que la page déclenche. Même
   // règle pour un refus typé de la RPC de démarrage (StartTournamentError).
-  async function setupDraftTournamentWithTwoTeams() {
-    const store = useTournamentStore()
-    const created = await store.createTournament({
-      name: 'Tournoi',
-      date: NOW,
-      format: 'round_robin',
-    })
-    await store.loadTournament(created.id)
-    await store.addTeam({ name: 'Les Boulistes', players: [{ userId: null, displayName: 'Alice' }] })
-    await store.addTeam({ name: 'Les Pointus', players: [{ userId: null, displayName: 'Carla' }] })
-    return { store, tournamentId: created.id }
-  }
-
-  async function setupTournamentWithTwoTeamsAndOneMatch() {
-    const { store, tournamentId } = await setupDraftTournamentWithTwoTeams()
-    await store.startTournament()
-    return { store, tournamentId }
-  }
-
   it('startTournament: the tournament stays a draft with no match', async () => {
     const { store } = await setupDraftTournamentWithTwoTeams()
     const rankingBefore = store.ranking.map(entry => ({ ...entry }))

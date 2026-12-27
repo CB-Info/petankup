@@ -361,9 +361,9 @@ base restent le filet, jamais la première ligne :
   joueurs et format immuables. Trois exceptions : la **visibilité**, les
   **infos** (nom, date, lieu, description — migration
   `20261226210000_organizer_corrections`) et la **suppression** par l'owner
-  (cohérence des stats garantie). **Réouverture** Terminé → En cours possible **en base
-  uniquement** (aucune UI à ce jour, choix assumé) : les stats
-  matérialisées sont retirées à la réouverture et recalculées à la
+  (cohérence des stats garantie). **Réouverture** Terminé → En cours par
+  l'organisateur (`reopenTournament`, qui ne vise qu'un tournoi terminé) :
+  les stats matérialisées sont retirées à la réouverture et recalculées à la
   re-complétion. Jamais de retour en Brouillon.
 - **Terminer un championnat** demande un score à chaque match, garde en base
   (`matches_not_completed`). Le verrou du tournoi fait passer l'un après
@@ -401,7 +401,7 @@ base restent le filet, jamais la première ligne :
   `tournament_matches` : une colonne ajoutée plus tard reste fermée à
   l'application tant qu'un `GRANT` explicite ne l'ouvre pas.
 - **Mise à jour d'un tournoi** : une méthode du dépôt par intention
-  (`updateTournamentVisibility`, `completeTournament`,
+  (`updateTournamentVisibility`, `completeTournament`, `reopenTournament`,
   `updateTournamentDetails`), qui n'envoie que ses colonnes. Ne jamais
   renvoyer le tournoi entier : depuis un écran périmé, l'ancien statut
   rouvrirait un tournoi Terminé.

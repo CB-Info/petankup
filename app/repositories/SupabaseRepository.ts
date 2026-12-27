@@ -17,6 +17,7 @@ import type {
   TournamentDetailsChange,
   TournamentMatch,
   TournamentMember,
+  TournamentStatus,
   TournamentVisibility,
   UserProfileBundle,
 } from '../types'
@@ -92,6 +93,12 @@ function mapPlayersToRpcPayload(
   }))
 }
 
+// Une intention par écriture : jamais le tournoi entier.
+type TournamentColumnsUpdate =
+  | { visibility: TournamentVisibility }
+  | { status: 'completed' | 'in_progress' }
+  | ReturnType<typeof mapTournamentDetailsToUpdate>
+
 // Implémentation Supabase du contrat TournamentRepository.
 // Les cascades de suppression sont gérées par la DB via ON DELETE CASCADE
 // (voir migration initiale) — le repo se contente de DELETE l'entité ciblée.
@@ -164,12 +171,16 @@ export class SupabaseRepository implements TournamentRepository {
   // jamais le tournoi entier, dont le statut local peut être périmé.
   private async updateTournamentColumns(
     id: string,
-    columns: { visibility: TournamentVisibility } | { status: 'completed' },
+    columns: TournamentColumnsUpdate,
+    requiredStatus?: TournamentStatus,
   ): Promise<void> {
-    const { error, count } = await this.client
+    const updateById = this.client
       .from('tournaments')
       .update(columns, { count: 'exact' })
       .eq('id', id)
+    const { error, count } = await (
+      requiredStatus === undefined ? updateById : updateById.eq('status', requiredStatus)
+    )
     if (error !== null) throw SupabaseRepository.toWriteError(error.message)
     SupabaseRepository.requireOneRowAffected(count, 'update_refused')
   }
@@ -189,17 +200,19 @@ export class SupabaseRepository implements TournamentRepository {
     await this.updateTournamentColumns(id, { status: 'completed' })
   }
 
+  // Sans ce filtre, la base accepterait aussi de passer en cours un brouillon
+  // de championnat, sans aucun match.
+  async reopenTournament(id: string): Promise<void> {
+    await this.updateTournamentColumns(id, { status: 'in_progress' }, 'completed')
+  }
+
   async updateTournamentDetails(id: string, change: TournamentDetailsChange): Promise<void> {
-    const updateById = this.client
-      .from('tournaments')
-      .update(mapTournamentDetailsToUpdate(change), { count: 'exact' })
-      .eq('id', id)
     const changesFormat = change.format !== undefined
-    const { error, count } = await (
-      changesFormat ? updateById.eq('status', 'draft') : updateById
+    await this.updateTournamentColumns(
+      id,
+      mapTournamentDetailsToUpdate(change),
+      changesFormat ? 'draft' : undefined,
     )
-    if (error !== null) throw SupabaseRepository.toWriteError(error.message)
-    SupabaseRepository.requireOneRowAffected(count, 'update_refused')
   }
 
   async deleteTournament(id: string): Promise<void> {

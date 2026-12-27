@@ -430,8 +430,8 @@ export class StartTournamentError extends Error {
   }
 }
 
-// Refus de la base pendant la phase finale : lancer, annuler, corriger un
-// score, terminer le tournoi. `unknown` couvre tout le reste (réseau, panne),
+// Refus de la base pendant la phase finale (lancer, annuler), et sur un score
+// ou la fin du tournoi quel que soit le format. `unknown` couvre tout le reste (réseau, panne),
 // jamais affiché tel quel.
 export type FinalPhaseErrorCode =
   | "not_authenticated"
@@ -449,6 +449,7 @@ export type FinalPhaseErrorCode =
   | "next_match_has_score"
   | "tournament_completed"
   | "final_phase_not_completed"
+  | "matches_not_completed"
   | "unknown";
 
 export class FinalPhaseError extends Error {

@@ -17,7 +17,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   (e: "update:open", value: boolean): void;
-  // saved : score enregistré. refused : la base a refusé l'écriture du
+  // saved : score enregistré ou effacé. refused : la base a refusé l'écriture du
   // score (tournoi terminé ou modifié ailleurs, match suivant déjà joué) — la modale l'a annoncé et
   // s'est fermée, la page recharge le tournoi.
   (e: "saved" | "refused"): void;
@@ -99,7 +99,7 @@ function setScoreInput(side: TeamSide, value: string) {
 }
 
 async function onSubmit() {
-  if (isSubmitting.value || !props.match) return;
+  if (isSubmitting.value || isErasing.value || !props.match) return;
 
   const scoreA = parseScore(normalizedScoreInput(scoreAInput.value));
   const scoreB = parseScore(normalizedScoreInput(scoreBInput.value));
@@ -121,14 +121,35 @@ async function onSubmit() {
     emit("saved");
     openModel.value = false;
   } catch (error) {
-    if (announceWriteRefusal(error) || announceFinalPhaseRefusal(error)) {
-      openModel.value = false;
-      emit("refused");
-    } else {
-      showError(error);
-    }
+    handleWriteError(error);
   } finally {
     isSubmitting.value = false;
+  }
+}
+
+const matchHasScore = computed(() => props.match?.status === "completed");
+const isErasing = ref(false);
+
+async function eraseScore() {
+  if (isErasing.value || isSubmitting.value || !props.match) return;
+  isErasing.value = true;
+  try {
+    await tournamentStore.eraseScore(props.match.id);
+    emit("saved");
+    openModel.value = false;
+  } catch (error) {
+    handleWriteError(error);
+  } finally {
+    isErasing.value = false;
+  }
+}
+
+function handleWriteError(error: unknown) {
+  if (announceWriteRefusal(error) || announceFinalPhaseRefusal(error)) {
+    openModel.value = false;
+    emit("refused");
+  } else {
+    showError(error);
   }
 }
 
@@ -148,6 +169,7 @@ function close() {
           :kicker="match ? formatMatchContext(match) : ''"
           title="Saisie du score"
           closable
+          class="shrink-0"
           @close="close"
         />
 
@@ -192,6 +214,20 @@ function close() {
           >
             {{ errorMessage }}
           </p>
+
+          <UButton
+            v-if="matchHasScore"
+            type="button"
+            variant="ghost"
+            color="error"
+            icon="i-lucide-eraser"
+            block
+            :loading="isErasing"
+            class="h-12 rounded-[14px] font-disp text-[13.5px] font-extrabold tracking-[0.04em] uppercase"
+            @click="eraseScore"
+          >
+            Effacer le score
+          </UButton>
 
           <UButton
             type="button"

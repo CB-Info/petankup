@@ -60,6 +60,8 @@ export interface TournamentRepository {
   // Terminé serait rouvert).
   updateTournamentVisibility(id: string, visibility: TournamentVisibility): Promise<void>
   completeTournament(id: string): Promise<void>
+  // Terminé → En cours. L'écriture ne vise qu'un tournoi terminé.
+  reopenTournament(id: string): Promise<void>
   // Nom, date, lieu et description, quel que soit le statut. Avec un format,
   // l'écriture ne vise qu'un brouillon : lancé entre-temps, rien ne change et
   // la promesse échoue en WriteRefusedError.

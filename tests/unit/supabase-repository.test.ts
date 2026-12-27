@@ -315,6 +315,11 @@ describe.each([
     expectedColumns: { status: 'completed' },
   },
   {
+    method: 'reopenTournament',
+    write: (repo: SupabaseRepository) => repo.reopenTournament(TOURNAMENT_ID),
+    expectedColumns: { status: 'in_progress' },
+  },
+  {
     method: 'updateTournamentDetails',
     write: (repo: SupabaseRepository) =>
       repo.updateTournamentDetails(TOURNAMENT_ID, { name: 'Tournoi de Noël', date: '2026-12-27' }),
@@ -355,6 +360,17 @@ describe.each([
     const refusal = write(repo)
     await expect(refusal).rejects.toBeInstanceOf(WriteRefusedError)
     await expect(refusal).rejects.toMatchObject({ code: 'update_refused' })
+  })
+})
+
+describe('SupabaseRepository — reopenTournament, status', () => {
+  it('targets completed tournaments only', async () => {
+    const chain = makeChainWithResult({ data: null, error: null, count: 1 })
+    const { repo } = makeRepoWithChain(chain)
+
+    await repo.reopenTournament(TOURNAMENT_ID)
+
+    expect(chain.eq).toHaveBeenCalledWith('status', 'completed')
   })
 })
 
@@ -820,6 +836,10 @@ describe('SupabaseRepository — phase finale', () => {
     const missingFinal = makeChainWithResult({ data: null, error: { message: 'final_phase_not_completed' } })
     await expect(makeRepoWithChain(missingFinal).repo.completeTournament(TOURNAMENT_ID))
       .rejects.toMatchObject({ name: 'FinalPhaseError', code: 'final_phase_not_completed' })
+
+    const missingScore = makeChainWithResult({ data: null, error: { message: 'matches_not_completed' } })
+    await expect(makeRepoWithChain(missingScore).repo.completeTournament(TOURNAMENT_ID))
+      .rejects.toMatchObject({ name: 'FinalPhaseError', code: 'matches_not_completed' })
   })
 })
 
