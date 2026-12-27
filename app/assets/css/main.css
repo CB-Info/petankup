@@ -14,6 +14,35 @@
   --font-disp: "Archivo", ui-sans-serif, system-ui, sans-serif;
   --font-num: "Space Grotesk", ui-monospace, monospace;
 
+  /* Dévoilement du podium. `backwards` cache l'élément jusqu'à son tour ; le
+     délai est posé en ligne (cf. usePodiumReveal). */
+  --animate-podium-rise: podium-rise 600ms ease-out backwards;
+  --animate-podium-pop: podium-pop 700ms cubic-bezier(0.34, 1.56, 0.64, 1)
+    backwards;
+  --animate-confetti-fall: confetti-fall 1600ms ease-in both;
+
+  @keyframes podium-rise {
+    from {
+      opacity: 0;
+      transform: translateY(28px);
+    }
+  }
+
+  @keyframes podium-pop {
+    from {
+      transform: scale(0.3);
+    }
+  }
+
+  @keyframes confetti-fall {
+    from {
+      transform: translateY(0) rotate(0deg);
+    }
+    to {
+      transform: translateY(105vh) rotate(540deg);
+    }
+  }
+
   /* clay (corail) → utilisé comme `primary` dans app.config.ts.
      500 = #E0654E ; 100 = soft #F8DDD4 ; 200 = line #EFB8A8. */
   --color-clay-50: #FCF0EC;

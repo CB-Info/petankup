@@ -476,7 +476,10 @@ async function confirmCompleteTournament() {
   if (isCompletingTournament.value) return;
   isCompletingTournament.value = true;
   try {
-    await tournamentStore.completeTournament();
+    const hasCompleted = await tournamentStore.completeTournament();
+    if (hasCompleted) {
+      await navigateTo(`/tournaments/${tournamentId.value}/results`);
+    }
   } catch (error) {
     if (announceWriteRefusal(error)) {
       await reloadAfterRefusal();
@@ -488,6 +491,12 @@ async function confirmCompleteTournament() {
     completeModalOpen.value = false;
   }
 }
+
+// L'organisateur qui termine arrive sur le podium ; les autres sont prévenus.
+usePodiumAnnouncement(
+  () => currentTournament.value,
+  () => isCompletingTournament.value,
+);
 
 const reopenModalOpen = ref(false);
 const isReopeningTournament = ref(false);
