@@ -13,6 +13,7 @@ import type {
 } from "../../../types";
 import type { HeaderAction, HeaderMenuItem } from "~/composables/useAppHeader";
 import type { CarteEquipePlayer } from "~/components/CarteEquipe.vue";
+import { describeTournamentLeave } from "../../../utils/leave-description";
 import { startTournamentErrorMeansStaleScreen } from "../../../utils/start-tournament-errors";
 
 const route = useRoute();
@@ -24,11 +25,14 @@ const {
   ranking,
   pools,
   isOwnerOfCurrentTournament,
+  currentUserIsInCurrentTournament,
 } = storeToRefs(tournamentStore);
 const profileStore = useProfileStore();
 const { profileById } = storeToRefs(profileStore);
 const { showError } = useErrorToast();
 const { announceWriteRefusal } = useWriteRefusedFeedback();
+const { announceInvitationRefusal } = useInvitationFeedback();
+const toast = useToast();
 const { announceStartRefusal } = useStartTournamentFeedback();
 
 // Alias local lisible : tout l'ownership conditionne des actions admin
@@ -284,6 +288,7 @@ function teamCardPlayers(team: Team): CarteEquipePlayer[] {
   return team.players.map((player) => ({
     displayName: getPlayerDisplayName(player, profileById.value),
     userId: player.userId,
+    isPending: player.pendingUserId !== undefined,
   }));
 }
 
@@ -631,10 +636,60 @@ async function changeVisibility(targetVisibility: TournamentVisibility) {
   }
 }
 
-// Menu « ⋯ » de l'organisateur. On ne pousse que les actions possibles.
+// Se retirer reste possible à tout moment, même tournoi terminé : le nom reste
+// écrit, seul son lien avec le compte disparaît.
+const leaveModalOpen = ref(false);
+const isLeavingTournament = ref(false);
+
+const leaveDescription = computed(() =>
+  currentTournament.value === null
+    ? ""
+    : describeTournamentLeave({
+        visibility: currentTournament.value.visibility,
+        isOrganizedByMe: isOwner.value,
+      }),
+);
+
+function askLeaveConfirmation() {
+  if (!currentUserIsInCurrentTournament.value) return;
+  leaveModalOpen.value = true;
+}
+
+async function confirmLeaveTournament() {
+  if (isLeavingTournament.value) return;
+  isLeavingTournament.value = true;
+  try {
+    const tournamentStaysVisible =
+      await tournamentStore.leaveCurrentTournament();
+    leaveModalOpen.value = false;
+    toast.add({
+      title: "Votre compte n'est plus relié à ce tournoi",
+      color: "success",
+      icon: "i-lucide-check",
+    });
+    if (!tournamentStaysVisible) await navigateTo("/");
+  } catch (error) {
+    if (!announceInvitationRefusal(error)) showError(error);
+  } finally {
+    isLeavingTournament.value = false;
+  }
+}
+
+const leaveMenuItem: HeaderMenuItem = {
+  label: "Me retirer",
+  icon: "i-lucide-log-out",
+  onSelect: askLeaveConfirmation,
+};
+
+// Menu « ⋯ » : les actions de l'organisateur, et le retrait pour un joueur. On
+// ne pousse que les actions possibles.
 function buildHeaderMenuItems(): HeaderMenuItem[] {
   const tournament = currentTournament.value;
-  if (!isOwner.value || !tournament) return [];
+  if (!tournament) return [];
+  const leaveMenuItems = currentUserIsInCurrentTournament.value
+    ? [leaveMenuItem]
+    : [];
+  if (!isOwner.value) return leaveMenuItems;
 
   const tournamentIsPublic = tournament.visibility === "public";
   const menuItems: HeaderMenuItem[] = [
@@ -663,7 +718,7 @@ function buildHeaderMenuItems(): HeaderMenuItem[] {
       onSelect: askReopenConfirmation,
     });
   }
-  menuItems.push({
+  menuItems.push(...leaveMenuItems, {
     label: "Supprimer le tournoi",
     icon: "i-lucide-trash-2",
     isDestructive: true,
@@ -1106,6 +1161,14 @@ useHead(() => ({
         :warning="tournamentDeletionWarning"
         :is-submitting="isDeletingTournament"
         @confirmed="confirmTournamentDelete"
+      />
+
+      <LeaveConfirmModal
+        v-model:open="leaveModalOpen"
+        title="Me retirer du tournoi"
+        :description="leaveDescription"
+        :is-submitting="isLeavingTournament"
+        @confirmed="confirmLeaveTournament"
       />
 
       <TournamentVisibilityToggleModal

@@ -107,11 +107,11 @@ Décision de Clément du 2026-12-26 : ouvrir à tout le monde dès avril, sans p
 
 **À trancher au chantier 5 :**
 
-- **R3 — Enrôlement sans consentement** : on peut désigner un compte comme participant sans son accord. Un match libre naît terminé, donc une invitation au cas par cas ne convient pas ; la liste d'amis peut donner l'accord en amont.
+- **R3 — Enrôlement sans consentement** : tranché le 27/12/2026. Une invitation à chaque tournoi et à chaque match libre, amis compris ; le compte n'est relié qu'à l'accord du joueur, qui peut se retirer à tout moment. Son pseudo reste écrit, sans lien avec son compte.
 - **R4 — Insistance possible** : sans blocage et avec un refus qui autorise à redemander, rien n'empêche de solliciter indéfiniment.
 - **R5 — Exposition des tierces personnes** : le journal d'un profil public nomme ses partenaires, qui n'ont pas été consultés.
 - **R6 — Objets publics** : le journal d'un profil privé reste partiellement reconstructible via les tournois et matchs publics où il figure.
-- **Statistiques auto-déclarées** : pas de confirmation de l'adversaire sur un match libre.
+- **Statistiques auto-déclarées** : un match libre ne compte pour les autres joueurs qu'après leur accord, mais il compte pour son créateur sans confirmation de l'adversaire.
 
 **Pourquoi les poules en premier.** Le dernier tournoi de Clément réunissait 12 doublettes, en poules puis phase finale. Le championnat donnerait 66 matchs, soit 11 par équipe ; trois poules de quatre puis des quarts de finale en donnent 25, ou 26 avec une petite finale. C'est aussi le chantier le plus lourd : la garde en base exige aujourd'hui toutes les paires d'équipes au lancement, et les matchs de la phase finale naissent en cours de tournoi. Les règles proposées sont dans [`spec_poules_phase_finale.md`](spec_poules_phase_finale.md), à valider avant de coder. Le championnat reste disponible, notamment pour les petits groupes.
 

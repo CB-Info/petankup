@@ -8,6 +8,7 @@ import type {
   FriendshipEntry,
   MyProfile,
   Profile,
+  ReceivedInvitations,
   UserFreeMatchResult,
   UserFreeMatchStats,
   Pool,
@@ -19,6 +20,7 @@ import type {
   TournamentDetailsChange,
   TournamentMatch,
   BracketPlace,
+  TournamentInvitation,
   TournamentMember,
   UserProfileBundle,
   UserStats,
@@ -40,11 +42,18 @@ type TeamRow = Database['public']['Tables']['teams']['Row']
 type TeamPlayerRow = Database['public']['Tables']['team_players']['Row']
 // (pas de TeamInsert : teams n'est plus écrit en direct, cf. RPCs.)
 // teams est toujours lu avec ses joueurs embarqués (select '*, team_players(*)').
-type TeamRowWithPlayers = TeamRow & { team_players: TeamPlayerRow[] }
+type TeamRowWithPlayers = TeamRow & { team_players: TeamPlayerRowWithInvitation[] }
+// L'invitation sans réponse rattachée à ce nom. La base ne la rend qu'à
+// l'organisateur ; null pour tout autre lecteur.
+type EmbeddedInvitation = { user_id: string } | null
+type TeamPlayerRowWithInvitation = TeamPlayerRow & {
+  tournament_invitations?: EmbeddedInvitation
+}
 type MatchRow = Database['public']['Tables']['tournament_matches']['Row']
 type MatchUpdate = Database['public']['Tables']['tournament_matches']['Update']
 type PoolTeamRow = Database['public']['Tables']['tournament_pool_teams']['Row']
 type TournamentMemberRow = Database['public']['Tables']['tournament_members']['Row']
+type TournamentInvitationRow = Database['public']['Tables']['tournament_invitations']['Row']
 type ProfileRow = Database['public']['Tables']['profiles']['Row']
 // Colonnes de profiles réellement lisibles par authenticated depuis A2
 // (visibility est masquée du SELECT direct — grant par colonne) : le mapper
@@ -54,7 +63,12 @@ type FreeMatchRow = Database['public']['Tables']['free_matches']['Row']
 type FreeMatchPlayerRow = Database['public']['Tables']['free_match_players']['Row']
 // free_matches est toujours lu avec ses joueurs embarqués
 // (select '*, free_match_players(*)'), comme teams avec team_players.
-export type FreeMatchRowWithPlayers = FreeMatchRow & { free_match_players: FreeMatchPlayerRow[] }
+type FreeMatchPlayerRowWithInvitation = FreeMatchPlayerRow & {
+  free_match_invitations?: EmbeddedInvitation
+}
+export type FreeMatchRowWithPlayers = FreeMatchRow & {
+  free_match_players: FreeMatchPlayerRowWithInvitation[]
+}
 type AccountLookupRow = Database['public']['Functions']['find_account_by_display_name']['Returns'][number]
 type CreateFreeMatchRpcArgs = Database['public']['Functions']['create_free_match']['Args']
 // La RPC accepte p_played_on NULL (coalesce vers la date de Paris), mais le
@@ -124,13 +138,14 @@ export function mapTournamentDetailsToUpdate(
 // update_team_with_players (comme tournament_members et team_players).
 // La lecture se fait toujours avec l'embed team_players(*).
 
-export function mapTeamPlayerRowToDomain(row: TeamPlayerRow): TeamPlayer {
+export function mapTeamPlayerRowToDomain(row: TeamPlayerRowWithInvitation): TeamPlayer {
   return {
     id: row.id,
     teamId: row.team_id,
     tournamentId: row.tournament_id,
     userId: row.user_id,
     displayNameSnapshot: row.display_name,
+    pendingUserId: row.tournament_invitations?.user_id,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   }
@@ -299,8 +314,8 @@ export function mapMatchDomainToUpdate(match: TournamentMatch): MatchUpdate {
 }
 
 // --- TournamentMember ---
-// Pas de mapper Domain → Insert : les insertions passent exclusivement
-// par la RPC invite_tournament_member_by_display_name (cf. SupabaseRepository).
+// Pas de mapper Domain → Insert : un joueur devient membre en acceptant son
+// invitation, par la RPC accept_tournament_invitation.
 
 export function mapTournamentMemberRowToDomain(
   row: TournamentMemberRow,
@@ -311,6 +326,76 @@ export function mapTournamentMemberRowToDomain(
     userId: row.user_id,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
+  }
+}
+
+// --- Invitations ---
+
+export function mapTournamentInvitationRowToDomain(
+  row: TournamentInvitationRow,
+): TournamentInvitation {
+  return {
+    id: row.id,
+    tournamentId: row.tournament_id,
+    userId: row.user_id,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  }
+}
+
+// Réponse de la RPC get_my_invitations, déjà triée : la plus récente d'abord.
+export type RawReceivedInvitationsJson = {
+  tournaments: Array<{
+    id: string
+    tournament_id: string
+    tournament_name: string
+    date: string
+    location: string | null
+    status: TournamentRow['status']
+    visibility: TournamentRow['visibility']
+    organizer_name: string | null
+    team_name: string | null
+  }>
+  free_matches: Array<{
+    id: string
+    match_id: string
+    played_on: string
+    score_a: number
+    score_b: number
+    visibility: FreeMatchRow['visibility']
+    creator_name: string | null
+    players: Array<{ side: FreeMatchPlayerRow['side'], display_name: string }>
+  }>
+}
+
+export function mapReceivedInvitationsJsonToDomain(
+  raw: RawReceivedInvitationsJson,
+): ReceivedInvitations {
+  return {
+    tournaments: raw.tournaments.map(invitation => ({
+      id: invitation.id,
+      tournamentId: invitation.tournament_id,
+      tournamentName: invitation.tournament_name,
+      date: invitation.date,
+      location: invitation.location ?? undefined,
+      status: invitation.status,
+      visibility: invitation.visibility,
+      organizerName: invitation.organizer_name,
+      teamName: invitation.team_name,
+    })),
+    freeMatches: raw.free_matches.map(invitation => ({
+      id: invitation.id,
+      matchId: invitation.match_id,
+      playedOn: invitation.played_on,
+      scoreA: invitation.score_a,
+      scoreB: invitation.score_b,
+      visibility: invitation.visibility,
+      creatorName: invitation.creator_name,
+      players: invitation.players.map(player => ({
+        side: player.side,
+        displayName: player.display_name,
+      })),
+    })),
   }
 }
 
@@ -552,13 +637,16 @@ export function mapUserProfileBundleJsonToDomain(
 // create_free_match (match + joueurs atomiques, snapshot des pseudos côté
 // DB). La lecture se fait toujours avec l'embed free_match_players(*).
 
-export function mapFreeMatchPlayerRowToDomain(row: FreeMatchPlayerRow): FreeMatchPlayer {
+export function mapFreeMatchPlayerRowToDomain(
+  row: FreeMatchPlayerRowWithInvitation,
+): FreeMatchPlayer {
   return {
     id: row.id,
     matchId: row.match_id,
     side: row.side,
     userId: row.user_id,
     displayNameSnapshot: row.display_name,
+    pendingUserId: row.free_match_invitations?.user_id,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   }

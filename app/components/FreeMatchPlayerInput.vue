@@ -1,14 +1,15 @@
 <script setup lang="ts">
 // Saisie d'un joueur de match libre : un nom tapé au clavier, puis — au blur
 // ou à Entrée — recherche du compte portant EXACTEMENT ce pseudo. Trouvé :
-// proposition de lier le compte (pseudo canonique, stats créditées). Non
+// proposition d'inviter ce compte (pseudo canonique ; le match ne compte pour
+// lui que s'il accepte). Non
 // trouvé : joueur libre, cas nominal (aucune erreur). Pas de liste où
 // piocher (un match libre n'a pas d'invités), pas de recherche à la frappe :
 // une requête par nom distinct, mémorisée par slot.
 //
 // Le parent maintient { userId, displayName } via deux v-model, comme
 // PlayerSlotInput. Trois états visuels : verrouillé (le créateur : pas de
-// saisie, pas de Délier), lié (pseudo canonique + Délier), libre (saisie).
+// saisie, pas d'annulation), invité (pseudo canonique + Annuler), libre (saisie).
 // La distinction compte / joueur libre est visible sur chaque ligne avant
 // l'enregistrement.
 import type { AccountMatch } from '../types'
@@ -18,7 +19,7 @@ const props = withDefaults(
     userId: string | null
     displayName: string
     placeholder: string
-    // Comptes déjà présents ailleurs dans le match : « Lier » est refusé pour
+    // Comptes déjà présents ailleurs dans le match : « Inviter » est refusé pour
     // eux (un compte ne joue qu'une fois — règle Zod + base, reflétée ici).
     takenUserIds: string[]
     locked?: boolean
@@ -94,16 +95,16 @@ async function lookupAccount() {
   }
 }
 
-function linkAccount() {
+function inviteAccount() {
   const account = foundAccount.value
   if (account === null || foundAccountIsAlreadyInMatch.value) return
   emit('update:userId', account.userId)
   emit('update:displayName', account.displayName)
 }
 
-// Délier garde le pseudo canonique comme nom libre (modifiable) ; le mémo
-// de recherche s'applique toujours, la proposition « Lier » réapparaît.
-function unlinkAccount() {
+// Annuler garde le pseudo canonique comme nom libre (modifiable) ; le mémo
+// de recherche s'applique toujours, la proposition « Inviter » réapparaît.
+function cancelInvitation() {
   emit('update:userId', null)
 }
 
@@ -127,17 +128,17 @@ const FIELD_BASE_CLASS
         size="sm"
         class="shrink-0"
       >
-        Compte
+        {{ locked ? 'Compte' : 'Sera invité' }}
       </UBadge>
       <UButton
         v-if="!locked"
         variant="ghost"
         color="neutral"
         class="h-11 shrink-0"
-        :aria-label="`Délier le compte de ${displayName}`"
-        @click="unlinkAccount"
+        :aria-label="`Ne pas inviter ${displayName}`"
+        @click="cancelInvitation"
       >
-        Délier
+        Annuler
       </UButton>
     </div>
 
@@ -164,9 +165,9 @@ const FIELD_BASE_CLASS
           variant="soft"
           class="h-11"
           :disabled="foundAccountIsAlreadyInMatch"
-          @click="linkAccount"
+          @click="inviteAccount"
         >
-          Lier
+          Inviter
         </UButton>
         <span
           v-if="foundAccountIsAlreadyInMatch"

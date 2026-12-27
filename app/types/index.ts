@@ -50,6 +50,9 @@ export interface TeamPlayer {
   // préfère le pseudo live (cf. getPlayerDisplayName) ; ce snapshot reste le
   // fallback (profil non hydraté, ou compte supprimé).
   displayNameSnapshot: string;
+  // Compte invité qui n'a pas encore répondu ; userId est alors null. Connu de
+  // l'organisateur seul : pour tout autre lecteur, c'est un joueur libre.
+  pendingUserId?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -141,12 +144,66 @@ export interface FinalRankEntry {
   rank: number;
 }
 
+// Un joueur qui a accepté l'invitation de l'organisateur.
 export interface TournamentMember {
   id: string;
   tournamentId: string;
   userId: string;
   createdAt: string;
   updatedAt: string;
+}
+
+// Une invitation sans réponse, vue par l'organisateur.
+export interface TournamentInvitation {
+  id: string;
+  tournamentId: string;
+  userId: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+// Les invitations reçues : ce qu'il faut pour décider, car l'invité ne peut pas
+// encore ouvrir un tournoi ou un match privé. Un nom absent (null) est celui
+// d'un compte supprimé.
+export interface ReceivedTournamentInvitation {
+  id: string;
+  tournamentId: string;
+  tournamentName: string;
+  date: string;
+  location?: string;
+  status: TournamentStatus;
+  visibility: TournamentVisibility;
+  organizerName: string | null;
+  // null tant que l'organisateur ne l'a mis dans aucune équipe.
+  teamName: string | null;
+}
+
+export interface ReceivedFreeMatchInvitation {
+  id: string;
+  matchId: string;
+  playedOn: string;
+  scoreA: number;
+  scoreB: number;
+  visibility: FreeMatchVisibility;
+  creatorName: string | null;
+  players: Array<{ side: FreeMatchSide; displayName: string }>;
+}
+
+export interface ReceivedInvitations {
+  tournaments: ReceivedTournamentInvitation[];
+  freeMatches: ReceivedFreeMatchInvitation[];
+}
+
+export type InvitationErrorCode =
+  | "not_authenticated"
+  | "invitation_not_found"
+  | "unknown";
+
+export class InvitationError extends Error {
+  constructor(public readonly code: InvitationErrorCode) {
+    super(code);
+    this.name = "InvitationError";
+  }
 }
 
 export interface Profile {
@@ -178,6 +235,7 @@ export type InviteMemberErrorCode =
   | "display_name_not_found"
   | "self_invite"
   | "already_member"
+  | "already_invited"
   | "tournament_completed"
   | "member_in_team"
   | "unknown";
@@ -345,6 +403,8 @@ export interface FreeMatchPlayer {
   userId: string | null;
   // Pseudo figé à l'enregistrement (cf. TeamPlayer.displayNameSnapshot).
   displayNameSnapshot: string;
+  // Même sens que TeamPlayer.pendingUserId ; connu du créateur seul.
+  pendingUserId?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -465,7 +525,8 @@ export class FinalPhaseError extends Error {
 
 // Refus des RPC create_team_with_players et update_team_with_players : les
 // codes qu'elles lèvent, puis les deux conflits d'unicité que la base oppose
-// (nom d'équipe, joueur déjà engagé). `unknown` couvre tout le reste
+// (nom d'équipe, joueur déjà engagé ; ce dernier est aussi levé comme code pour
+// un joueur en attente). `unknown` couvre tout le reste
 // (réseau, panne) — jamais affiché tel quel.
 export type TeamErrorCode =
   | "not_authenticated"

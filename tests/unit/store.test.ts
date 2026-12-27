@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { flushPromises } from '@vue/test-utils'
 import type { TournamentRepository } from '../../app/repositories/TournamentRepository'
-import type { TournamentContent, TournamentMatch, Team, TeamPlayer, Tournament, TournamentMember } from '../../app/types'
+import type { TournamentContent, TournamentMatch, Team, TeamPlayer, Tournament, TournamentInvitation, TournamentMember } from '../../app/types'
 import { InviteMemberError, FinalPhaseError, StartTournamentError, WriteRefusedError } from '../../app/types'
 import { useTournamentStore } from '../../app/stores/tournament'
 import { useIdentityStore } from '../../app/stores/identity'
@@ -132,8 +132,9 @@ function makeTournament(overrides: Partial<Tournament> = {}): Tournament {
 // produire les codes d'erreur sans avoir à mocker la RPC SQL) :
 //   - pseudo contenant 'NotFound'   → throw 'display_name_not_found'
 //   - pseudo contenant 'SelfInvite' → throw 'self_invite'
-//   - doublon (tournament_id, user_id) → throw 'already_member'
-//   - sinon : insert + retour de la ligne TournamentMember.
+//   - déjà invité (tournament_id, user_id) → throw 'already_invited'
+//   - sinon : insert + retour de l'invitation (acceptInvitationInBase en fait
+//     un membre, comme la réponse du joueur).
 // Pas de normalisation côté mock (le repo réel est pass-through). Le mock
 // dérive un user_id stable depuis le pseudo afin que la contrainte unique
 // fonctionne entre appels.
@@ -145,6 +146,7 @@ function createMockRepository(): TournamentRepository {
   let tournaments: Tournament[] = []
   let teams: Team[] = []
   let matches: TournamentMatch[] = []
+  let tournamentInvitations: TournamentInvitation[] = []
   let tournamentMembers: TournamentMember[] = []
   const poolsByTournamentId = new Map<string, Pool[]>()
 
@@ -299,22 +301,38 @@ function createMockRepository(): TournamentRepository {
         throw new InviteMemberError('self_invite')
       }
       const userId = deriveUserIdFromDisplayName(displayName)
-      const alreadyMember = tournamentMembers.some(
-        member =>
-          member.tournamentId === tournamentId && member.userId === userId,
+      const alreadyInvited = tournamentInvitations.some(
+        invitation =>
+          invitation.tournamentId === tournamentId && invitation.userId === userId,
       )
-      if (alreadyMember) {
-        throw new InviteMemberError('already_member')
+      if (alreadyInvited) {
+        throw new InviteMemberError('already_invited')
       }
-      const inserted: TournamentMember = {
+      const inserted: TournamentInvitation = {
         id: crypto.randomUUID(),
         tournamentId,
         userId,
         createdAt: NOW,
         updatedAt: NOW,
       }
-      tournamentMembers = [...tournamentMembers, inserted]
+      tournamentInvitations = [...tournamentInvitations, inserted]
       return inserted
+    },
+    getInvitationsByTournament: async tournamentId =>
+      tournamentInvitations.filter(invitation => invitation.tournamentId === tournamentId),
+    cancelTournamentInvitation: async (invitationId) => {
+      tournamentInvitations = tournamentInvitations.filter(({ id }) => id !== invitationId)
+    },
+    acceptTournamentInvitation: async (invitationId) => {
+      const accepted = tournamentInvitations.find(({ id }) => id === invitationId)
+      if (accepted === undefined) return
+      tournamentInvitations = tournamentInvitations.filter(({ id }) => id !== invitationId)
+      tournamentMembers = [...tournamentMembers, accepted]
+    },
+    leaveTournament: async (tournamentId) => {
+      tournamentMembers = tournamentMembers.filter(
+        member => member.tournamentId !== tournamentId || member.userId !== STUB_USER_ID,
+      )
     },
     removeMember: async (memberId) => {
       // Reproduit le gate member_in_team de la RPC remove_tournament_member :
@@ -1290,6 +1308,17 @@ describe('useTournamentStore — tournament_members partitioning', () => {
 })
 
 describe('useTournamentStore — invite/remove members', () => {
+  async function inviteThenAccept(
+    store: ReturnType<typeof useTournamentStore>,
+    tournamentId: string,
+    displayName: string,
+  ): Promise<TournamentInvitation> {
+    const invitation = await store.inviteMemberByDisplayName(tournamentId, displayName)
+    await mockRepositoryRef.current!.acceptTournamentInvitation(invitation.id)
+    await store.loadTournamentMembers(tournamentId)
+    return invitation
+  }
+
   it('loadTournamentMembers — populates currentTournamentMembers for the given tournament', async () => {
     const tournamentId = crypto.randomUUID()
     const member: TournamentMember = {
@@ -1385,7 +1414,7 @@ describe('useTournamentStore — invite/remove members', () => {
     expect(store.currentTournamentMembers.map(m => m.id)).toEqual([memberB.id])
   })
 
-  it('inviteMemberByDisplayName — appends to currentTournamentMembers when current modal matches the invited tournament', async () => {
+  it('inviteMemberByDisplayName — appends to currentTournamentInvitations when current modal matches the invited tournament', async () => {
     const store = useTournamentStore()
     await flushPromises()
     const created = await store.createTournament({
@@ -1398,8 +1427,9 @@ describe('useTournamentStore — invite/remove members', () => {
 
     const invited = await store.inviteMemberByDisplayName(created.id, 'Bob')
 
-    expect(store.currentTournamentMembers).toHaveLength(1)
-    expect(store.currentTournamentMembers[0]!.id).toBe(invited.id)
+    expect(store.currentTournamentInvitations.map(({ id }) => id)).toEqual([invited.id])
+    // Il ne sera membre qu'en acceptant.
+    expect(store.currentTournamentMembers).toHaveLength(0)
   })
 
   it('inviteMemberByDisplayName — does NOT append when current modal targets a different tournament', async () => {
@@ -1420,8 +1450,8 @@ describe('useTournamentStore — invite/remove members', () => {
 
     await store.inviteMemberByDisplayName(tournamentB.id, 'Bob')
 
-    // currentTournamentMembers reflète toujours A (vide), pas B.
-    expect(store.currentTournamentMembers).toHaveLength(0)
+    // La liste reflète toujours A (vide), pas B.
+    expect(store.currentTournamentInvitations).toHaveLength(0)
   })
 
   it('inviteMemberByDisplayName — propagates InviteMemberError with code "display_name_not_found"', async () => {
@@ -1444,10 +1474,10 @@ describe('useTournamentStore — invite/remove members', () => {
 
     expect(caught).toBeInstanceOf(InviteMemberError)
     expect((caught as InviteMemberError).code).toBe('display_name_not_found')
-    expect(store.currentTournamentMembers).toHaveLength(0)
+    expect(store.currentTournamentInvitations).toHaveLength(0)
   })
 
-  it('inviteMemberByDisplayName — propagates InviteMemberError with code "already_member"', async () => {
+  it('inviteMemberByDisplayName — propagates InviteMemberError with code "already_invited"', async () => {
     const store = useTournamentStore()
     await flushPromises()
     const created = await store.createTournament({
@@ -1467,9 +1497,9 @@ describe('useTournamentStore — invite/remove members', () => {
     }
 
     expect(caught).toBeInstanceOf(InviteMemberError)
-    expect((caught as InviteMemberError).code).toBe('already_member')
+    expect((caught as InviteMemberError).code).toBe('already_invited')
     // Pas de double-append.
-    expect(store.currentTournamentMembers).toHaveLength(1)
+    expect(store.currentTournamentInvitations).toHaveLength(1)
   })
 
   it('inviteMemberByDisplayName — propagates InviteMemberError with code "self_invite"', async () => {
@@ -1503,7 +1533,7 @@ describe('useTournamentStore — invite/remove members', () => {
       format: 'round_robin',
     })
     await store.loadTournamentMembers(created.id)
-    const invited = await store.inviteMemberByDisplayName(created.id, 'Bob')
+    const invited = await inviteThenAccept(store, created.id, 'Bob')
     expect(store.currentTournamentMembers).toHaveLength(1)
 
     await store.removeMember(invited.id)
@@ -1520,7 +1550,7 @@ describe('useTournamentStore — invite/remove members', () => {
       format: 'round_robin',
     })
     await store.loadTournamentMembers(created.id)
-    await store.inviteMemberByDisplayName(created.id, 'Bob')
+    await inviteThenAccept(store, created.id, 'Bob')
 
     await store.removeMember('00000000-0000-4000-8000-000000000000')
 
@@ -1540,7 +1570,7 @@ describe('useTournamentStore — invite/remove members', () => {
     })
     await store.loadTournament(created.id)
     await store.loadTournamentMembers(created.id)
-    const invited = await store.inviteMemberByDisplayName(created.id, 'Bob')
+    const invited = await inviteThenAccept(store, created.id, 'Bob')
     // Bob est ajouté à une équipe en tant que joueur lié à son compte.
     await store.addTeam({
       name: 'Les Boulistes',
@@ -1757,6 +1787,104 @@ describe('useTournamentStore — writes from a stale screen', () => {
     const storedTournament = await mockRepositoryRef.current!.getTournamentById(tournamentId)
     expect(storedTournament?.status).toBe('completed')
     expect(storedTournament?.visibility).toBe('public')
+  })
+})
+
+describe('useTournamentStore — invitations and leaving', () => {
+  const ORGANIZER_ID = '00000000-0000-4000-8000-000000000000'
+
+  async function showTournamentJoinedByMe(visibility: Tournament['visibility']) {
+    const repository = mockRepositoryRef.current!
+    const membership: TournamentMember = {
+      id: 'my-membership',
+      tournamentId: 'joined',
+      userId: STUB_USER_ID,
+      createdAt: NOW,
+      updatedAt: NOW,
+    }
+    await repository.createTournament(
+      makeTournament({ id: 'joined', ownerId: ORGANIZER_ID, visibility }),
+    )
+    let memberships = [membership]
+    repository.getMembersByTournament = async () => memberships
+    repository.getMyMemberships = async () => memberships
+    repository.leaveTournament = vi.fn(async () => { memberships = [] })
+    const store = useTournamentStore()
+    await store.loadTournamentsForCurrentSession()
+    await store.loadTournament('joined')
+    await store.loadTournamentMembers('joined')
+    return { repository, store }
+  }
+
+  it('reads the invitations for the organizer only', async () => {
+    const { repository, store } = await showTournamentJoinedByMe('private')
+    const readInvitations = vi.spyOn(repository, 'getInvitationsByTournament')
+    await store.loadTournamentMembers('joined')
+    expect(readInvitations).not.toHaveBeenCalled()
+
+    const mine = await store.createTournament({ name: 'À moi', date: NOW, format: 'round_robin' })
+    await store.loadTournament(mine.id)
+    await store.inviteMemberByDisplayName(mine.id, 'Bob')
+    await store.loadTournamentMembers(mine.id)
+    expect(store.currentTournamentInvitations).toHaveLength(1)
+  })
+
+  it('turns an invitation into a member when the answer arrives live', async () => {
+    const store = useTournamentStore()
+    const mine = await store.createTournament({ name: 'À moi', date: NOW, format: 'round_robin' })
+    await store.loadTournament(mine.id)
+    await store.loadTournamentMembers(mine.id)
+    const invitation = await store.inviteMemberByDisplayName(mine.id, 'Bob')
+
+    await mockRepositoryRef.current!.acceptTournamentInvitation(invitation.id)
+    await store.refreshCurrentTournament()
+
+    expect(store.currentTournamentInvitations).toEqual([])
+    expect(store.currentTournamentMembers.map(({ userId }) => userId)).toEqual([invitation.userId])
+  })
+
+  it('removes a cancelled invitation from the list', async () => {
+    const store = useTournamentStore()
+    const mine = await store.createTournament({ name: 'À moi', date: NOW, format: 'round_robin' })
+    await store.loadTournament(mine.id)
+    await store.loadTournamentMembers(mine.id)
+    const invitation = await store.inviteMemberByDisplayName(mine.id, 'Bob')
+
+    await store.cancelInvitation(invitation.id)
+    expect(store.currentTournamentInvitations).toEqual([])
+  })
+
+  it('forgets a private tournament after leaving it', async () => {
+    const { repository, store } = await showTournamentJoinedByMe('private')
+    expect(store.currentUserIsInCurrentTournament).toBe(true)
+
+    expect(await store.leaveCurrentTournament()).toBe(false)
+
+    expect(repository.leaveTournament).toHaveBeenCalledWith('joined')
+    expect(store.currentTournament).toBeNull()
+    expect(store.sharedTournaments).toEqual([])
+  })
+
+  it('keeps a public tournament open after leaving it', async () => {
+    const { store } = await showTournamentJoinedByMe('public')
+
+    expect(await store.leaveCurrentTournament()).toBe(true)
+    await flushPromises()
+
+    expect(store.currentTournament?.id).toBe('joined')
+    expect(store.currentUserIsInCurrentTournament).toBe(false)
+    expect(store.sharedTournaments).toEqual([])
+    expect(store.publicTournaments.map(({ id }) => id)).toEqual(['joined'])
+  })
+
+  it('counts an organizer as a player only when they are in a team', async () => {
+    const store = useTournamentStore()
+    const mine = await store.createTournament({ name: 'À moi', date: NOW, format: 'round_robin' })
+    await store.loadTournament(mine.id)
+    expect(store.currentUserIsInCurrentTournament).toBe(false)
+
+    await store.addTeam({ name: 'Alpha', players: [{ userId: STUB_USER_ID, displayName: 'Moi' }] })
+    expect(store.currentUserIsInCurrentTournament).toBe(true)
   })
 })
 

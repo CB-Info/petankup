@@ -97,6 +97,18 @@ export const useFreeMatchStore = defineStore('freeMatch', () => {
     }
   }
 
+  // Se retirer d'un match : le pseudo reste écrit, sans lien vers le compte.
+  // THROW en cas d'erreur. Mêmes suites locales qu'une suppression : la page est
+  // quittée, et le match peut ne plus être visible.
+  async function leaveFreeMatch(matchId: string): Promise<void> {
+    identityStore.requireAuthenticatedUserId()
+    await withLoading(() => repository.leaveFreeMatch(matchId))
+    ++lastLoadFreeMatchRequestId
+    if (currentFreeMatch.value?.id === matchId) {
+      currentFreeMatch.value = null
+    }
+  }
+
   // Droit de supprimer le match consulté : créateur connu ET identique à
   // l'identité courante. createdBy null (compte du créateur supprimé) →
   // plus personne ne peut le supprimer.
@@ -130,5 +142,6 @@ export const useFreeMatchStore = defineStore('freeMatch', () => {
     loadFreeMatch,
     createFreeMatch,
     deleteFreeMatch,
+    leaveFreeMatch,
   }
 })

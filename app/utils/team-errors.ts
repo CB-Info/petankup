@@ -6,8 +6,9 @@ import type { TeamErrorCode } from '../types'
 // l'écran. Pur, exhaustif (les switch sans default font signaler par
 // TypeScript tout code ajouté à TeamErrorCode).
 
-// Codes levés tels quels par les RPC (`raise exception '<code>'`). Les deux
-// autres codes du domaine viennent d'un index unique, pas d'un message.
+// Codes levés tels quels par les RPC (`raise exception '<code>'`). Le nom déjà
+// pris vient d'un index unique ; player_already_in_team aussi pour un joueur
+// relié, et d'un message pour un joueur en attente.
 const TEAM_ERROR_CODES_RAISED_BY_RPC: readonly TeamErrorCode[] = [
   'not_authenticated',
   'not_owner',
@@ -16,6 +17,7 @@ const TEAM_ERROR_CODES_RAISED_BY_RPC: readonly TeamErrorCode[] = [
   'invalid_player_count',
   'player_not_in_tournament',
   'player_user_not_found',
+  'player_already_in_team',
 ]
 
 const POSTGRES_UNIQUE_VIOLATION = '23505'

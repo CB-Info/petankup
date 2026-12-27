@@ -32,6 +32,7 @@ describe('parseTeamErrorCode', () => {
     'invalid_player_count',
     'player_not_in_tournament',
     'player_user_not_found',
+    'player_already_in_team',
   ])('recognizes the code "%s" raised by the RPC', (code) => {
     expect(parseTeamErrorCode({ message: code, code: 'P0001' })).toBe(code)
     expect(parseTeamErrorCode({ message: ` ${code}\n`, code: 'P0001' })).toBe(code)

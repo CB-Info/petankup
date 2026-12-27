@@ -343,6 +343,10 @@ base restent le filet, jamais la première ligne :
     veulent pas créer de compte), pas une feature de transition.
 - Un joueur lié à un compte ne peut pas être dans deux équipes du même
   tournoi (verrouillé en base par un index unique partiel).
+- **Joueur en attente** : un invité qui n'a pas répondu s'écrit avec
+  `userId: null` et `pendingUserId` ; seul l'organisateur (ou le créateur du
+  match libre) voit ce second champ. Pour tout autre lecteur, c'est un joueur
+  libre.
 - Ajout et suppression en brouillon seulement. Le nom et les joueurs se
   corrigent jusqu'à la fin du tournoi ; terminé, il faut d'abord le rouvrir.
 
@@ -360,7 +364,8 @@ base restent le filet, jamais la première ligne :
 - Cycle de vie : Brouillon → En cours (au démarrage) → Terminé (à la
   complétion). Un tournoi Terminé est **gelé en base** — verrou livré
   (migration `20260819190000_tournament_freeze`) : scores, équipes,
-  joueurs et format immuables. Trois exceptions : la **visibilité**, les
+  joueurs et format immuables. Quatre exceptions : le **lien entre un nom et un
+  compte** (accord ou retrait du joueur ; le nom écrit reste), la **visibilité**, les
   **infos** (nom, date, lieu, description — migration
   `20261226210000_organizer_corrections`) et la **suppression** par l'owner
   (cohérence des stats garantie). **Réouverture** Terminé → En cours par
@@ -421,8 +426,9 @@ base restent le filet, jamais la première ligne :
   `nuxt.config.ts`) ; le store lit alors par `getPublicTournament`, et le
   tournoi affiché (`DisplayedTournament`) n'a pas d'`ownerId`.
 - **Suivi en direct** (même migration) : tout changement d'un tournoi, de ses
-  équipes ou de ses matchs envoie l'événement `tournament_changed` sur le canal
-  Realtime privé `tournament:<id>`, une fois par transaction. Le signal ne porte
+  équipes, de ses matchs, de ses membres ou de ses invitations envoie
+  l'événement `tournament_changed` sur le canal Realtime privé
+  `tournament:<id>`, une fois par transaction. Le signal ne porte
   aucune donnée : l'écran relit le tournoi avec ses propres droits. L'écoute suit
   la même règle que la lecture. Une table qui change ce qu'affiche un tournoi
   doit avoir son trigger d'annonce.
@@ -430,8 +436,24 @@ base restent le filet, jamais la première ligne :
   pour la page du tournoi et le podium ; la relecture
   (`refreshCurrentTournament`) est silencieuse et ne passe jamais par
   `loadTournament`, qui vide l'écran.
-- Les memberships (joueurs invités sur un tournoi privé) sont gérés
-  par invitation par pseudo.
+
+### Accord et retrait du joueur
+
+- **Personne n'est relié à une partie sans son accord**, amis compris
+  (migration `20261227210000_player_consent`). L'organisateur invite par pseudo ;
+  le joueur accepte ou refuse depuis l'accueil. Les invitations sans réponse sont
+  dans `tournament_invitations` et `free_match_invitations`.
+- L'organisateur n'attend personne : il met un invité dans une équipe et lance le
+  tournoi. Le compte n'est relié (visibilité, journal, statistiques) qu'à
+  l'accord, même si le tournoi est déjà terminé.
+- Match libre : seul le créateur est relié à la création, les autres comptes
+  reçoivent une invitation.
+- **Chacun se retire quand il veut**, même d'un tournoi terminé
+  (`leave_tournament`, `leave_free_match`). Le pseudo reste écrit, sans lien
+  avec le compte. Un match libre sans plus aucun compte relié est supprimé.
+- `tournament_members`, `team_players` et les deux tables d'invitations ne
+  s'écrivent que par RPC : une écriture directe contournerait l'accord. Ne pas y
+  ajouter de droit d'écriture.
 
 ### Profil et pseudo
 
@@ -495,7 +517,7 @@ tickets :
 - Pseudo, Profil, Journal de bord.
 - Organisateur (côté UI / produit), `owner` (côté technique / DB).
 - Joueur lié à un compte, Joueur libre.
-- Membre invité, Tournoi privé, Tournoi public.
+- Membre invité, Invitation, En attente, Tournoi privé, Tournoi public.
 - Ami, Demande (reçue, envoyée), Profil public, Profil privé, Aperçu
   extérieur.
 
@@ -585,7 +607,7 @@ PAS pour la concision ni pour la performance d'écriture.
 - ❌ Ajouter un `Co-Authored-By` dans un message de commit
 - ❌ Contourner le gel d'un tournoi `terminé` — invariant produit,
   verrou en place côté base (seules exceptions : visibilité, infos,
-  suppression, réouverture vers `en cours`)
+  suppression, lien entre un nom et un compte, réouverture vers `en cours`)
 
 ## Conventions Git
 

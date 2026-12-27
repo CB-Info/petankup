@@ -82,7 +82,7 @@ type FreeMatchMockRepository = TournamentRepository & {
 // échoue bruyamment (cf. tests/helpers/repository-double.ts).
 function createMockRepository(overrides: Partial<Pick<
   TournamentRepository,
-  'getFreeMatchById' | 'createFreeMatch' | 'deleteFreeMatch'
+  'getFreeMatchById' | 'createFreeMatch' | 'deleteFreeMatch' | 'leaveFreeMatch'
 >> = {}): FreeMatchMockRepository {
   const getFreeMatchByIdSpy = vi.fn(overrides.getFreeMatchById ?? (async () => undefined))
   const createFreeMatchSpy = vi.fn(overrides.createFreeMatch ?? (async () => MATCH_ID))
@@ -93,6 +93,7 @@ function createMockRepository(overrides: Partial<Pick<
       getFreeMatchById: getFreeMatchByIdSpy,
       createFreeMatch: createFreeMatchSpy,
       deleteFreeMatch: deleteFreeMatchSpy,
+      leaveFreeMatch: overrides.leaveFreeMatch ?? (async () => {}),
     }),
     __getFreeMatchByIdSpy: getFreeMatchByIdSpy,
     __createFreeMatchSpy: createFreeMatchSpy,
@@ -407,6 +408,35 @@ describe('deleteFreeMatch', () => {
 
     await expect(store.deleteFreeMatch(MATCH_ID)).rejects.toThrow('delete boom')
     expect(store.isLoading).toBe(false)
+  })
+})
+
+describe('leaveFreeMatch', () => {
+  it('forgets the displayed match once left', async () => {
+    const leaveFreeMatch = vi.fn(async () => {})
+    mockRepositoryRef.current = createMockRepository({
+      getFreeMatchById: async () => makeFreeMatch(),
+      leaveFreeMatch,
+    })
+    const store = useFreeMatchStore()
+    await store.loadFreeMatch(MATCH_ID)
+
+    await store.leaveFreeMatch(MATCH_ID)
+
+    expect(leaveFreeMatch).toHaveBeenCalledWith(MATCH_ID)
+    expect(store.currentFreeMatch).toBeNull()
+  })
+
+  it('keeps the match and propagates the error when leaving fails', async () => {
+    mockRepositoryRef.current = createMockRepository({
+      getFreeMatchById: async () => makeFreeMatch(),
+      leaveFreeMatch: async () => { throw new Error('leave boom') },
+    })
+    const store = useFreeMatchStore()
+    await store.loadFreeMatch(MATCH_ID)
+
+    await expect(store.leaveFreeMatch(MATCH_ID)).rejects.toThrow('leave boom')
+    expect(store.currentFreeMatch?.id).toBe(MATCH_ID)
   })
 })
 

@@ -5,6 +5,8 @@
 export type CarteEquipePlayer = {
   displayName: string;
   userId: string | null;
+  // Invité qui n'a pas encore répondu ; connu de celui qui l'a invité.
+  isPending?: boolean;
 };
 </script>
 
@@ -69,7 +71,7 @@ const emit = defineEmits<{
               :aria-label="`Voir le profil de ${player.displayName}`"
               class="py-2 hover:underline active:underline focus-visible:outline-2 focus-visible:outline-primary"
             >{{ player.displayName }}</NuxtLink>
-            <span v-else>{{ player.displayName }}</span>
+            <span v-else>{{ player.displayName }}<template v-if="player.isPending"> (en attente)</template></span>
           </template>
         </p>
       </div>

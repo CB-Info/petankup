@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { Profile, Team, TeamPlayer, TournamentMember } from '../../app/types'
+import type { Profile, Team, TeamPlayer, TournamentInvitation, TournamentMember } from '../../app/types'
 import { computeAvailablePlayerOptions } from '../../app/utils/team-player-options'
 
 const NOW = '2026-01-01T00:00:00.000Z'
@@ -20,6 +20,10 @@ function makeMember(userId: string): TournamentMember {
     createdAt: NOW,
     updatedAt: NOW,
   }
+}
+
+function makeInvitation(userId: string): TournamentInvitation {
+  return { ...makeMember(userId), id: `invitation-${userId}` }
 }
 
 function makePlayer(userId: string | null, displayName: string): TeamPlayer {
@@ -50,6 +54,7 @@ describe('computeAvailablePlayerOptions', () => {
     const options = computeAvailablePlayerOptions({
       ownerId: OWNER_ID,
       members: [],
+      invitations: [],
       profileById: {},
       teams: [],
       editingTeamId: null,
@@ -61,6 +66,7 @@ describe('computeAvailablePlayerOptions', () => {
     const options = computeAvailablePlayerOptions({
       ownerId: OWNER_ID,
       members: [makeMember(CARLA_ID), makeMember(BOB_ID)],
+      invitations: [],
       profileById: {
         [OWNER_ID]: makeProfile(OWNER_ID, 'Zoé (owner)'),
         [BOB_ID]: makeProfile(BOB_ID, 'Bob'),
@@ -81,6 +87,7 @@ describe('computeAvailablePlayerOptions', () => {
     const options = computeAvailablePlayerOptions({
       ownerId: OWNER_ID,
       members: [makeMember(BOB_ID), makeMember(CARLA_ID)],
+      invitations: [],
       profileById: {
         [OWNER_ID]: makeProfile(OWNER_ID, 'Owner'),
         [BOB_ID]: makeProfile(BOB_ID, 'Bob'),
@@ -97,6 +104,7 @@ describe('computeAvailablePlayerOptions', () => {
     const options = computeAvailablePlayerOptions({
       ownerId: OWNER_ID,
       members: [makeMember(BOB_ID)],
+      invitations: [],
       profileById: {
         [OWNER_ID]: makeProfile(OWNER_ID, 'Owner'),
         [BOB_ID]: makeProfile(BOB_ID, 'Bob'),
@@ -108,6 +116,7 @@ describe('computeAvailablePlayerOptions', () => {
     expect(bobOption).toEqual({
       userId: BOB_ID,
       displayName: 'Bob',
+      isPending: false,
       disabled: true,
       disabledReason: 'dans Équipe 1',
     })
@@ -118,6 +127,7 @@ describe('computeAvailablePlayerOptions', () => {
     const options = computeAvailablePlayerOptions({
       ownerId: OWNER_ID,
       members: [makeMember(BOB_ID)],
+      invitations: [],
       profileById: {
         [OWNER_ID]: makeProfile(OWNER_ID, 'Owner'),
         [BOB_ID]: makeProfile(BOB_ID, 'Bob'),
@@ -133,6 +143,7 @@ describe('computeAvailablePlayerOptions', () => {
     const options = computeAvailablePlayerOptions({
       ownerId: OWNER_ID,
       members: [makeMember(OWNER_ID), makeMember(BOB_ID)],
+      invitations: [],
       profileById: {
         [OWNER_ID]: makeProfile(OWNER_ID, 'Owner'),
         [BOB_ID]: makeProfile(BOB_ID, 'Bob'),
@@ -141,5 +152,35 @@ describe('computeAvailablePlayerOptions', () => {
       editingTeamId: null,
     })
     expect(options.filter(option => option.userId === OWNER_ID)).toHaveLength(1)
+  })
+  it('offers an invited player before their answer, sorted with the members', () => {
+    const options = computeAvailablePlayerOptions({
+      ownerId: OWNER_ID,
+      members: [makeMember(CARLA_ID)],
+      invitations: [makeInvitation(BOB_ID)],
+      profileById: {
+        [BOB_ID]: makeProfile(BOB_ID, 'Bob'),
+        [CARLA_ID]: makeProfile(CARLA_ID, 'Carla'),
+      },
+      teams: [],
+      editingTeamId: null,
+    })
+    expect(options).toEqual([
+      { userId: BOB_ID, displayName: 'Bob', isPending: true, disabled: false },
+      { userId: CARLA_ID, displayName: 'Carla', isPending: false, disabled: false },
+    ])
+  })
+
+  it('disables an invited player already written in another team', () => {
+    const pendingBob = { ...makePlayer(null, 'Bob'), pendingUserId: BOB_ID }
+    const options = computeAvailablePlayerOptions({
+      ownerId: OWNER_ID,
+      members: [],
+      invitations: [makeInvitation(BOB_ID)],
+      profileById: { [BOB_ID]: makeProfile(BOB_ID, 'Bob') },
+      teams: [makeTeam('team-1', 'Équipe 1', [pendingBob])],
+      editingTeamId: null,
+    })
+    expect(options[0]).toMatchObject({ disabled: true, disabledReason: 'dans Équipe 1' })
   })
 })

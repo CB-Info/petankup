@@ -22,9 +22,8 @@ const emit = defineEmits<{
 }>()
 
 // Item du combobox. `value` = userId (clé de comparaison via `by`). Le label
-// d'une option grisée porte le suffixe explicatif ; une option grisée n'étant
-// pas sélectionnable (USelectMenu bloque onSelect), un item sélectionné a
-// toujours un label = pseudo brut.
+// porte la raison d'une option grisée, sinon « en attente » pour un invité qui
+// n'a pas répondu ; displayName reste le pseudo brut.
 type Item = {
   value: string
   label: string
@@ -34,12 +33,15 @@ type Item = {
 
 const SENTINEL_FREE = ''
 
+function optionLabel(option: PlayerOption): string {
+  const suffix = option.disabledReason ?? (option.isPending ? 'en attente' : undefined)
+  return suffix === undefined ? option.displayName : `${option.displayName} (${suffix})`
+}
+
 const items = computed<Item[]>(() =>
   props.options.map(option => ({
     value: option.userId,
-    label: option.disabledReason
-      ? `${option.displayName} (${option.disabledReason})`
-      : option.displayName,
+    label: optionLabel(option),
     displayName: option.displayName,
     disabled: option.disabled,
   })),
