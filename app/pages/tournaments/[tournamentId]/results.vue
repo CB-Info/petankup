@@ -177,11 +177,15 @@ useHead(() => ({
         class="flex flex-col items-center gap-3 py-16 text-center"
       >
         <h1 class="font-disp text-[19px] font-extrabold text-(--pk-cream)">
-          Tournoi introuvable
+          {{
+            isVisitorWithoutAccount
+              ? "Ce tournoi est privé ou n'existe pas"
+              : "Tournoi introuvable"
+          }}
         </h1>
         <template v-if="isVisitorWithoutAccount">
           <p class="font-sans text-sm text-(--pk-on-navy-2)">
-            Si c'est un tournoi privé, connectez-vous pour l'ouvrir.
+            Si vous y êtes invité, connectez-vous pour l'ouvrir.
           </p>
           <UButton
             color="cream"
