@@ -469,6 +469,8 @@ base restent le filet, jamais la première ligne :
 - Ses brouillons et tournois en cours sont supprimés. Ses tournois terminés
   restent sans organisateur tant qu'un joueur y est relié à un compte ; ils
   disparaissent avec le dernier. Plus personne ne peut les modifier.
+- Côté application, « Supprimer mon compte » (page de compte) demande de retaper
+  le pseudo, puis déconnecte l'appareil : le jeton de connexion survit au compte.
 - Une table qui garde une donnée d'un compte doit avoir une cascade depuis
   `auth.users`, ou être vidée par ce trigger.
 - Effacer un nom sans compte, à la demande d'une personne : dans le SQL Editor,

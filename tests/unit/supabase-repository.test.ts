@@ -1306,6 +1306,25 @@ describe('SupabaseRepository — confirmMyProfile', () => {
   })
 })
 
+describe('SupabaseRepository — deleteMyAccount', () => {
+  it('calls the RPC without naming an account', async () => {
+    const { repo, rpc } = makeRepoWithRpcResult({ data: null, error: null })
+
+    await repo.deleteMyAccount()
+
+    expect(rpc).toHaveBeenCalledWith('delete_my_account')
+  })
+
+  it('relays an error', async () => {
+    const { repo } = makeRepoWithRpcResult({
+      data: null,
+      error: { message: 'not_authenticated' },
+    })
+
+    await expect(repo.deleteMyAccount()).rejects.toThrow('not_authenticated')
+  })
+})
+
 describe('SupabaseRepository — updateMyProfileVisibility', () => {
   it('updates visibility for the given user with an exact row count and NEVER selects back', async () => {
     const chain = makeChainWithResult({ data: null, error: null, count: 1 })

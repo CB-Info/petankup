@@ -97,6 +97,7 @@ type ProfileMockRepository = TournamentRepository & {
   __updateMyProfileSpy: ReturnType<typeof vi.fn>
   __updateMyProfileVisibilitySpy: ReturnType<typeof vi.fn>
   __confirmMyProfileSpy: ReturnType<typeof vi.fn>
+  __deleteMyAccountSpy: ReturnType<typeof vi.fn>
   __findAccountByDisplayNameSpy: ReturnType<typeof vi.fn>
 }
 
@@ -113,6 +114,7 @@ type ProfileMockRepositoryOverrides = Partial<Pick<
   | 'updateMyProfile'
   | 'updateMyProfileVisibility'
   | 'confirmMyProfile'
+  | 'deleteMyAccount'
   | 'findAccountByDisplayName'
   | 'getAllTournaments'
   | 'getMyMemberships'
@@ -170,6 +172,7 @@ function createMockRepository(overrides: ProfileMockRepositoryOverrides = {}): P
     overrides.updateMyProfileVisibility ?? (async () => {}),
   )
   const confirmMyProfileSpy = vi.fn(overrides.confirmMyProfile ?? (async () => {}))
+  const deleteMyAccountSpy = vi.fn(overrides.deleteMyAccount ?? (async () => {}))
 
   // Recherche par pseudo exact : même normalisation que la base
   // (lower(trim)) sur les profils in-memory.
@@ -191,6 +194,7 @@ function createMockRepository(overrides: ProfileMockRepositoryOverrides = {}): P
       updateMyProfile: updateMyProfileSpy,
       updateMyProfileVisibility: updateMyProfileVisibilitySpy,
       confirmMyProfile: confirmMyProfileSpy,
+      deleteMyAccount: deleteMyAccountSpy,
       findAccountByDisplayName: findAccountByDisplayNameSpy,
       // Sans valeur par défaut : une entrée `undefined` laisse la méthode
       // non configurée (elle échoue si un test l'atteint sans la fournir).
@@ -203,6 +207,7 @@ function createMockRepository(overrides: ProfileMockRepositoryOverrides = {}): P
     __updateMyProfileSpy: updateMyProfileSpy,
     __updateMyProfileVisibilitySpy: updateMyProfileVisibilitySpy,
     __confirmMyProfileSpy: confirmMyProfileSpy,
+    __deleteMyAccountSpy: deleteMyAccountSpy,
     __findAccountByDisplayNameSpy: findAccountByDisplayNameSpy,
   }
 }
@@ -801,6 +806,28 @@ describe('useProfileStore — confirmMyProfile', () => {
 
     expect(store.profileNeedsConfirmation).toBe(true)
     expect(store.currentProfile?.displayName).toBe('Alice')
+  })
+})
+
+describe('useProfileStore — deleteMyAccount', () => {
+  it('asks the base to delete the account', async () => {
+    const repo = createMockRepository()
+    mockRepositoryRef.current = repo
+
+    await useProfileStore().deleteMyAccount()
+
+    expect(repo.__deleteMyAccountSpy).toHaveBeenCalledOnce()
+  })
+
+  it('relays a failure, so that the screen does not sign out', async () => {
+    const failure = new Error('network down')
+    mockRepositoryRef.current = createMockRepository({
+      deleteMyAccount: async () => {
+        throw failure
+      },
+    })
+
+    await expect(useProfileStore().deleteMyAccount()).rejects.toBe(failure)
   })
 })
 
