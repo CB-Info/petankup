@@ -36,6 +36,13 @@ export const REQUEST_SENT_TOAST = {
   icon: "i-lucide-check",
 } as const;
 
+// Neutre : bloquer n'est ni une réussite à fêter, ni une alerte.
+export const PLAYER_BLOCKED_TOAST = {
+  title: "Joueur bloqué.",
+  color: "neutral",
+  icon: "i-lucide-ban",
+} as const;
+
 // Retours utilisateur des actions d'amitié, communs à l'écran des amis et à
 // la page de profil.
 //
@@ -126,8 +133,12 @@ export function useFriendshipFeedback() {
     toast.add(REQUEST_SENT_TOAST);
   }
 
+  function showPlayerBlocked(): void {
+    toast.add(PLAYER_BLOCKED_TOAST);
+  }
+
   // Accusé de réception du succès d'une SUPPRESSION (refuser, annuler,
-  // retirer) : un succès silencieux ressemblerait à un raté. Même
+  // retirer, débloquer) : un succès silencieux ressemblerait à un raté. Même
   // confirmation discrète que les suppressions à objectif déjà atteint ;
   // c'est un SUCCÈS d'action, il ne relève pas de la règle sur les erreurs.
   function showQuietConfirmation(): void {
@@ -139,6 +150,7 @@ export function useFriendshipFeedback() {
     showFriendshipError,
     showFriendshipEstablished,
     showRequestOutcome,
+    showPlayerBlocked,
     showQuietConfirmation,
   };
 }

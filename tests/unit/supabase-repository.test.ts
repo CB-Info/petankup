@@ -1103,6 +1103,8 @@ describe('SupabaseRepository — inviteMemberByDisplayName', () => {
     'display_name_not_found',
     'already_member',
     'already_invited',
+    'player_blocked',
+    'player_unavailable',
     'self_invite',
     'not_owner',
     'not_authenticated',

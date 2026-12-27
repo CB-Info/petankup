@@ -19,6 +19,10 @@ const ALL_CODES: FriendshipErrorCode[] = [
   'request_not_found',
   'not_addressee',
   'not_requester',
+  'player_blocked',
+  'player_unavailable',
+  'self_block',
+  'player_not_found',
   'unknown',
 ]
 
@@ -73,6 +77,8 @@ describe('friendshipErrorField', () => {
       'request_not_found',
       'not_addressee',
       'not_requester',
+      'self_block',
+      'player_not_found',
       'unknown',
     ]
     for (const code of toastCodes) {
@@ -97,6 +103,8 @@ describe('friendshipErrorTriggersRefresh', () => {
     expect(friendshipErrorTriggersRefresh('request_not_found')).toBe(true)
     expect(friendshipErrorTriggersRefresh('not_addressee')).toBe(true)
     expect(friendshipErrorTriggersRefresh('not_requester')).toBe(true)
+    expect(friendshipErrorTriggersRefresh('player_blocked')).toBe(true)
+    expect(friendshipErrorTriggersRefresh('player_unavailable')).toBe(false)
     expect(friendshipErrorTriggersRefresh('display_name_not_found')).toBe(false)
     expect(friendshipErrorTriggersRefresh('self_request')).toBe(false)
     expect(friendshipErrorTriggersRefresh('not_authenticated')).toBe(false)
@@ -111,6 +119,8 @@ describe('friendshipErrorMeansGoalAlreadyMet', () => {
     'refuse',
     'cancel',
     'remove',
+    'block',
+    'unblock',
   ]
 
   it('treats a vanished target as goal met for the deletion family', () => {
@@ -138,10 +148,12 @@ describe('friendshipErrorMeansGoalAlreadyMet', () => {
 })
 
 describe('friendshipActionIsDeletion', () => {
-  it('names the deletion family: refuse, cancel, remove', () => {
+  it('names the deletion family: refuse, cancel, remove, unblock', () => {
     expect(friendshipActionIsDeletion('refuse')).toBe(true)
     expect(friendshipActionIsDeletion('cancel')).toBe(true)
     expect(friendshipActionIsDeletion('remove')).toBe(true)
+    expect(friendshipActionIsDeletion('unblock')).toBe(true)
+    expect(friendshipActionIsDeletion('block')).toBe(false)
   })
 
   it('keeps the creating actions out — they announce, they do not observe a deletion', () => {

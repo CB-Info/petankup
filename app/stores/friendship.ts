@@ -3,16 +3,17 @@ import { defineStore } from 'pinia'
 import { createRepository } from '../repositories'
 import type { TournamentRepository } from '../repositories'
 import type { Database } from '../types/database.types'
-import type { FriendshipBundle, FriendshipRequestOutcome, FriendshipStatus } from '../types'
+import type { FriendshipBundle, FriendshipEntry, FriendshipRequestOutcome, FriendshipStatus } from '../types'
 import {
   deriveFriendshipStatus,
-  withFriendInsertedAlphabetically,
+  withEntryInsertedAlphabetically,
   withFriendshipEntryRemoved,
+  withPlayerBlocked,
 } from '../utils/friendship'
 import { useIdentityStore } from './identity'
 
-// Domaine amitié (A3) : les trois listes (amis, demandes reçues, demandes
-// envoyées) et les cinq actions. Dépend du store identity seul (gardes,
+// Domaine amitié (A3) : les quatre listes (amis, demandes reçues, demandes
+// envoyées, joueurs bloqués) et leurs actions. Dépend du store identity seul (gardes,
 // invalidation au changement de compte) — jamais des stores tournoi ni
 // profil : la recherche d'un compte par pseudo est une action du store
 // profil, consommée par l'écran des amis, pas par ce store.
@@ -22,8 +23,8 @@ export const useFriendshipStore = defineStore('friendship', () => {
   const repository: TournamentRepository = createRepository(client)
   const identityStore = useIdentityStore()
 
-  // Les trois listes. null = jamais chargé (un bundle VIDE est
-  // { [], [], [] }, jamais null) : les écrans gardent leurs branches
+  // Les listes. null = jamais chargé (un bundle VIDE porte des listes
+  // vides, jamais null) : les écrans gardent leurs branches
   // Chargement / Erreur sur ce null — un bundle en place reste affiché
   // pendant les rafraîchissements (pas de clignotement).
   const friendshipBundle = ref<FriendshipBundle | null>(null)
@@ -37,10 +38,10 @@ export const useFriendshipStore = defineStore('friendship', () => {
   // null.
   const isLoadingBundle = ref(false)
 
-  // L'action en vol (accepter, refuser, annuler, retirer) et sa cible —
+  // L'action en vol (accepter, refuser, annuler, retirer, bloquer, débloquer) et sa cible —
   // pour un :loading PAR BOUTON, jamais un voile global : taper « Refuser »
   // ne doit pas allumer le spinner d'« Accepter » sur la même ligne.
-  type FriendshipActionKind = 'accept' | 'refuse' | 'cancel' | 'remove'
+  type FriendshipActionKind = 'accept' | 'refuse' | 'cancel' | 'remove' | 'block' | 'unblock'
   const pendingAction = ref<{ userId: string, kind: FriendshipActionKind } | null>(null)
 
   // Le bouton (userId, kind) est-il en vol ? Sans kind : une action
@@ -146,7 +147,7 @@ export const useFriendshipStore = defineStore('friendship', () => {
     return outcome
   }
 
-  // Fabrique commune des quatre actions ciblant une personne : garde
+  // Fabrique commune des actions ciblant une personne : garde
   // d'identité, :loading par ligne, THROW vers la page, puis mutation
   // LOCALE des listes (instantané, zéro rechargement) — le token est bumpé
   // pour qu'une réponse de chargement tardive n'écrase pas l'état muté.
@@ -187,11 +188,11 @@ export const useFriendshipStore = defineStore('friendship', () => {
       (bundle) => {
         const acceptedEntry = bundle.received.find(entry => entry.userId === userId)
         return {
+          ...bundle,
           friends: acceptedEntry === undefined
             ? bundle.friends
-            : withFriendInsertedAlphabetically(bundle.friends, acceptedEntry),
+            : withEntryInsertedAlphabetically(bundle.friends, acceptedEntry),
           received: withFriendshipEntryRemoved(bundle.received, userId),
-          sent: bundle.sent,
         }
       },
     )
@@ -205,9 +206,8 @@ export const useFriendshipStore = defineStore('friendship', () => {
       'refuse',
       () => repository.refuseFriendship(userId),
       bundle => ({
-        friends: bundle.friends,
+        ...bundle,
         received: withFriendshipEntryRemoved(bundle.received, userId),
-        sent: bundle.sent,
       }),
     )
   }
@@ -219,8 +219,7 @@ export const useFriendshipStore = defineStore('friendship', () => {
       'cancel',
       () => repository.cancelFriendshipRequest(userId),
       bundle => ({
-        friends: bundle.friends,
-        received: bundle.received,
+        ...bundle,
         sent: withFriendshipEntryRemoved(bundle.sent, userId),
       }),
     )
@@ -233,9 +232,31 @@ export const useFriendshipStore = defineStore('friendship', () => {
       'remove',
       () => repository.removeFriendship(userId),
       bundle => ({
+        ...bundle,
         friends: withFriendshipEntryRemoved(bundle.friends, userId),
-        received: bundle.received,
-        sent: bundle.sent,
+      }),
+    )
+  }
+
+  // Bloque une personne, amie ou non. Le pseudo vient de l'écran : la RPC ne
+  // rend rien, et la liste des joueurs bloqués l'affiche aussitôt.
+  async function blockPlayer(player: FriendshipEntry): Promise<void> {
+    return performFriendshipAction(
+      player.userId,
+      'block',
+      () => repository.blockPlayer(player.userId),
+      bundle => withPlayerBlocked(bundle, player),
+    )
+  }
+
+  async function unblockPlayer(userId: string): Promise<void> {
+    return performFriendshipAction(
+      userId,
+      'unblock',
+      () => repository.unblockPlayer(userId),
+      bundle => ({
+        ...bundle,
+        blocked: withFriendshipEntryRemoved(bundle.blocked, userId),
       }),
     )
   }
@@ -286,6 +307,8 @@ export const useFriendshipStore = defineStore('friendship', () => {
     refuseFriendship,
     cancelFriendshipRequest,
     removeFriendship,
+    blockPlayer,
+    unblockPlayer,
     friendshipStatusOf,
   }
 })

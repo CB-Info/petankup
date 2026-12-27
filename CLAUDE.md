@@ -455,6 +455,19 @@ base restent le filet, jamais la première ligne :
   s'écrivent que par RPC : une écriture directe contournerait l'accord. Ne pas y
   ajouter de droit d'écriture.
 
+### Blocage
+
+- Migration `20261227230000_player_blocks`. Bloquer retire l'amitié, la demande
+  et les invitations sans réponse entre les deux joueurs. La personne bloquée ne
+  peut plus demander en ami, inviter, ni lire le contenu du profil ; elle voit un
+  profil privé.
+- Toute nouvelle RPC qui s'adresse à un autre joueur doit appeler
+  `private.refuse_if_players_are_blocked` (refus `player_blocked` quand
+  l'appelant a bloqué, `player_unavailable` quand il est bloqué).
+- Le blocage ne se dit jamais à la personne bloquée : `player_blocks` est fermée à
+  toute lecture directe, et `get_friendships` ne rend que ses propres blocages.
+- Les parties déjà communes et les tournois publics restent lisibles.
+
 ### Profil et pseudo
 
 - Chaque utilisateur authentifié a un profil créé automatiquement au
@@ -464,15 +477,19 @@ base restent le filet, jamais la première ligne :
   DB).
 - Le pseudo est modifiable à tout moment.
 - La page de profil est ouverte à tout utilisateur connecté, mais son
-  **contenu** est protégé **en base** : chaque profil est `public`
-  (défaut) ou `private` (colonne `profiles.visibility`), réglage
+  **contenu** est protégé **en base** : chaque profil est `private`
+  (défaut d'un nouveau compte) ou `public` (colonne `profiles.visibility`), réglage
   modifiable par son propriétaire seul, depuis la page de compte (C1 —
   pas sur la page de profil). Le bundle complet (stats + journal) n'est
   renvoyé que si le profil est public, si l'appelant est un ami
-  (relation `friendships` acceptée) ou s'il est le propriétaire ; sinon
+  (relation `friendships` acceptée) ou s'il est le propriétaire, et jamais à une
+  personne bloquée ; sinon
   la RPC renvoie le pseudo seul, accompagné du marqueur `restricted`
   (règle partagée : `private.profile_content_is_visible_to_current_user`).
-  Le filtrage n'est jamais fait côté client. Le pseudo, lui, reste
+  Le filtrage n'est jamais fait côté client. Dans le journal, qui n'est ni le
+  propriétaire ni un ami ne lit que les noms des joueurs dont il peut lire le
+  profil ; les autres, comptes ou non, sont rendus « Un joueur »
+  (`private.journal_player`). Le pseudo, lui, reste
   toujours lisible (et déjà résoluble par recherche exacte), mais jamais
   par liste : en direct, un utilisateur ne lit que sa propre ligne de
   `profiles` ; les pseudos des autres passent par la RPC
@@ -480,6 +497,8 @@ base restent le filet, jamais la première ligne :
   `20261227190000_close_personal_data_leaks`).
 - L'adresse e-mail d'un compte ne sort jamais de `auth.users` : aucune table
   ni RPC de l'application ne la recopie ou ne la rend.
+- `confirm_my_profile` enregistre en une fois le pseudo et la visibilité choisis,
+  et date ce choix (`confirmed_at`, vide tant que le joueur n'a rien confirmé).
 - Son propre réglage ne se lit que par la RPC `get_my_profile` (la
   colonne `visibility` est masquée de toute lecture directe, y compris en
   `RETURNING` : l'écriture se fait sans relecture, avec le compte de

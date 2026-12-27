@@ -231,6 +231,10 @@ function inviteErrorMessage(code: InviteMemberErrorCode): string {
       return 'Cette personne participe déjà au tournoi.'
     case 'already_invited':
       return 'Cette personne a déjà une invitation en attente.'
+    case 'player_blocked':
+      return "Vous avez bloqué ce joueur. Débloquez-le d'abord."
+    case 'player_unavailable':
+      return "Ce joueur n'accepte pas d'invitation."
     case 'tournament_completed':
       return 'Ce tournoi est terminé, ses invités ne peuvent plus changer.'
     case 'member_in_team':

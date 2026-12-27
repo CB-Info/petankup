@@ -15,6 +15,7 @@ export function deriveFriendshipStatus(
 ): FriendshipStatus {
   if (viewerUserId !== null && viewerUserId === targetUserId) return 'self'
   if (bundle === null) return 'none'
+  if (bundle.blocked.some(player => player.userId === targetUserId)) return 'blocked'
   if (bundle.friends.some(friend => friend.userId === targetUserId)) return 'friends'
   if (bundle.sent.some(request => request.userId === targetUserId)) return 'request_sent'
   if (bundle.received.some(request => request.userId === targetUserId)) return 'request_received'
@@ -46,22 +47,39 @@ export function withFriendshipEntryRemoved(
   return entries.filter(entry => entry.userId !== userId)
 }
 
-// Insère un nouvel ami à sa place alphabétique (insensible à la casse) —
+// Insère une personne (nouvel ami, joueur bloqué) à sa place alphabétique (insensible à la casse) —
 // approximation locale du tri de la RPC (lower(display_name) côté base) :
 // localeCompare peut diverger de la collation Postgres sur des pseudos à
 // ponctuation ou chiffres ; l'écart est corrigé au prochain chargement.
-export function withFriendInsertedAlphabetically(
-  friends: FriendshipEntry[],
-  newFriend: FriendshipEntry,
+export function withEntryInsertedAlphabetically(
+  entries: FriendshipEntry[],
+  newEntry: FriendshipEntry,
 ): FriendshipEntry[] {
-  const insertionIndex = friends.findIndex(
-    friend =>
-      friend.displayName.toLowerCase().localeCompare(newFriend.displayName.toLowerCase()) > 0,
+  const insertionIndex = entries.findIndex(
+    entry =>
+      entry.displayName.toLowerCase().localeCompare(newEntry.displayName.toLowerCase()) > 0,
   )
-  if (insertionIndex === -1) return [...friends, newFriend]
+  if (insertionIndex === -1) return [...entries, newEntry]
   return [
-    ...friends.slice(0, insertionIndex),
-    newFriend,
-    ...friends.slice(insertionIndex),
+    ...entries.slice(0, insertionIndex),
+    newEntry,
+    ...entries.slice(insertionIndex),
   ]
+}
+
+// Bloquer une personne la retire des trois autres listes : la base supprime
+// l'amitié ou la demande en même temps.
+export function withPlayerBlocked(
+  bundle: FriendshipBundle,
+  player: FriendshipEntry,
+): FriendshipBundle {
+  return {
+    friends: withFriendshipEntryRemoved(bundle.friends, player.userId),
+    received: withFriendshipEntryRemoved(bundle.received, player.userId),
+    sent: withFriendshipEntryRemoved(bundle.sent, player.userId),
+    blocked: withEntryInsertedAlphabetically(
+      withFriendshipEntryRemoved(bundle.blocked, player.userId),
+      player,
+    ),
+  }
 }

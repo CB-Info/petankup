@@ -21,6 +21,10 @@ const KNOWN_FRIENDSHIP_ERROR_CODES: readonly Exclude<FriendshipErrorCode, 'unkno
   'request_not_found',
   'not_addressee',
   'not_requester',
+  'player_blocked',
+  'player_unavailable',
+  'self_block',
+  'player_not_found',
 ]
 
 // Le message PostgREST d'un `raise exception 'code'` est exactement le code.
@@ -48,11 +52,15 @@ export function friendshipErrorField(code: FriendshipErrorCode): FriendshipError
     case 'self_request':
     case 'already_requested':
     case 'already_friends':
+    case 'player_blocked':
+    case 'player_unavailable':
       return 'displayName'
     case 'not_authenticated':
     case 'request_not_found':
     case 'not_addressee':
     case 'not_requester':
+    case 'self_block':
+    case 'player_not_found':
     case 'unknown':
       return null
   }
@@ -76,6 +84,14 @@ export function friendshipErrorMessage(code: FriendshipErrorCode): string {
       return 'Seul le destinataire de la demande peut y répondre.'
     case 'not_requester':
       return "Seul l'auteur de la demande peut l'annuler."
+    case 'player_blocked':
+      return "Vous avez bloqué ce joueur. Débloquez-le d'abord."
+    case 'player_unavailable':
+      return "Ce joueur n'accepte pas de demande."
+    case 'self_block':
+      return 'Vous ne pouvez pas vous bloquer.'
+    case 'player_not_found':
+      return "Ce compte n'existe plus."
     case 'unknown':
       return 'Une erreur est survenue. Réessayez.'
   }
@@ -90,10 +106,14 @@ export function friendshipErrorTriggersRefresh(code: FriendshipErrorCode): boole
     case 'request_not_found':
     case 'not_addressee':
     case 'not_requester':
+    case 'player_blocked':
+    case 'player_not_found':
       return true
     case 'not_authenticated':
     case 'display_name_not_found':
     case 'self_request':
+    case 'player_unavailable':
+    case 'self_block':
     case 'unknown':
       return false
   }
@@ -102,7 +122,7 @@ export function friendshipErrorTriggersRefresh(code: FriendshipErrorCode): boole
 // Le geste que l'utilisateur tentait quand l'erreur est survenue. Chaque
 // écran le déclare (c'est un fait, pas un choix) : la décision de
 // présentation reste dans le point unique (useFriendshipFeedback).
-export type FriendshipAttemptedAction = 'request' | 'accept' | 'refuse' | 'cancel' | 'remove'
+export type FriendshipAttemptedAction = 'request' | 'accept' | 'refuse' | 'cancel' | 'remove' | 'block' | 'unblock'
 
 // La famille des actions de SUPPRESSION : elles constatent une disparition
 // (la relation ou la demande n'existe plus après elles) — leur succès
@@ -110,10 +130,11 @@ export type FriendshipAttemptedAction = 'request' | 'accept' | 'refuse' | 'cance
 // leur cible déjà disparue vaut objectif atteint. Demander et accepter
 // CRÉENT : ils gardent leurs messages propres (« Demande envoyée. »,
 // « Vous êtes maintenant amis. ») — ils annoncent, ils ne constatent pas.
+// Bloquer annonce aussi ; débloquer fait disparaître le blocage.
 export function friendshipActionIsDeletion(
   action: FriendshipAttemptedAction,
 ): boolean {
-  return action === 'refuse' || action === 'cancel' || action === 'remove'
+  return action === 'refuse' || action === 'cancel' || action === 'remove' || action === 'unblock'
 }
 
 // Une action de SUPPRESSION qui ne trouve plus sa cible a atteint son

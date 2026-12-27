@@ -103,6 +103,8 @@ const UNCONFIGURED_REPOSITORY: TournamentRepository = {
   refuseFriendship: unconfigured('refuseFriendship'),
   cancelFriendshipRequest: unconfigured('cancelFriendshipRequest'),
   removeFriendship: unconfigured('removeFriendship'),
+  blockPlayer: unconfigured('blockPlayer'),
+  unblockPlayer: unconfigured('unblockPlayer'),
 }
 
 // Vide le registre et rend les noms enregistrés, sans doublon.

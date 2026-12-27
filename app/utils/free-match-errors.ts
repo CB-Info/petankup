@@ -17,6 +17,8 @@ const KNOWN_FREE_MATCH_ERROR_CODES: readonly Exclude<FreeMatchErrorCode, 'unknow
   'invalid_score',
   'invalid_played_on',
   'player_user_not_found',
+  'player_blocked',
+  'player_unavailable',
 ]
 
 // Le message PostgREST d'un `raise exception 'code'` est exactement le code.
@@ -52,6 +54,8 @@ export function freeMatchErrorField(code: FreeMatchErrorCode): FreeMatchErrorFie
     case 'unbalanced_sides':
     case 'duplicate_player':
     case 'player_user_not_found':
+    case 'player_blocked':
+    case 'player_unavailable':
     case 'unknown':
       return null
   }
@@ -81,6 +85,10 @@ export function freeMatchErrorMessage(code: FreeMatchErrorCode): string {
       return 'La date du match ne peut pas être dans le futur.'
     case 'player_user_not_found':
       return "Un des comptes liés n'existe plus."
+    case 'player_blocked':
+      return "Vous avez bloqué un des joueurs invités. Annulez son invitation : son nom restera écrit, sans compte."
+    case 'player_unavailable':
+      return "Un des joueurs invités n'accepte pas d'invitation. Annulez son invitation : son nom restera écrit, sans compte."
     case 'unknown':
       return 'Une erreur est survenue. Réessayez.'
   }

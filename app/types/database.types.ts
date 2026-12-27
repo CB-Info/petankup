@@ -157,8 +157,27 @@ export type Database = {
         }
         Relationships: []
       }
+      player_blocks: {
+        Row: {
+          blocked_id: string
+          blocker_id: string
+          created_at: string
+        }
+        Insert: {
+          blocked_id: string
+          blocker_id: string
+          created_at?: string
+        }
+        Update: {
+          blocked_id?: string
+          blocker_id?: string
+          created_at?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
+          confirmed_at: string | null
           created_at: string
           display_name: string
           id: string
@@ -166,6 +185,7 @@ export type Database = {
           visibility: Database["public"]["Enums"]["profile_visibility"]
         }
         Insert: {
+          confirmed_at?: string | null
           created_at?: string
           display_name: string
           id: string
@@ -173,6 +193,7 @@ export type Database = {
           visibility?: Database["public"]["Enums"]["profile_visibility"]
         }
         Update: {
+          confirmed_at?: string | null
           created_at?: string
           display_name?: string
           id?: string
@@ -645,6 +666,7 @@ export type Database = {
         Args: { p_invitation_id: string }
         Returns: undefined
       }
+      block_player: { Args: { p_user_id: string }; Returns: undefined }
       cancel_final_phase: {
         Args: { p_tournament_id: string }
         Returns: undefined
@@ -655,6 +677,13 @@ export type Database = {
       }
       cancel_tournament_invitation: {
         Args: { p_invitation_id: string }
+        Returns: undefined
+      }
+      confirm_my_profile: {
+        Args: {
+          p_display_name: string
+          p_visibility: Database["public"]["Enums"]["profile_visibility"]
+        }
         Returns: undefined
       }
       create_free_match: {
@@ -683,6 +712,7 @@ export type Database = {
       get_my_profile: {
         Args: never
         Returns: {
+          confirmed_at: string
           created_at: string
           display_name: string
           id: string
@@ -768,6 +798,7 @@ export type Database = {
         Args: { arr: string[] }
         Returns: boolean
       }
+      unblock_player: { Args: { p_user_id: string }; Returns: undefined }
       update_team_with_players: {
         Args: { p_name: string; p_players: Json; p_team_id: string }
         Returns: string
