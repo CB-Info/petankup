@@ -5,7 +5,12 @@
 // Header (mode interne, onglets + menu owner) déclaré via useAppHeader et
 // rendu une fois par le layout. L'onglet actif reste piloté par la page :
 // activeTab est un ref local, le header le met à jour via onTabChange.
-import type { TournamentMatch, Team, TournamentStatus } from "../../../types";
+import type {
+  Team,
+  TournamentMatch,
+  TournamentStatus,
+  TournamentVisibility,
+} from "../../../types";
 import type { HeaderAction, HeaderMenuItem } from "~/composables/useAppHeader";
 import type { CarteEquipePlayer } from "~/components/CarteEquipe.vue";
 import { startTournamentErrorMeansStaleScreen } from "../../../utils/start-tournament-errors";
@@ -586,12 +591,29 @@ watch(canManageMembers, (canManage) => {
 });
 
 async function confirmVisibilityToggle() {
+  const isPublic = currentTournament.value?.visibility === "public";
+  await changeVisibility(isPublic ? "private" : "public");
+}
+
+// Partager : à tous pour un tournoi public ; à l'organisateur seul pour un
+// tournoi privé, qu'il doit d'abord rendre public.
+const canShareTournament = computed(
+  () => isOwner.value || currentTournament.value?.visibility === "public",
+);
+
+const shareIsRequested = ref(false);
+const shareModalOpen = computed({
+  get: () => shareIsRequested.value && canShareTournament.value,
+  set: (isOpen: boolean) => {
+    shareIsRequested.value = isOpen;
+  },
+});
+
+async function changeVisibility(targetVisibility: TournamentVisibility) {
   if (currentTournament.value === null) return;
   if (isTogglingVisibility.value) return;
   isTogglingVisibility.value = true;
   try {
-    const targetVisibility =
-      currentTournament.value.visibility === "public" ? "private" : "public";
     await tournamentStore.setTournamentVisibility(
       currentTournament.value.id,
       targetVisibility,
@@ -650,16 +672,31 @@ function buildHeaderMenuItems(): HeaderMenuItem[] {
   return menuItems;
 }
 
-// L'accueil demande un compte : le visiteur a « Se connecter » à la place.
-const visitorHeaderActions: HeaderAction[] = [
-  {
-    id: "login",
-    icon: "i-lucide-log-in",
-    label: "Se connecter",
-    ariaLabel: "Se connecter",
-    onClick: () => void goToLoginThenComeBack(),
+const shareHeaderAction: HeaderAction = {
+  id: "share",
+  icon: "i-lucide-share-2",
+  label: "Partager",
+  ariaLabel: "Partager le tournoi",
+  onClick: () => {
+    shareIsRequested.value = true;
   },
-];
+};
+
+const loginHeaderAction: HeaderAction = {
+  id: "login",
+  icon: "i-lucide-log-in",
+  label: "Se connecter",
+  ariaLabel: "Se connecter",
+  onClick: () => void goToLoginThenComeBack(),
+};
+
+// L'accueil demande un compte : le visiteur a « Se connecter » à la place.
+function buildHeaderActions(): HeaderAction[] {
+  const headerActions: HeaderAction[] = [];
+  if (canShareTournament.value) headerActions.push(shareHeaderAction);
+  if (isVisitorWithoutAccount.value) headerActions.push(loginHeaderAction);
+  return headerActions;
+}
 
 // Config header. Pas de header sur les états chargement / introuvable (comme
 // avant) : on mirror la condition de la branche valide du template. watchEffect
@@ -678,7 +715,7 @@ watchEffect(() => {
   setHeader({
     mode: "interne",
     back: isVisitorWithoutAccount.value ? undefined : headerBackLink.value,
-    actions: isVisitorWithoutAccount.value ? visitorHeaderActions : [],
+    actions: buildHeaderActions(),
     kicker: `● ${statusLabel.value}`,
     title: tournament.name,
     subtitle: headerSubtitle.value,
@@ -713,11 +750,15 @@ useHead(() => ({
       class="space-y-4 py-12 text-center"
     >
       <h1 class="font-disp text-[19px] font-extrabold text-(--pk-ink)">
-        Tournoi introuvable
+        {{
+          isVisitorWithoutAccount
+            ? "Ce tournoi est privé ou n'existe pas"
+            : "Tournoi introuvable"
+        }}
       </h1>
       <template v-if="isVisitorWithoutAccount">
         <p class="font-sans text-sm text-(--pk-subtle)">
-          Si c'est un tournoi privé, connectez-vous pour l'ouvrir.
+          Si vous y êtes invité, connectez-vous pour l'ouvrir.
         </p>
         <UButton
           color="primary"
@@ -1073,6 +1114,15 @@ useHead(() => ({
         :tournament-name="currentTournament.name"
         :is-submitting="isTogglingVisibility"
         @confirmed="confirmVisibilityToggle"
+      />
+
+      <TournamentShareModal
+        v-model:open="shareModalOpen"
+        :tournament-id="tournamentId"
+        :tournament-name="currentTournament.name"
+        :visibility="currentTournament.visibility"
+        :is-making-public="isTogglingVisibility"
+        @make-public="changeVisibility('public')"
       />
 
       <TournamentMembersModal
