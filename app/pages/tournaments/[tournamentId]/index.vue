@@ -140,22 +140,14 @@ watch(
   { immediate: true },
 );
 
-// Verrouillage : un tournoi qui a démarré (ou terminé) ne doit plus
-// permettre de modifier les équipes — sinon le classement et les
-// matchs déjà générés deviendraient incohérents.
-const tournamentIsLocked = computed(() => {
-  const status = currentTournament.value?.status;
-  return status === "in_progress" || status === "completed";
-});
+// Ajouter ou supprimer une équipe changerait les matchs déjà générés : c'est
+// possible en brouillon seulement.
+const tournamentIsDraft = computed(
+  () => currentTournament.value?.status === "draft",
+);
 
-// Droit d'AGIR sur les équipes (ouvrir création/édition/suppression) :
-// source unique consommée par les trois openers, alignée sur ce que
-// `actions-disabled` exprime. Distinct de showsTeamActions (règle
-// d'AFFICHAGE — masquées seulement sur terminé) : en cours, les actions
-// sont visibles mais désactivées, et le droit d'agir n'existe plus — la
-// garde ferme aussi ce chemin (defense in depth, pattern canScore).
-const canEditTeams = computed(
-  () => isOwner.value && !tournamentIsLocked.value,
+const canAddOrDeleteTeams = computed(
+  () => isOwner.value && tournamentIsDraft.value,
 );
 
 const STATUS_LABELS: Record<TournamentStatus, string> = {
@@ -231,7 +223,7 @@ const deleteModalOpen = ref(false);
 const teamPendingDeletion = ref<Team | null>(null);
 
 function openCreateForm() {
-  if (!canEditTeams.value) return;
+  if (!canAddOrDeleteTeams.value) return;
   editingTeam.value = null;
   formModalOpen.value = true;
 }
@@ -243,7 +235,7 @@ function openEditForm(team: Team) {
 }
 
 function askDeleteConfirmation(team: Team) {
-  if (!canEditTeams.value) return;
+  if (!canAddOrDeleteTeams.value) return;
   teamPendingDeletion.value = team;
   deleteModalOpen.value = true;
 }
@@ -341,14 +333,18 @@ const tournamentIsCompleted = computed(
 // par la prop can-score des scoreboards.
 const canScore = computed(() => isOwner.value && !tournamentIsCompleted.value);
 
-// Une source par droit : l'AFFICHAGE des actions d'équipe (masquées si le
-// droit n'existe plus — non-owner, ou tournoi terminé) est distinct de leur
-// état BLOQUÉ (désactivées dès le démarrage, tournamentIsLocked). Sur un
-// tournoi en cours, le droit existe mais l'état bloque : visibles et
-// désactivées, comme avant.
-const showsTeamActions = computed(
+// Le nom et les joueurs d'une équipe se corrigent jusqu'à la fin du tournoi :
+// ses matchs et ses scores n'en dépendent pas. Terminé, il faut le rouvrir.
+const canEditTeams = computed(
   () => isOwner.value && !tournamentIsCompleted.value,
 );
+
+const lockedTeamsNotice = computed(() => {
+  if (!isOwner.value || tournamentIsDraft.value) return null;
+  return tournamentIsCompleted.value
+    ? "Le tournoi est terminé. Pour corriger une équipe, rouvrez-le depuis le menu en haut."
+    : "Le tournoi a démarré : le nom et les joueurs d'une équipe se corrigent encore, mais vous ne pouvez plus ajouter ni supprimer d'équipe.";
+});
 
 const minimumTeamCount = computed(() =>
   tournamentHasPools.value ? MIN_TEAMS_FOR_POOLS : 2,
@@ -737,8 +733,8 @@ useHead(() => ({
             <CarteEquipe
               :name="team.name"
               :players="teamCardPlayers(team)"
-              :show-actions="showsTeamActions"
-              :actions-disabled="tournamentIsLocked"
+              :show-actions="canEditTeams"
+              :delete-disabled="!canAddOrDeleteTeams"
               @edit="openEditForm(team)"
               @delete="askDeleteConfirmation(team)"
             />
@@ -746,23 +742,19 @@ useHead(() => ({
         </ul>
 
         <p
-          v-if="tournamentIsLocked"
-          class="font-sans text-xs text-(--pk-muted)"
+          v-if="lockedTeamsNotice !== null"
+          class="font-sans text-sm text-(--pk-subtle)"
         >
-          {{
-            tournamentIsCompleted
-              ? "Le tournoi est terminé, les équipes ne peuvent plus être modifiées."
-              : "Le tournoi a démarré, les équipes ne peuvent plus être modifiées."
-          }}
+          {{ lockedTeamsNotice }}
         </p>
 
         <UButton
-          v-if="showsTeamActions"
+          v-if="canEditTeams"
           color="primary"
           variant="dashed"
           icon="i-lucide-plus"
           block
-          :disabled="tournamentIsLocked"
+          :disabled="!canAddOrDeleteTeams"
           class="h-13 gap-2 rounded-[14px] font-disp text-[13.5px] font-extrabold tracking-[0.04em] uppercase"
           :ui="{ leadingIcon: 'size-4' }"
           @click="openCreateForm"
@@ -795,8 +787,8 @@ useHead(() => ({
           <p class="text-center font-sans text-xs text-(--pk-muted)">
             {{
               tournamentHasPools
-                ? "Les poules sont tirées au sort au lancement. Les équipes sont ensuite verrouillées."
-                : "Une fois lancé, les équipes sont verrouillées."
+                ? "Les poules sont tirées au sort au lancement. Vous ne pourrez plus ajouter ni supprimer d'équipe ensuite."
+                : "Une fois lancé, vous ne pourrez plus ajouter ni supprimer d'équipe."
             }}
           </p>
         </div>
