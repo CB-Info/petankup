@@ -11,5 +11,12 @@ export function usePathAfterLogin() {
     return resolvePathAfterLogin(rememberedRedirect.pluck());
   }
 
-  return { takePathAfterLogin };
+  // « Se connecter » depuis une page ouverte sans compte : le module ne retient
+  // l'adresse que lorsqu'il redirige lui-même.
+  async function goToLoginThenComeBack(): Promise<void> {
+    rememberedRedirect.path.value = useRouter().currentRoute.value.fullPath;
+    await navigateTo("/login");
+  }
+
+  return { takePathAfterLogin, goToLoginThenComeBack };
 }

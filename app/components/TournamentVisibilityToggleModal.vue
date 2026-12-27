@@ -51,8 +51,9 @@ function close() {
       <p class="text-sm text-default">
         <template v-if="targetVisibility === 'public'">
           Le tournoi «&nbsp;<strong>{{ tournamentName }}</strong>&nbsp;»
-          sera visible par tous les utilisateurs connectés, ainsi que ses
-          équipes et ses scores.
+          sera visible par tous les utilisateurs de Pétankup et, sans compte,
+          par toute personne qui a son lien : équipes, noms des joueurs et
+          scores.
         </template>
         <template v-else>
           Le tournoi «&nbsp;<strong>{{ tournamentName }}</strong>&nbsp;»

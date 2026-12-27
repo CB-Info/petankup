@@ -15,6 +15,10 @@ const { currentTournament, teams, matches, ranking } =
   storeToRefs(tournamentStore);
 const { showError } = useErrorToast();
 
+const session = useSupabaseSession();
+const isVisitorWithoutAccount = computed(() => session.value === null);
+const { goToLoginThenComeBack } = usePathAfterLogin();
+
 const tournamentId = computed(() => route.params.tournamentId as string);
 
 const isLoadingDetail = ref(true);
@@ -175,7 +179,21 @@ useHead(() => ({
         <h1 class="font-disp text-[19px] font-extrabold text-(--pk-cream)">
           Tournoi introuvable
         </h1>
+        <template v-if="isVisitorWithoutAccount">
+          <p class="font-sans text-sm text-(--pk-on-navy-2)">
+            Si c'est un tournoi privé, connectez-vous pour l'ouvrir.
+          </p>
+          <UButton
+            color="cream"
+            block
+            class="h-12 rounded-[14px] font-disp text-[13.5px] font-extrabold tracking-[0.04em] uppercase"
+            @click="goToLoginThenComeBack"
+          >
+            Se connecter
+          </UButton>
+        </template>
         <NuxtLink
+          v-else
           to="/"
           class="inline-flex items-center gap-1.75 font-sans text-sm font-bold text-(--pk-on-navy-2)"
         >

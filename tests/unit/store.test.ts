@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { flushPromises } from '@vue/test-utils'
 import type { TournamentRepository } from '../../app/repositories/TournamentRepository'
-import type { TournamentMatch, Team, TeamPlayer, Tournament, TournamentMember } from '../../app/types'
+import type { TournamentContent, TournamentMatch, Team, TeamPlayer, Tournament, TournamentMember } from '../../app/types'
 import { InviteMemberError, FinalPhaseError, StartTournamentError, WriteRefusedError } from '../../app/types'
 import { useTournamentStore } from '../../app/stores/tournament'
 import { useIdentityStore } from '../../app/stores/identity'
@@ -1116,10 +1116,12 @@ describe('useTournamentStore — isOwnerOfCurrentTournament', () => {
     stubSessionRef.value = null
     stubClaimsSub.value = null
     const someTournament = makeTournament({ ownerId: STUB_USER_ID })
-    await mockRepositoryRef.current!.createTournament(someTournament)
+    mockRepositoryRef.current!.getPublicTournament = async () =>
+      ({ tournament: someTournament, teams: [], matches: [], pools: [] })
     const store = useTournamentStore()
     await store.loadTournament(someTournament.id)
 
+    expect(store.currentTournament?.id).toBe(someTournament.id)
     expect(store.isOwnerOfCurrentTournament).toBe(false)
   })
 })
@@ -1888,5 +1890,51 @@ describe('useTournamentStore — live refresh', () => {
     await saveScoreElsewhere(repository)
     await store.refreshCurrentTournament()
     expect(store.matches[0]!.status).toBe('completed')
+  })
+})
+
+describe('useTournamentStore — visitor without account', () => {
+  function makePublicContent(name: string): TournamentContent {
+    const { ownerId: _ownerId, ...tournament } = makeTournament({
+      id: 'public',
+      name,
+      visibility: 'public',
+      status: 'in_progress',
+    })
+    return { tournament, teams: [], matches: [], pools: [] }
+  }
+
+  // Seule la lecture sans compte est configurée : lire une table ferait échouer
+  // le test.
+  function visitWithoutAccount(getPublicTournament: TournamentRepository['getPublicTournament']) {
+    stubSessionRef.value = null
+    stubUserRef.value = null
+    mockRepositoryRef.current = createRepositoryDouble({ getPublicTournament })
+    return useTournamentStore()
+  }
+
+  it('loads and refreshes a public tournament through the public read only', async () => {
+    let name = 'Avant'
+    const store = visitWithoutAccount(async () => makePublicContent(name))
+    await store.loadTournament('public')
+    expect(store.currentTournament?.name).toBe('Avant')
+    expect(store.isOwnerOfCurrentTournament).toBe(false)
+
+    name = 'Après'
+    await store.refreshCurrentTournament()
+    expect(store.currentTournament?.name).toBe('Après')
+    expect(store.tournaments).toEqual([])
+  })
+
+  it('shows nothing for a private or unknown tournament', async () => {
+    const store = visitWithoutAccount(async () => undefined)
+    await store.loadTournament('private')
+    expect(store.currentTournament).toBeNull()
+  })
+
+  it('refuses any change before reaching the repository', async () => {
+    const store = visitWithoutAccount(async () => makePublicContent('Public'))
+    await store.loadTournament('public')
+    await expect(store.addTeam({ name: 'Alpha', players: [] })).rejects.toThrow('Connectez-vous')
   })
 })

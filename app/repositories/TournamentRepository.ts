@@ -9,6 +9,7 @@ import type {
   Profile,
   ProfileViewpoint,
   ProfileVisibility,
+  TournamentContent,
   Team,
   Tournament,
   TournamentDetailsChange,
@@ -54,6 +55,10 @@ import type {
 export interface TournamentRepository {
   getAllTournaments(): Promise<Tournament[]>
   getTournamentById(id: string): Promise<Tournament | undefined>
+  // Lecture d'un visiteur sans compte, en une fois. undefined si le tournoi est
+  // privé ou n'existe pas : la base ne dit pas lequel. Refusée à un utilisateur
+  // connecté, qui lit les tables.
+  getPublicTournament(id: string): Promise<TournamentContent | undefined>
   createTournament(tournament: Tournament): Promise<void>
   // Une écriture par intention, limitée à sa colonne : renvoyer le tournoi
   // entier depuis un écran périmé réécrirait un statut ancien (un tournoi

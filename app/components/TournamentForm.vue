@@ -51,7 +51,7 @@ const visibilityOptions = [
   {
     value: "public",
     label: "Public",
-    description: "Visible par tous",
+    description: "Visible par tous, même sans compte",
     icon: "i-lucide-globe",
   },
 ];

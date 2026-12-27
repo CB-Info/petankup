@@ -4,12 +4,14 @@ import { createRepository } from '../repositories'
 import type { TournamentRepository } from '../repositories'
 import type { Database } from '../types/database.types'
 import type {
+  DisplayedTournament,
   TournamentMatch,
   Pool,
   Ranking,
   ScoreValidationResult,
   Team,
   Tournament,
+  TournamentContent,
   TournamentDetailsChange,
   TournamentMember,
   TournamentVisibility,
@@ -58,7 +60,7 @@ export const useTournamentStore = defineStore('tournament', () => {
   const profileStore = useProfileStore()
 
   const tournaments = ref<Tournament[]>([])
-  const currentTournament = ref<Tournament | null>(null)
+  const currentTournament = ref<DisplayedTournament | null>(null)
   const teams = ref<Team[]>([])
   const matches = ref<TournamentMatch[]>([])
   const ranking = ref<Ranking[]>([])
@@ -170,10 +172,15 @@ export const useTournamentStore = defineStore('tournament', () => {
   // (addTeam, startTournament, submitScore, completeTournament). Lever
   // une erreur tôt évite de produire des entités orphelines.
   function requireCurrentTournament(): Tournament {
-    if (currentTournament.value === null) {
+    const tournament = currentTournament.value
+    if (tournament === null) {
       throw new Error('Aucun tournoi courant chargé')
     }
-    return currentTournament.value
+    const { ownerId } = tournament
+    if (ownerId === undefined) {
+      throw new Error('Connectez-vous pour modifier ce tournoi')
+    }
+    return { ...tournament, ownerId }
   }
 
   function replaceTournamentInList(updatedTournament: Tournament): void {
@@ -295,25 +302,32 @@ export const useTournamentStore = defineStore('tournament', () => {
       currentTournamentMembers.value = []
       currentTournamentMembersTournamentId.value = null
 
-      const found = await repository.getTournamentById(id)
+      const reading = await readTournament(id)
       if (requestId !== lastLoadTournamentRequestId) return
-      if (found === undefined) return
+      if (reading === undefined) return
 
-      const loadedTeams = await repository.getTeamsByTournament(id)
-      if (requestId !== lastLoadTournamentRequestId) return
-
-      const loadedMatches = await repository.getMatchesByTournament(id)
-      if (requestId !== lastLoadTournamentRequestId) return
-
-      const loadedPools = await loadPoolsOf(found)
-      if (requestId !== lastLoadTournamentRequestId) return
-
-      currentTournament.value = found
-      teams.value = loadedTeams
-      matches.value = loadedMatches
-      pools.value = loadedPools
+      currentTournament.value = reading.tournament
+      teams.value = reading.teams
+      matches.value = reading.matches
+      pools.value = reading.pools
       refreshRanking()
     })
+  }
+
+  // Tout ce qu'affiche un tournoi, ou undefined s'il n'existe pas ou n'est pas
+  // visible. Sans compte, une seule lecture, réservée aux tournois publics.
+  async function readTournament(id: string): Promise<TournamentContent | undefined> {
+    const readerHasNoAccount = session.value === null
+    if (readerHasNoAccount) return repository.getPublicTournament(id)
+
+    const tournament = await repository.getTournamentById(id)
+    if (tournament === undefined) return undefined
+    const [readTeams, readMatches, readPools] = await Promise.all([
+      repository.getTeamsByTournament(id),
+      repository.getMatchesByTournament(id),
+      loadPoolsOf(tournament),
+    ])
+    return { tournament, teams: readTeams, matches: readMatches, pools: readPools }
   }
 
   // Un championnat ou un brouillon n'a pas de tirage : aucune requête.
@@ -371,26 +385,26 @@ export const useTournamentStore = defineStore('tournament', () => {
     if (tournamentId === undefined) return true
 
     const operationCountBeforeReading = startedOperationCount
-    const found = await repository.getTournamentById(tournamentId)
-    const [rereadTeams, rereadMatches, rereadPools] = found === undefined
-      ? [[], [], []]
-      : await Promise.all([
-          repository.getTeamsByTournament(tournamentId),
-          repository.getMatchesByTournament(tournamentId),
-          loadPoolsOf(found),
-        ])
+    const reading = await readTournament(tournamentId)
     if (startedOperationCount !== operationCountBeforeReading) return false
 
-    if (found === undefined) {
+    if (reading === undefined) {
       forgetTournament(tournamentId)
       return true
     }
-    applyTournamentChangeLocally(found)
-    teams.value = keepDisplayedOrder(teams.value, rereadTeams)
-    matches.value = keepDisplayedOrder(matches.value, rereadMatches)
-    pools.value = rereadPools
+    showRereadTournament(reading.tournament)
+    teams.value = keepDisplayedOrder(teams.value, reading.teams)
+    matches.value = keepDisplayedOrder(matches.value, reading.matches)
+    pools.value = reading.pools
     refreshRanking()
     return true
+  }
+
+  // La liste de l'accueil ne contient que des tournois lus avec un compte.
+  function showRereadTournament(tournament: DisplayedTournament): void {
+    const { ownerId } = tournament
+    if (ownerId !== undefined) replaceTournamentInList({ ...tournament, ownerId })
+    currentTournament.value = tournament
   }
 
   async function deleteTournament(id: string): Promise<void> {
@@ -682,7 +696,7 @@ export const useTournamentStore = defineStore('tournament', () => {
       // (lien profond), le tournoi courant fait foi.
       const tournament = tournaments.value.find(
         existing => existing.id === tournamentId,
-      ) ?? (currentTournament.value?.id === tournamentId ? currentTournament.value : undefined)
+      ) ?? (currentTournament.value?.id === tournamentId ? requireCurrentTournament() : undefined)
       if (tournament === undefined) {
         throw new Error('Tournoi introuvable')
       }

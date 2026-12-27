@@ -596,6 +596,10 @@ export type Database = {
           visibility: Database["public"]["Enums"]["profile_visibility"]
         }[]
       }
+      get_public_tournament: {
+        Args: { p_tournament_id: string }
+        Returns: Json
+      }
       get_user_profile: {
         Args: { p_as_stranger?: boolean; p_user_id: string }
         Returns: Json

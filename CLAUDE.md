@@ -416,7 +416,10 @@ base restent le filet, jamais la première ligne :
   `anon`. Elle rend les noms des joueurs (pseudo actuel, sinon nom
   enregistré), jamais un identifiant de compte ni l'organisateur. Le rôle `anon` n'a
   aucune règle de lecture sur les tables : ne pas en ajouter, il pourrait
-  alors lister tous les tournois publics.
+  alors lister tous les tournois publics. Côté application, seuls la page du
+  tournoi et son podium s'ouvrent sans compte (`redirectOptions.exclude` dans
+  `nuxt.config.ts`) ; le store lit alors par `getPublicTournament`, et le
+  tournoi affiché (`DisplayedTournament`) n'a pas d'`ownerId`.
 - **Suivi en direct** (même migration) : tout changement d'un tournoi, de ses
   équipes ou de ses matchs envoie l'événement `tournament_changed` sur le canal
   Realtime privé `tournament:<id>`, une fois par transaction. Le signal ne porte

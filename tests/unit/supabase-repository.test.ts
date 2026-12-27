@@ -442,6 +442,44 @@ describe('SupabaseRepository — deleteTournament', () => {
   })
 })
 
+describe('SupabaseRepository — getPublicTournament', () => {
+  it('reads everything in one call, without owner nor account', async () => {
+    const { owner_id: _ownerId, completed_at: _completedAt, ...publicTournamentRow } = makeTournamentRow()
+    const { team_players: _teamPlayers, ...teamRow } = makeTeamRow()
+    const { repo, rpc, from } = makeRepoWithRpcResult({
+      data: {
+        tournament: publicTournamentRow,
+        teams: [{ ...teamRow, players: [{ id: 'player-1', display_name: 'Alice' }] }],
+        matches: [makeMatchRow()],
+        pool_teams: [],
+      },
+      error: null,
+    })
+
+    const content = await repo.getPublicTournament(TOURNAMENT_ID)
+
+    expect(rpc).toHaveBeenCalledWith('get_public_tournament', { p_tournament_id: TOURNAMENT_ID })
+    expect(from).not.toHaveBeenCalled()
+    expect(content?.tournament).toMatchObject({ id: TOURNAMENT_ID, name: 'Tournoi' })
+    expect(content?.tournament).not.toHaveProperty('ownerId')
+    expect(content?.teams[0]!.players).toMatchObject([
+      { id: 'player-1', userId: null, displayNameSnapshot: 'Alice' },
+    ])
+    expect(content?.matches).toHaveLength(1)
+    expect(content?.pools).toEqual([])
+  })
+
+  it('returns undefined for a private or unknown tournament', async () => {
+    const { repo } = makeRepoWithRpcResult({ data: null, error: null })
+    expect(await repo.getPublicTournament(TOURNAMENT_ID)).toBeUndefined()
+  })
+
+  it('throws when Supabase returns an error', async () => {
+    const { repo } = makeRepoWithRpcResult({ data: null, error: { message: 'rpc failed' } })
+    await expect(repo.getPublicTournament('any')).rejects.toThrow('rpc failed')
+  })
+})
+
 // --- Suivi en direct ---
 
 type FakeChannel = {

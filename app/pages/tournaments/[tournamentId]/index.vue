@@ -6,7 +6,7 @@
 // rendu une fois par le layout. L'onglet actif reste piloté par la page :
 // activeTab est un ref local, le header le met à jour via onTabChange.
 import type { TournamentMatch, Team, TournamentStatus } from "../../../types";
-import type { HeaderMenuItem } from "~/composables/useAppHeader";
+import type { HeaderAction, HeaderMenuItem } from "~/composables/useAppHeader";
 import type { CarteEquipePlayer } from "~/components/CarteEquipe.vue";
 import { startTournamentErrorMeansStaleScreen } from "../../../utils/start-tournament-errors";
 
@@ -30,6 +30,11 @@ const { announceStartRefusal } = useStartTournamentFeedback();
 // dans le template, on ne le manipule jamais ailleurs.
 const isOwner = isOwnerOfCurrentTournament;
 
+// Un tournoi public se suit sans compte : mêmes onglets, sans aucune action.
+const session = useSupabaseSession();
+const isVisitorWithoutAccount = computed(() => session.value === null);
+const { goToLoginThenComeBack } = usePathAfterLogin();
+
 // Hydratation best-effort du profil de l'organisateur — pour la ligne
 // "Organisé par" (non-owner) ET pour le pseudo live de l'owner sur ses
 // propres cartes d'équipe (getPlayerDisplayName lit profileById ; le profil
@@ -38,7 +43,7 @@ const isOwner = isOwnerOfCurrentTournament;
 watch(
   currentTournament,
   (tournament) => {
-    if (tournament) {
+    if (tournament?.ownerId !== undefined) {
       void profileStore.loadProfilesByIds([tournament.ownerId]);
     }
   },
@@ -47,7 +52,8 @@ watch(
 
 // Nom de l'organisateur si son profil est résolu, sinon null (la ligne
 // "Organisé par" est alors omise — pas de placeholder).
-function organizerName(ownerId: string): string | null {
+function organizerName(ownerId: string | undefined): string | null {
+  if (ownerId === undefined) return null;
   return profileById.value[ownerId]?.displayName ?? null;
 }
 
@@ -97,7 +103,9 @@ async function loadDetail(id: string): Promise<void> {
     // Fire-and-forget : les membres alimentent le sélecteur de joueurs du
     // TeamFormModal (et la modal "Gérer les invités"). loadTournamentMembers
     // a son propre token de course, OK de l'appeler en parallèle sans await.
-    void tournamentStore.loadTournamentMembers(id);
+    if (!isVisitorWithoutAccount.value) {
+      void tournamentStore.loadTournamentMembers(id);
+    }
   } catch (error) {
     if (requestId === loadDetailRequestId) showError(error);
   } finally {
@@ -642,6 +650,17 @@ function buildHeaderMenuItems(): HeaderMenuItem[] {
   return menuItems;
 }
 
+// L'accueil demande un compte : le visiteur a « Se connecter » à la place.
+const visitorHeaderActions: HeaderAction[] = [
+  {
+    id: "login",
+    icon: "i-lucide-log-in",
+    label: "Se connecter",
+    ariaLabel: "Se connecter",
+    onClick: () => void goToLoginThenComeBack(),
+  },
+];
+
 // Config header. Pas de header sur les états chargement / introuvable (comme
 // avant) : on mirror la condition de la branche valide du template. watchEffect
 // pour suivre statut, sous-titre, onglet actif et menu owner.
@@ -658,7 +677,8 @@ watchEffect(() => {
   }
   setHeader({
     mode: "interne",
-    back: headerBackLink.value,
+    back: isVisitorWithoutAccount.value ? undefined : headerBackLink.value,
+    actions: isVisitorWithoutAccount.value ? visitorHeaderActions : [],
     kicker: `● ${statusLabel.value}`,
     title: tournament.name,
     subtitle: headerSubtitle.value,
@@ -695,7 +715,21 @@ useHead(() => ({
       <h1 class="font-disp text-[19px] font-extrabold text-(--pk-ink)">
         Tournoi introuvable
       </h1>
+      <template v-if="isVisitorWithoutAccount">
+        <p class="font-sans text-sm text-(--pk-subtle)">
+          Si c'est un tournoi privé, connectez-vous pour l'ouvrir.
+        </p>
+        <UButton
+          color="primary"
+          block
+          class="h-12 rounded-[14px] font-disp text-[13.5px] font-extrabold tracking-[0.04em] uppercase"
+          @click="goToLoginThenComeBack"
+        >
+          Se connecter
+        </UButton>
+      </template>
       <UButton
+        v-else
         to="/"
         variant="ghost"
         color="neutral"

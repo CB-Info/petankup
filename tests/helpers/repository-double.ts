@@ -50,6 +50,7 @@ function unconfiguredSynchronous(methodName: RepositoryMethodName): () => never 
 const UNCONFIGURED_REPOSITORY: TournamentRepository = {
   getAllTournaments: unconfigured('getAllTournaments'),
   getTournamentById: unconfigured('getTournamentById'),
+  getPublicTournament: unconfigured('getPublicTournament'),
   createTournament: unconfigured('createTournament'),
   updateTournamentVisibility: unconfigured('updateTournamentVisibility'),
   completeTournament: unconfigured('completeTournament'),
