@@ -474,6 +474,29 @@ async function confirmCompleteTournament() {
   }
 }
 
+const reopenModalOpen = ref(false);
+const isReopeningTournament = ref(false);
+
+function askReopenConfirmation() {
+  if (!isOwner.value || !tournamentIsCompleted.value) return;
+  reopenModalOpen.value = true;
+}
+
+async function confirmReopenTournament() {
+  if (isReopeningTournament.value) return;
+  isReopeningTournament.value = true;
+  try {
+    await tournamentStore.reopenTournament();
+    showMatchesTab();
+  } catch (error) {
+    if (announceWriteRefusal(error)) await reloadAfterRefusal();
+    else showError(error);
+  } finally {
+    isReopeningTournament.value = false;
+    reopenModalOpen.value = false;
+  }
+}
+
 // La suppression reste possible à tout moment : la modale annonce ce qui sera
 // perdu. La base supprime en cascade équipes et matchs, et retire les
 // statistiques d'un tournoi terminé.
@@ -605,6 +628,13 @@ function buildHeaderMenuItems(): HeaderMenuItem[] {
       label: "Gérer les invités",
       icon: "i-lucide-users",
       onSelect: openMembersModal,
+    });
+  }
+  if (tournamentIsCompleted.value) {
+    menuItems.push({
+      label: "Rouvrir le tournoi",
+      icon: "i-lucide-rotate-ccw",
+      onSelect: askReopenConfirmation,
     });
   }
   menuItems.push({
@@ -994,6 +1024,13 @@ useHead(() => ({
         :tournament-name="currentTournament.name"
         :is-submitting="isCompletingTournament"
         @confirmed="confirmCompleteTournament"
+      />
+
+      <TournamentReopenConfirmModal
+        v-model:open="reopenModalOpen"
+        :tournament-name="currentTournament.name"
+        :is-submitting="isReopeningTournament"
+        @confirmed="confirmReopenTournament"
       />
 
       <TournamentDeleteConfirmModal

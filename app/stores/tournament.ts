@@ -495,23 +495,42 @@ export const useTournamentStore = defineStore('tournament', () => {
     }
 
     const matchToUpdate = matches.value[matchIndex]!
-    const updatedMatch: TournamentMatch = {
+    await saveMatch({
       ...matchToUpdate,
       scoreA,
       scoreB,
       winnerId: scoreA > scoreB ? matchToUpdate.teamAId : matchToUpdate.teamBId,
       status: 'completed',
       updatedAt: nowIso(),
-    }
+    })
+    return { valid: true }
+  }
 
+  // Le match redevient à jouer. En phase finale, la base retire le match
+  // suivant, dont les équipes ne sont plus connues.
+  async function eraseScore(matchId: string): Promise<void> {
+    const matchToErase = matches.value.find(match => match.id === matchId)
+    if (matchToErase === undefined) return
+    await saveMatch({
+      ...matchToErase,
+      scoreA: null,
+      scoreB: null,
+      winnerId: null,
+      status: 'pending',
+      updatedAt: nowIso(),
+    })
+  }
+
+  async function saveMatch(updatedMatch: TournamentMatch): Promise<void> {
     return withLoading(async () => {
       await repository.updateMatch(updatedMatch)
-      matches.value[matchIndex] = updatedMatch
+      matches.value = matches.value.map(match =>
+        match.id === updatedMatch.id ? updatedMatch : match,
+      )
       if (updatedMatch.stage === 'final_phase') {
         await reloadMatchesOf(updatedMatch.tournamentId)
       }
       refreshRanking()
-      return { valid: true }
     })
   }
 
@@ -541,6 +560,18 @@ export const useTournamentStore = defineStore('tournament', () => {
       await repository.completeTournament(tournament.id)
       applyTournamentChangeLocally(completedTournament)
       return true
+    })
+  }
+
+  async function reopenTournament(): Promise<void> {
+    return withLoading(async () => {
+      const tournament = requireCurrentTournament()
+      await repository.reopenTournament(tournament.id)
+      applyTournamentChangeLocally({
+        ...tournament,
+        status: 'in_progress',
+        updatedAt: nowIso(),
+      })
     })
   }
 
@@ -747,8 +778,10 @@ export const useTournamentStore = defineStore('tournament', () => {
     startFinalPhase,
     cancelFinalPhase,
     submitScore,
+    eraseScore,
     refreshRanking,
     completeTournament,
+    reopenTournament,
     loadTournamentMembers,
     inviteMemberByDisplayName,
     removeMember,

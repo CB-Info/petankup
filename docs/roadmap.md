@@ -56,7 +56,7 @@
 
 **Connexion impossible à tester sur un aperçu Vercel** : Supabase n'accepte le retour que vers la production et `localhost:3000`, et renvoie un aperçu vers la production. Pour tester une connexion avant fusion, lancer la branche en local.
 
-**Réouverture de tournoi** : capacité en base sans bouton dans l'interface. Prévue au chantier 3 de l'Horizon 3.
+**Réouverture de tournoi** : livrée au chantier 3 de l'Horizon 3, avec « Effacer le score » pour revenir en arrière dans une phase finale.
 
 ---
 

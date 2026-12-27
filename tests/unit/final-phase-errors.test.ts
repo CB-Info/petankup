@@ -24,6 +24,7 @@ const RELOAD_BY_CODE = {
   next_match_has_score: true,
   tournament_completed: true,
   final_phase_not_completed: true,
+  matches_not_completed: true,
   unknown: false,
 } satisfies Record<FinalPhaseErrorCode, boolean>
 

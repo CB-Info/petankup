@@ -103,7 +103,8 @@ function askScore(match: TournamentMatch | null) {
         </p>
       </template>
       <p v-else class="text-center font-sans text-xs text-(--pk-muted)">
-        Un score se corrige tant que le match suivant n'a pas de score.
+        Un score se corrige tant que le match suivant n'a pas de score. Pour
+        revenir plus loin, effacez d'abord le score du match suivant.
       </p>
     </template>
   </section>
