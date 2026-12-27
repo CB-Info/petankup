@@ -193,6 +193,28 @@ begin
 end;
 $$;
 
+-- Depuis 20261227210000, un autre compte n'est relié à un match qu'avec son
+-- accord. Ce contrôle porte sur la suite : chacun accepte aussitôt (l'accord
+-- lui-même est vérifié par player_consent_check.sql).
+create function pg_temp.everyone_accepts() returns void
+language plpgsql
+security definer
+as $$
+declare
+  v_caller_claims text := current_setting('request.jwt.claims', true);
+  v_invitation record;
+begin
+  for v_invitation in
+    select id, user_id from public.free_match_invitations order by created_at, id
+  loop
+    perform set_config('request.jwt.claims',
+      json_build_object('sub', v_invitation.user_id, 'role', 'authenticated')::text, true);
+    perform public.accept_free_match_invitation(v_invitation.id);
+  end loop;
+  perform set_config('request.jwt.claims', v_caller_claims, true);
+end;
+$$;
+
 -- Mémoire des matchs créés par la RPC (label → id), lisible sous authenticated.
 create table pg_temp.created_matches (label text primary key, id uuid not null);
 grant select, insert on table pg_temp.created_matches to authenticated;
@@ -334,6 +356,7 @@ select 'M1', public.create_free_match(
     jsonb_build_object('side', 'B', 'user_id', null, 'display_name', 'zoe'),
     jsonb_build_object('side', 'B', 'user_id', 'c3000000-0000-4000-8000-000000000003')
   ));
+select pg_temp.everyone_accepts();
 
 insert into pg_temp.created_matches (label, id)
 select 'M2', public.create_free_match(
@@ -342,6 +365,7 @@ select 'M2', public.create_free_match(
     jsonb_build_object('side', 'A', 'user_id', 'c3000000-0000-4000-8000-000000000002'),
     jsonb_build_object('side', 'B', 'user_id', 'c3000000-0000-4000-8000-000000000001')
   ));
+select pg_temp.everyone_accepts();
 
 insert into pg_temp.created_matches (label, id)
 select 'M3', public.create_free_match(
@@ -352,6 +376,7 @@ select 'M3', public.create_free_match(
     jsonb_build_object('side', 'B', 'user_id', null, 'display_name', 'carl'),
     jsonb_build_object('side', 'B', 'user_id', null, 'display_name', 'bob')
   ));
+select pg_temp.everyone_accepts();
 
 reset role;
 select pg_temp.assert_eq_int((select count(*) from pg_temp.created_matches), 3, 'setup: 3 matchs créés');

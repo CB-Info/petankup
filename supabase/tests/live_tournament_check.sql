@@ -135,8 +135,8 @@ select pg_temp.assert_equal(
   pg_temp.outcome_of('select 1 from public.' || table_name),
   expected_outcome, 'cas 3 : lecture de ' || table_name)
   from (values
-    ('tournaments', '0'), ('teams', '0'), ('team_players', '0'),
-    ('tournament_matches', '0'), ('tournament_members', '0'),
+    ('tournaments', '0'), ('teams', '0'), ('team_players', 'refusé'),
+    ('tournament_matches', '0'), ('tournament_members', 'refusé'),
     ('tournament_pool_teams', 'refusé'), ('profiles', 'refusé')
   ) as expected(table_name, expected_outcome);
 

@@ -162,10 +162,10 @@ select pg_temp.assert_eq_text(
 
 reset role;
 select pg_temp.assert_eq_int(
-  (select count(*) from public.tournament_members
+  (select count(*) from public.tournament_invitations
     where tournament_id = 'f6000000-0000-4000-8000-000000000001'
       and user_id = 'e1000000-0000-4000-8000-000000000002'),
-  1, 'cas 8a: membre inséré');
+  1, 'cas 8a: invitation en attente');
 select pg_temp.act_as('e1000000-0000-4000-8000-000000000001');
 
 -- 8b. Doublon.
@@ -173,7 +173,7 @@ select pg_temp.assert_blocked(
   $sql$ select public.invite_tournament_member_by_display_name(
           'f6000000-0000-4000-8000-000000000001',
           (select display_name from pg_temp.fixture_names where id = 'e1000000-0000-4000-8000-000000000002')) $sql$,
-  'P0001', 'already_member', 'cas 8b: invitation en double');
+  'P0001', 'already_invited', 'cas 8b: invitation en double');
 
 -- 8c. Auto-invitation.
 select pg_temp.assert_blocked(
