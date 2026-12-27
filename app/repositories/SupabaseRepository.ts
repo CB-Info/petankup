@@ -1,4 +1,4 @@
-import type { SupabaseClient } from '@supabase/supabase-js'
+import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '../types/database.types'
 import type {
   AccountMatch,
@@ -144,6 +144,43 @@ export class SupabaseRepository implements TournamentRepository {
       .maybeSingle()
     if (error !== null) throw new Error(error.message)
     return data === null ? undefined : mapTournamentRowToDomain(data)
+  }
+
+  // Le client rend le canal en cours de fermeture si on redemande le même
+  // tournoi aussitôt, et ce canal ne se rouvre pas : on attend donc la fin de
+  // la fermeture précédente.
+  private previousChannelClosing: Promise<unknown> = Promise.resolve()
+
+  followTournament(tournamentId: string, onChange: () => void): () => void {
+    let isStopped = false
+    let channel: RealtimeChannel | null = null
+
+    const openChannel = async (): Promise<void> => {
+      await this.previousChannelClosing
+      // Un canal privé se rejoint avec le jeton de l'utilisateur, qui peut ne
+      // pas être encore transmis au démarrage de l'application.
+      await this.client.realtime.setAuth()
+      if (isStopped) return
+      channel = this.client
+        .channel(`tournament:${tournamentId}`, { config: { private: true } })
+        .on('broadcast', { event: 'tournament_changed' }, onChange)
+        .subscribe((status) => {
+          if (status === 'SUBSCRIBED') onChange()
+        })
+    }
+
+    // Sans connexion en direct, l'écran reste utilisable : pas d'erreur.
+    openChannel().catch((error: unknown) => {
+      console.warn('[tournament] live updates unavailable', error)
+    })
+
+    return () => {
+      isStopped = true
+      if (channel === null) return
+      this.previousChannelClosing = this.client
+        .removeChannel(channel)
+        .catch(() => undefined)
+    }
   }
 
   async createTournament(tournament: Tournament): Promise<void> {
@@ -296,6 +333,8 @@ export class SupabaseRepository implements TournamentRepository {
       .from('teams')
       .select('*, team_players(*)')
       .eq('tournament_id', tournamentId)
+      .order('created_at')
+      .order('id')
     if (error !== null) throw new Error(error.message)
     return (data ?? []).map(mapTeamRowToDomain)
   }
@@ -365,6 +404,9 @@ export class SupabaseRepository implements TournamentRepository {
       .from('tournament_matches')
       .select('*')
       .eq('tournament_id', tournamentId)
+      // Sans ordre demandé, un match change de place quand son score est saisi.
+      .order('created_at')
+      .order('id')
     if (error !== null) throw new Error(error.message)
     return (data ?? []).map(mapMatchRowToDomain)
   }

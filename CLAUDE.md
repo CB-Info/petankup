@@ -423,6 +423,10 @@ base restent le filet, jamais la première ligne :
   aucune donnée : l'écran relit le tournoi avec ses propres droits. L'écoute suit
   la même règle que la lecture. Une table qui change ce qu'affiche un tournoi
   doit avoir son trigger d'annonce.
+  Côté application, un seul point d'écoute (`app/plugins/live-tournament.client.ts`)
+  pour la page du tournoi et le podium ; la relecture
+  (`refreshCurrentTournament`) est silencieuse et ne passe jamais par
+  `loadTournament`, qui vide l'écran.
 - Les memberships (joueurs invités sur un tournoi privé) sont gérés
   par invitation par pseudo.
 

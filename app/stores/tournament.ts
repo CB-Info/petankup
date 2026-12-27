@@ -23,6 +23,7 @@ import { buildFinalRanking, generateFirstRoundMatches } from '../utils/final-pha
 import { listQualifiedTeams } from '../utils/pool-phase'
 import { drawPools, generatePoolMatches } from '../utils/pools'
 import { validateMatchScore } from '../utils/score'
+import { keepDisplayedOrder } from '../utils/displayed-order'
 import { useIdentityStore } from './identity'
 import { useProfileStore } from './profile'
 
@@ -84,11 +85,9 @@ export const useTournamentStore = defineStore('tournament', () => {
   // sa résolution. Helper INTERNE : non exposé.
   const currentTournamentMembersTournamentId = ref<string | null>(null)
 
-  // Flag global utilisé pour signaler qu'une opération de persistance est
-  // en cours. Booléen simple : en cas d'actions concurrentes, la 1ère qui
-  // termine remet à false même si une autre est en cours — acceptable
-  // pour le MVP, le spinner peut clignoter brièvement.
-  const isLoading = ref(false)
+  // Signale qu'au moins une opération de persistance est en cours.
+  const runningOperationCount = ref(0)
+  const isLoading = computed(() => runningOperationCount.value > 0)
 
   // Partition mutuellement exclusive des tournois visibles pour la home,
   // évaluée dans cet ordre :
@@ -192,16 +191,21 @@ export const useTournamentStore = defineStore('tournament', () => {
     }
   }
 
-  // Bascule isLoading le temps de l'opération. Toute action qui touche
-  // au repository est encapsulée par ce wrapper pour garder le toggle
-  // centralisé (et symétrique en cas de throw).
+  // Compte l'opération le temps qu'elle dure. Toute action qui touche au
+  // repository est encapsulée par ce wrapper pour garder le compte centralisé
+  // (et symétrique en cas de throw). Seule la relecture en direct s'en passe :
+  // elle ne doit montrer aucun chargement.
+  let startedOperationCount = 0
+
   async function withLoading<T>(operation: () => Promise<T>): Promise<T> {
-    isLoading.value = true
+    startedOperationCount++
+    runningOperationCount.value++
     try {
       return await operation()
     }
     finally {
-      isLoading.value = false
+      runningOperationCount.value--
+      void runRequestedRefresh()
     }
   }
 
@@ -318,20 +322,96 @@ export const useTournamentStore = defineStore('tournament', () => {
     return drawExists ? repository.getPoolsByTournament(tournament.id) : []
   }
 
+  // Suivi en direct : prévient le store à chaque changement du tournoi, jusqu'à
+  // l'appel de la fonction rendue.
+  function followTournament(tournamentId: string): () => void {
+    return repository.followTournament(
+      tournamentId,
+      () => void refreshCurrentTournament(),
+    )
+  }
+
+  // Relecture silencieuse du tournoi affiché : ni chargement, ni écran vidé.
+  //
+  // Une relecture croisée par une action (score saisi, équipe ajoutée…) peut
+  // avoir lu la base avant elle : l'appliquer annulerait l'action à l'écran, ou
+  // ajouterait deux fois la même équipe. Elle est alors jetée, puis refaite une
+  // fois l'action terminée. Plusieurs demandes rapprochées n'en font qu'une.
+  let refreshIsRequested = false
+  let refreshIsRunning = false
+
+  async function refreshCurrentTournament(): Promise<void> {
+    refreshIsRequested = true
+    await runRequestedRefresh()
+  }
+
+  async function runRequestedRefresh(): Promise<void> {
+    if (refreshIsRunning) return
+    refreshIsRunning = true
+    try {
+      while (refreshIsRequested && !isLoading.value) {
+        refreshIsRequested = false
+        const wasCrossedByAnOperation = !(await rereadCurrentTournament())
+        if (wasCrossedByAnOperation) refreshIsRequested = true
+      }
+    }
+    catch (error) {
+      // Réseau coupé, par exemple : l'écran garde son dernier état. Le retour
+      // de la connexion redemande une relecture.
+      console.warn('[tournament] live refresh failed', error)
+    }
+    finally {
+      refreshIsRunning = false
+    }
+  }
+
+  // false si une opération a croisé la lecture : rien n'est appliqué.
+  async function rereadCurrentTournament(): Promise<boolean> {
+    const tournamentId = currentTournament.value?.id
+    if (tournamentId === undefined) return true
+
+    const operationCountBeforeReading = startedOperationCount
+    const found = await repository.getTournamentById(tournamentId)
+    const [rereadTeams, rereadMatches, rereadPools] = found === undefined
+      ? [[], [], []]
+      : await Promise.all([
+          repository.getTeamsByTournament(tournamentId),
+          repository.getMatchesByTournament(tournamentId),
+          loadPoolsOf(found),
+        ])
+    if (startedOperationCount !== operationCountBeforeReading) return false
+
+    if (found === undefined) {
+      forgetTournament(tournamentId)
+      return true
+    }
+    applyTournamentChangeLocally(found)
+    teams.value = keepDisplayedOrder(teams.value, rereadTeams)
+    matches.value = keepDisplayedOrder(matches.value, rereadMatches)
+    pools.value = rereadPools
+    refreshRanking()
+    return true
+  }
+
   async function deleteTournament(id: string): Promise<void> {
     return withLoading(async () => {
       await repository.deleteTournament(id)
-      tournaments.value = tournaments.value.filter(
-        tournament => tournament.id !== id,
-      )
-      if (currentTournament.value?.id === id) {
-        currentTournament.value = null
-        teams.value = []
-        matches.value = []
-        ranking.value = []
-        pools.value = []
-      }
+      forgetTournament(id)
     })
+  }
+
+  // Le tournoi n'existe plus, ou n'est plus visible pour cet utilisateur.
+  function forgetTournament(id: string): void {
+    tournaments.value = tournaments.value.filter(
+      tournament => tournament.id !== id,
+    )
+    if (currentTournament.value?.id === id) {
+      currentTournament.value = null
+      teams.value = []
+      matches.value = []
+      ranking.value = []
+      pools.value = []
+    }
   }
 
   // L'id, les timestamps et le snapshot de pseudo sont gérés par la RPC
@@ -767,6 +847,8 @@ export const useTournamentStore = defineStore('tournament', () => {
     loadTournamentsForCurrentSession,
     createTournament,
     loadTournament,
+    followTournament,
+    refreshCurrentTournament,
     deleteTournament,
     setTournamentVisibility,
     updateTournamentDetails,
