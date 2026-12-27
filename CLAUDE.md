@@ -33,6 +33,11 @@ Pages :
 - `/login` : formulaire email + bouton Google
 - `/confirm` : callback commun aux deux providers (PKCE)
 
+Pages légales, lisibles sans compte et hors du layout par défaut (il afficherait
+l'écran de première connexion à leur place) : `/conditions` et
+`/donnees-personnelles`. Une nouvelle donnée gardée, un nouveau prestataire ou une
+nouvelle durée demande de corriger la seconde.
+
 Secrets :
 
 - Client Secret Google : uniquement dans Supabase Dashboard.
@@ -129,7 +134,7 @@ Contrôles **identitaires à état** (pastilles navy translucides, onglets actif
 
 ### Composants Direction C (design system maison)
 
-`AppHeader`, `BouleAvatar` (+ util `medalTone`), `StatutBadge`, `CarteTournoi`, `CarteEquipe`, `ScoreboardEquipe`, `LigneClassement` (+ `LigneClassementEntete`), `CarteSelection`, `GoogleLogo`, `PremiereConnexion`. **Audit Nuxt UI obligatoire avant tout nouveau composant maison.**
+`AppHeader`, `BouleAvatar` (+ util `medalTone`), `StatutBadge`, `CarteTournoi`, `CarteEquipe`, `ScoreboardEquipe`, `LigneClassement` (+ `LigneClassementEntete`), `CarteSelection`, `GoogleLogo`, `PremiereConnexion`, `PageLegale`, `LiensLegaux`. **Audit Nuxt UI obligatoire avant tout nouveau composant maison.**
 
 ### Règles de couleur transverses
 
@@ -423,7 +428,7 @@ base restent le filet, jamais la première ligne :
   `anon`. Elle rend les noms des joueurs (pseudo actuel, sinon nom
   enregistré), jamais un identifiant de compte ni l'organisateur. Le rôle `anon` n'a
   aucune règle de lecture sur les tables : ne pas en ajouter, il pourrait
-  alors lister tous les tournois publics. Côté application, seuls la page du
+  alors lister tous les tournois publics. Côté application, la page du
   tournoi et son podium s'ouvrent sans compte (`redirectOptions.exclude` dans
   `nuxt.config.ts`) ; le store lit alors par `getPublicTournament`, et le
   tournoi affiché (`DisplayedTournament`) n'a pas d'`ownerId`.

@@ -41,6 +41,7 @@ export default defineNuxtConfig({
     // base ne rend que les tournois publics). Le module lit ce texte comme une
     // expression régulière ; elle demande un identifiant, pour que
     // /tournaments/new et /tournaments/{id}/edit restent réservés aux connectés.
+    // Les deux pages légales se lisent aussi sans compte.
     //
     // saveRedirectToCookie : quand un visiteur non connecté ouvre une page,
     // le module retient son adresse avant de l'envoyer sur /login. Les pages
@@ -50,7 +51,11 @@ export default defineNuxtConfig({
       login: "/login",
       callback: "/confirm",
       saveRedirectToCookie: true,
-      exclude: ["/tournaments/[0-9a-fA-F-]{36}(/results)?/?"],
+      exclude: [
+        "/tournaments/[0-9a-fA-F-]{36}(/results)?/?",
+        "/conditions/?",
+        "/donnees-personnelles/?",
+      ],
     },
     clientOptions: {
       auth: {

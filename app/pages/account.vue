@@ -457,6 +457,8 @@ const FIELD_BASE_CLASS =
         Supprimer mon compte
       </UButton>
 
+      <LiensLegaux class="mt-3" />
+
       <AccountDeleteModal
         v-model:open="isDeleteModalOpen"
         :display-name="currentProfile.displayName"
