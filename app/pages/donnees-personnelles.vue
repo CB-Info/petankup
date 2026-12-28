@@ -88,6 +88,12 @@ const STORED_DATA: StoredData[] = [
         <strong>Vos statistiques et votre journal</strong>&nbsp;: vous et vos amis, ou
         tous les joueurs connectés si votre profil est public.
       </li>
+      <li>
+        <strong>L’image du podium</strong>&nbsp;: elle porte les noms des équipes et
+        des joueurs du podium. Elle est créée sur l’appareil de la personne qui la
+        partage, et Pétankup n’en garde pas de copie. Une image déjà envoyée garde
+        ces noms, même si vous vous retirez ou supprimez votre compte.
+      </li>
       <li><strong>Votre adresse e-mail</strong>&nbsp;: aucun joueur.</li>
     </ul>
 
