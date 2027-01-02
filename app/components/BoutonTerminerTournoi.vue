@@ -5,11 +5,10 @@ const emit = defineEmits<{ complete: [] }>();
 
 <template>
   <UButton
-    color="navy"
+    color="neutral"
     icon="i-lucide-trophy"
     block
-    class="h-13.5 gap-2.25 rounded-[14px] font-disp text-[14.5px] font-extrabold tracking-[0.03em] uppercase text-(--pk-cream)"
-    :ui="{ leadingIcon: 'size-4.5' }"
+    size="xl"
     @click="emit('complete')"
   >
     Terminer le tournoi

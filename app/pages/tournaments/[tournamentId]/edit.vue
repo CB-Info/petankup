@@ -87,7 +87,7 @@ useHead({ title: "Modifier le tournoi — Pétankup" });
 <template>
   <p
     v-if="isLoadingTournament"
-    class="py-12 text-center font-sans text-sm text-(--pk-subtle)"
+    class="py-12 text-center text-sm text-(--pk-subtle)"
   >
     Chargement du tournoi…
   </p>
@@ -95,7 +95,7 @@ useHead({ title: "Modifier le tournoi — Pétankup" });
   <div v-else-if="editableTournament" class="space-y-4">
     <p
       v-if="editableTournament.status !== 'draft'"
-      class="font-sans text-sm text-(--pk-subtle)"
+      class="text-sm text-(--pk-subtle)"
     >
       Le format ne peut plus changer : le tournoi est déjà lancé.
     </p>
@@ -110,7 +110,7 @@ useHead({ title: "Modifier le tournoi — Pétankup" });
     />
   </div>
 
-  <p v-else class="py-12 text-center font-sans text-sm text-(--pk-subtle)">
+  <p v-else class="py-12 text-center text-sm text-(--pk-subtle)">
     Seul l'organisateur peut modifier ce tournoi.
   </p>
 </template>

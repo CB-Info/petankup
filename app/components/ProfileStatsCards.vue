@@ -71,47 +71,47 @@ const pointDifferentialClass = computed(() =>
 <template>
   <p
     v-if="!hasAnyStats"
-    class="py-8 text-center font-sans text-sm text-(--pk-muted)"
+    class="py-8 text-center text-sm text-(--pk-subtle)"
   >
     Aucune statistique pour l'instant.
   </p>
   <div v-else class="space-y-4">
     <section>
       <h3
-        class="mb-2.25 flex items-center gap-1.5 font-disp text-[10px] font-extrabold tracking-widest uppercase text-(--pk-muted)"
+        class="mb-2.25 flex items-center gap-1.5 text-[15px] font-semibold text-(--pk-subtle)"
       >
-        <UIcon name="i-lucide-trophy" class="size-3.5 text-secondary" />
+        <UIcon name="i-lucide-trophy" class="size-4 text-(--pk-ink)" />
         Tournois
       </h3>
       <dl
-        class="grid grid-flow-col auto-cols-fr rounded-(--pk-r-card) bg-(--pk-card) p-3.5 text-center shadow-(--pk-shadow-card-lg)"
+        class="grid grid-flow-col auto-cols-fr rounded-(--pk-r-card) bg-(--pk-card) p-3.5 text-center"
       >
         <div>
-          <dd class="font-num text-2xl font-bold text-(--pk-ink)">
+          <dd class="tabular-nums text-2xl font-bold text-(--pk-ink)">
             {{ tournamentCounters.played }}
           </dd>
           <dt
-            class="mt-1 font-disp text-[8.5px] font-extrabold tracking-[0.06em] uppercase text-(--pk-muted)"
+            class="mt-1 text-sm font-bold text-(--pk-subtle)"
           >
             Joués
           </dt>
         </div>
         <div>
-          <dd class="font-num text-2xl font-bold text-primary">
+          <dd class="tabular-nums text-2xl font-bold text-primary">
             {{ tournamentCounters.won }}
           </dd>
           <dt
-            class="mt-1 font-disp text-[8.5px] font-extrabold tracking-[0.06em] uppercase text-(--pk-muted)"
+            class="mt-1 text-sm font-bold text-(--pk-subtle)"
           >
             Gagnés
           </dt>
         </div>
         <div>
-          <dd class="font-num text-2xl font-bold text-(--pk-ink)">
+          <dd class="tabular-nums text-2xl font-bold text-(--pk-ink)">
             {{ tournamentCounters.podiums }}
           </dd>
           <dt
-            class="mt-1 font-disp text-[8.5px] font-extrabold tracking-[0.06em] uppercase text-(--pk-muted)"
+            class="mt-1 text-sm font-bold text-(--pk-subtle)"
           >
             Podiums
           </dt>
@@ -125,50 +125,50 @@ const pointDifferentialClass = computed(() =>
 
     <section>
       <h3
-        class="mb-2.25 flex items-center gap-1.5 font-disp text-[10px] font-extrabold tracking-widest uppercase text-(--pk-muted)"
+        class="mb-2.25 flex items-center gap-1.5 text-[15px] font-semibold text-(--pk-subtle)"
       >
-        <UIcon name="i-lucide-target" class="size-3.5 text-primary" />
+        <UIcon name="i-lucide-target" class="size-4 text-(--pk-ink)" />
         Matchs
       </h3>
       <dl
-        class="grid grid-flow-col auto-cols-fr rounded-(--pk-r-card) bg-(--pk-card) p-3.5 text-center shadow-(--pk-shadow-card-lg)"
+        class="grid grid-flow-col auto-cols-fr rounded-(--pk-r-card) bg-(--pk-card) p-3.5 text-center"
       >
         <div>
-          <dd class="font-num text-2xl font-bold text-(--pk-ink)">
+          <dd class="tabular-nums text-2xl font-bold text-(--pk-ink)">
             {{ visibleStats.matchesPlayed }}
           </dd>
           <dt
-            class="mt-1 font-disp text-[8.5px] font-extrabold tracking-[0.06em] uppercase text-(--pk-muted)"
+            class="mt-1 text-sm font-bold text-(--pk-subtle)"
           >
             Joués
           </dt>
         </div>
         <div>
-          <dd class="font-num text-2xl font-bold text-(--pk-ink)">
+          <dd class="tabular-nums text-2xl font-bold text-(--pk-ink)">
             {{ visibleStats.wins }}
           </dd>
           <dt
-            class="mt-1 font-disp text-[8.5px] font-extrabold tracking-[0.06em] uppercase text-(--pk-muted)"
+            class="mt-1 text-sm font-bold text-(--pk-subtle)"
           >
             Victoires
           </dt>
         </div>
         <div>
-          <dd class="font-num text-2xl font-bold text-(--pk-ink)">
+          <dd class="tabular-nums text-2xl font-bold text-(--pk-ink)">
             {{ visibleStats.losses }}
           </dd>
           <dt
-            class="mt-1 font-disp text-[8.5px] font-extrabold tracking-[0.06em] uppercase text-(--pk-muted)"
+            class="mt-1 text-sm font-bold text-(--pk-subtle)"
           >
             Défaites
           </dt>
         </div>
         <div>
-          <dd class="font-num text-2xl font-bold text-success">
+          <dd class="tabular-nums text-2xl font-bold text-success">
             {{ winRate }}
           </dd>
           <dt
-            class="mt-1 font-disp text-[8.5px] font-extrabold tracking-[0.06em] uppercase text-(--pk-muted)"
+            class="mt-1 text-sm font-bold text-(--pk-subtle)"
           >
             Taux
           </dt>
@@ -178,43 +178,43 @@ const pointDifferentialClass = computed(() =>
 
     <section>
       <h3
-        class="mb-2.25 flex items-center gap-1.5 font-disp text-[10px] font-extrabold tracking-widest uppercase text-(--pk-muted)"
+        class="mb-2.25 flex items-center gap-1.5 text-[15px] font-semibold text-(--pk-subtle)"
       >
-        <UIcon name="i-lucide-flame" class="size-3.5 text-success" />
+        <UIcon name="i-lucide-flame" class="size-4 text-(--pk-ink)" />
         Points
       </h3>
       <dl
-        class="grid grid-flow-col auto-cols-fr rounded-(--pk-r-card) bg-(--pk-card) p-3.5 text-center shadow-(--pk-shadow-card-lg)"
+        class="grid grid-flow-col auto-cols-fr rounded-(--pk-r-card) bg-(--pk-card) p-3.5 text-center"
       >
         <div>
-          <dd class="font-num text-2xl font-bold text-(--pk-ink)">
+          <dd class="tabular-nums text-2xl font-bold text-(--pk-ink)">
             {{ visibleStats.pointsScored }}
           </dd>
           <dt
-            class="mt-1 font-disp text-[8.5px] font-extrabold tracking-[0.06em] uppercase text-(--pk-muted)"
+            class="mt-1 text-sm font-bold text-(--pk-subtle)"
           >
             Marqués
           </dt>
         </div>
         <div>
-          <dd class="font-num text-2xl font-bold text-(--pk-ink)">
+          <dd class="tabular-nums text-2xl font-bold text-(--pk-ink)">
             {{ visibleStats.pointsConceded }}
           </dd>
           <dt
-            class="mt-1 font-disp text-[8.5px] font-extrabold tracking-[0.06em] uppercase text-(--pk-muted)"
+            class="mt-1 text-sm font-bold text-(--pk-subtle)"
           >
             Encaissés
           </dt>
         </div>
         <div>
           <dd
-            class="font-num text-2xl font-bold"
+            class="tabular-nums text-2xl font-bold"
             :class="pointDifferentialClass"
           >
             {{ pointDifferentialLabel }}
           </dd>
           <dt
-            class="mt-1 font-disp text-[8.5px] font-extrabold tracking-[0.06em] uppercase text-(--pk-muted)"
+            class="mt-1 text-sm font-bold text-(--pk-subtle)"
           >
             Différentiel
           </dt>

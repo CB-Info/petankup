@@ -5,13 +5,10 @@ import { BOULE_GRADIENTS } from '../utils/boule-gradients'
 // CarteTournoi…) typent leur prop `tone` dessus via
 // `import type { BouleTone } from './BouleAvatar.vue'`.
 export type BouleTone =
-  | 'horizon'
-  | 'sand'
+  | 'steel'
   | 'gold'
   | 'silver'
   | 'bronze'
-  | 'clay'
-  | 'dark'
 </script>
 
 <script setup lang="ts">
@@ -33,7 +30,7 @@ const props = withDefaults(
     ariaLabel?: string
   }>(),
   {
-    tone: 'horizon',
+    tone: 'steel',
     size: 60,
     striped: true,
     ariaLabel: undefined,
@@ -89,7 +86,7 @@ const initialStyle = computed(() => ({
     />
 
     <span
-      class="relative z-10 font-disp leading-none font-bold"
+      class="relative z-10 leading-none font-bold"
       :style="initialStyle"
     >
       <slot />

@@ -38,7 +38,6 @@ const isOpen = defineModel<boolean>('open', { required: true })
           size="lg"
           :loading="isSubmitting"
           block
-          class="min-h-11"
           @click="emit('confirmed')"
         >
           Bloquer
@@ -47,7 +46,6 @@ const isOpen = defineModel<boolean>('open', { required: true })
           variant="ghost"
           color="neutral"
           block
-          class="min-h-11"
           @click="isOpen = false"
         >
           Annuler

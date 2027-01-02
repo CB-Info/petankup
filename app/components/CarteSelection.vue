@@ -2,8 +2,8 @@
 // Sélecteur en cartes (Visibilité, Format, et futures options). ENVELOPPE
 // URadioGroup variant="card" : la sélection, le v-model, la navigation
 // clavier et l'accessibilité sont natifs — le composant n'ajoute que
-// l'habillage Nuit & Corail (pastille d'icône, titre, sous-texte, ombres,
-// coche corail sur l'option active). `indicator="hidden"` masque le point
+// l'habillage Atelier (pastille d'icône, titre, sous-texte, contour noir et
+// coche sur l'option active). `indicator="hidden"` masque le point
 // radio natif : la coche est l'unique indicateur de sélection.
 //
 // La disposition interne est couplée à `columns` (2 ou 3 → verticale :
@@ -61,7 +61,7 @@ const FIELDSET_CLASS_BY_COLUMNS: Record<1 | 2 | 3, string> = {
 const fieldsetClass = computed(() => FIELDSET_CLASS_BY_COLUMNS[props.columns]);
 
 const labelSizeClass = computed(() =>
-  props.columns === 3 ? "text-[13.5px]" : "text-[15px]",
+  props.columns === 3 ? "text-[15px]" : "text-[17px]",
 );
 </script>
 
@@ -74,7 +74,7 @@ const labelSizeClass = computed(() =>
     indicator="hidden"
     :ui="{
       fieldset: fieldsetClass,
-      item: 'relative w-full rounded-[14px] border-[1.5px] border-(--pk-line) bg-(--pk-card) px-3.5 py-4 shadow-(--pk-shadow-select-inactive) has-data-[state=checked]:border-primary has-data-[state=checked]:bg-primary-100 has-data-[state=checked]:shadow-(--pk-shadow-select-active)',
+      item: 'relative w-full rounded-(--pk-r-card) border-0 bg-(--pk-card) p-4 has-data-[state=checked]:bg-(--pk-card) has-data-[state=checked]:inset-ring-3 has-data-[state=checked]:inset-ring-(--pk-ink)',
       // text-left : neutralise le `text-center` que la variante
       // indicator=hidden du thème pose sur le wrapper.
       wrapper: 'w-full text-left',
@@ -91,8 +91,8 @@ const labelSizeClass = computed(() =>
           class="flex size-9 shrink-0 items-center justify-center rounded-(--pk-r-sm)"
           :class="[
             item.value === modelValue
-              ? 'bg-white text-primary'
-              : 'bg-(--pk-page) text-(--pk-subtle)',
+              ? 'bg-(--pk-ink) text-white'
+              : 'bg-(--pk-page) text-(--pk-ink)',
             isHorizontal ? '' : 'mb-2.5',
           ]"
         >
@@ -101,36 +101,28 @@ const labelSizeClass = computed(() =>
 
         <span class="min-w-0" :class="isHorizontal ? 'flex-1' : ''">
           <span
-            class="block font-disp font-extrabold"
-            :class="[
-              labelSizeClass,
-              item.value === modelValue ? 'text-primary' : 'text-(--pk-ink)',
-            ]"
+            class="block leading-tight font-bold text-(--pk-ink)"
+            :class="labelSizeClass"
           >
             {{ item.label }}
           </span>
           <span
             v-if="item.subtext"
-            class="mt-0.5 block font-sans text-[11.5px]"
-            :class="
-              item.value === modelValue
-                ? 'text-primary-700'
-                : 'text-(--pk-muted)'
-            "
+            class="mt-1 block text-sm text-(--pk-subtle)"
           >
             {{ item.subtext }}
           </span>
         </span>
 
-        <!-- Coche corail : uniquement sur l'option active (le point radio
+        <!-- Coche : uniquement sur l'option active (le point radio
              natif est masqué, ceci est l'indicateur de sélection).
              Verticale : absolue haut-droite ; horizontale : fin de ligne. -->
         <span
           v-if="item.value === modelValue"
-          class="flex size-5 shrink-0 items-center justify-center rounded-full bg-primary"
+          class="flex size-6 shrink-0 items-center justify-center rounded-full bg-(--pk-ink)"
           :class="isHorizontal ? '' : 'absolute top-3 right-3'"
         >
-          <UIcon name="i-lucide-check" class="size-3.25 text-(--pk-cream)" />
+          <UIcon name="i-lucide-check" class="size-4 text-white" />
         </span>
       </span>
     </template>

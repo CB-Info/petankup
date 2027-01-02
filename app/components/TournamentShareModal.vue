@@ -58,7 +58,7 @@ async function copyLink() {
 <template>
   <UModal v-model:open="openModel" title="Partager le tournoi">
     <template #body>
-      <p v-if="visibility === 'private'" class="font-sans text-sm text-(--pk-ink)">
+      <p v-if="visibility === 'private'" class="text-sm text-(--pk-ink)">
         «&nbsp;<strong>{{ tournamentName }}</strong>&nbsp;» est privé. Pour le
         partager, rendez-le public : il sera visible par tous les utilisateurs de
         Pétankup et, sans compte, par toute personne qui a son lien : équipes,
@@ -71,10 +71,10 @@ async function copyLink() {
           :alt="`QR code du tournoi ${tournamentName}`"
           class="mx-auto w-full max-w-72 rounded-(--pk-r-md)"
         >
-        <p class="font-sans text-sm text-(--pk-subtle)">
+        <p class="text-sm text-(--pk-subtle)">
           Scannez ce QR code pour suivre le tournoi en direct, sans compte.
         </p>
-        <p class="font-sans text-sm break-all text-(--pk-ink) select-all">
+        <p class="text-sm break-all text-(--pk-ink) select-all">
           {{ shareLink }}
         </p>
       </div>
@@ -87,7 +87,6 @@ async function copyLink() {
           color="primary"
           block
           :loading="isMakingPublic"
-          class="min-h-11"
           @click="emit('makePublic')"
         >
           Rendre public et partager
@@ -98,7 +97,6 @@ async function copyLink() {
             color="primary"
             icon="i-lucide-send"
             block
-            class="min-h-11"
             @click="sendLink"
           >
             Envoyer le lien
@@ -108,7 +106,6 @@ async function copyLink() {
             :variant="deviceCanSendLink ? 'outline' : 'solid'"
             icon="i-lucide-copy"
             block
-            class="min-h-11"
             @click="copyLink"
           >
             Copier le lien
@@ -121,7 +118,6 @@ async function copyLink() {
             variant="ghost"
             icon="i-lucide-download"
             block
-            class="min-h-11"
           >
             Télécharger le QR code
           </UButton>

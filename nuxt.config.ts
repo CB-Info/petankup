@@ -15,14 +15,10 @@ export default defineNuxtConfig({
   fonts: {
     // @nuxt/fonts est fourni par @nuxt/ui (pas de dépendance à ajouter).
     // Google provider, auto-hébergement + font-display: swap par défaut.
-    // `global: true` sur Archivo et Space Grotesk : elles ne sont référencées
-    // que via une custom prop @theme (font-disp / font-num), donc on force
-    // l'injection @font-face sans dépendre du scan d'usage. Hanken Grotesk est
-    // la police de corps (--font-sans) → détectée nativement.
+    // Une seule famille, déclarée dans --font-sans. 400 à 700 : texte, boutons,
+    // titres.
     families: [
-      { name: "Archivo", provider: "google", weights: [500, 600, 700, 800, 900], global: true },
-      { name: "Hanken Grotesk", provider: "google", weights: [400, 500, 600, 700] },
-      { name: "Space Grotesk", provider: "google", weights: [400, 500, 600, 700], global: true },
+      { name: "Bricolage Grotesque", provider: "google", weights: [400, 500, 600, 700] },
     ],
   },
   supabase: {

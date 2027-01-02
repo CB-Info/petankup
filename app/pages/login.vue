@@ -84,28 +84,29 @@ useHead({ title: "Connexion — Pétankup" });
 
 <template>
   <div
-    class="flex min-h-screen items-center justify-center px-5 py-10 [background:var(--pk-grad-login)]"
+    class="flex min-h-screen items-center justify-center px-5 py-10"
   >
     <div class="w-full max-w-84.5 text-center">
       <template v-if="!linkSent">
         <div class="flex justify-center">
-          <BouleAvatar tone="gold" :size="68" />
+          <BouleAvatar tone="steel" :size="68" />
         </div>
 
         <h1
-          class="mt-3.5 font-disp text-[26px] font-extrabold tracking-[0.02em] uppercase text-(--pk-cream)"
+          class="mt-3.5 text-[28px] font-bold text-(--pk-ink)"
         >
           Pétankup
         </h1>
-        <p class="mt-1.5 font-sans text-[13.5px] text-(--pk-on-navy-2)">
+        <p class="mt-1.5 text-sm text-(--pk-subtle)">
           Vos tournois entre amis, sans prise de tête.
         </p>
 
         <UButton
-          color="cream"
+          color="neutral"
           block
           :loading="isSubmitting"
-          class="mt-7 h-13.5 gap-2.75 rounded-[14px] font-sans text-[15.5px] font-bold shadow-[0_18px_34px_-16px_rgb(0_0_0/0.5)]"
+          size="xl"
+          class="mt-7"
           @click="onGoogleLogin"
         >
           <GoogleLogo class="h-4.5 w-auto shrink-0" />
@@ -113,13 +114,13 @@ useHead({ title: "Connexion — Pétankup" });
         </UButton>
 
         <div class="my-4.5 flex items-center gap-3.5">
-          <div class="h-px flex-1 bg-white/12" />
+          <div class="h-px flex-1 bg-(--ui-border-accented)" />
           <span
-            class="font-disp text-[11px] font-extrabold tracking-[0.14em] text-(--pk-on-navy-2)"
+            class="text-sm font-bold text-(--pk-subtle)"
           >
             OU
           </span>
-          <div class="h-px flex-1 bg-white/12" />
+          <div class="h-px flex-1 bg-(--ui-border-accented)" />
         </div>
 
         <UForm
@@ -132,21 +133,13 @@ useHead({ title: "Connexion — Pétankup" });
             label="Email"
             name="email"
             required
-            :ui="{
-              label:
-                'font-disp text-[11px] font-extrabold tracking-[0.1em] uppercase text-(--pk-on-navy-3)',
-            }"
           >
             <UInput
               v-model="state.email"
               type="email"
               autocomplete="email"
               placeholder="ton.email@exemple.com"
-              variant="none"
               class="w-full"
-              :ui="{
-                base: 'h-13 w-full rounded-[13px] border-[1.5px] border-white/14 bg-white/6 px-4 font-sans text-[15.5px] text-(--pk-cream) placeholder:text-(--pk-on-navy-3)',
-              }"
             />
           </UFormField>
 
@@ -156,15 +149,14 @@ useHead({ title: "Connexion — Pétankup" });
             block
             :loading="isSubmitting"
             icon="i-lucide-arrow-right"
-            class="h-13.5 gap-2.25 rounded-[14px] font-disp text-[14.5px] font-extrabold tracking-[0.03em] uppercase text-(--pk-cream) shadow-(--pk-shadow-clay-lg)"
-            :ui="{ leadingIcon: 'size-4.5' }"
+            size="xl"
           >
             Recevoir le lien magique
           </UButton>
         </UForm>
 
         <!-- Nouvel onglet : la page demandée avant la connexion reste retenue. -->
-        <p class="mt-5.5 font-sans text-sm leading-[1.6] text-(--pk-on-navy-2)">
+        <p class="mt-5.5 text-sm leading-[1.6] text-(--pk-subtle)">
           En continuant, vous acceptez nos
           <NuxtLink to="/conditions" target="_blank" class="underline"
             >conditions d’utilisation</NuxtLink
@@ -176,13 +168,13 @@ useHead({ title: "Connexion — Pétankup" });
       </template>
 
       <div v-else class="space-y-3">
-        <UIcon name="i-lucide-mail-check" class="mx-auto size-10 text-secondary" />
-        <h2 class="font-disp text-[19px] font-extrabold text-(--pk-cream)">
+        <UIcon name="i-lucide-mail-check" class="mx-auto size-10 text-primary" />
+        <h2 class="text-[22px] tracking-[-0.03em] font-bold text-(--pk-ink)">
           Vérifie ta boîte mail
         </h2>
-        <p class="font-sans text-sm text-(--pk-on-navy-2)">
+        <p class="text-sm text-(--pk-subtle)">
           Un lien de connexion a été envoyé à
-          <span class="font-bold text-(--pk-cream)">{{ state.email }}</span
+          <span class="font-bold text-(--pk-ink)">{{ state.email }}</span
           >. Le lien expire après quelques minutes.
         </p>
       </div>

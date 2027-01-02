@@ -197,7 +197,7 @@ function close() {
                 :ui="{
                   root: 'items-center rounded-(--pk-r-md) bg-(--pk-card) px-3.5 py-2.75',
                   icon: 'size-4 text-primary',
-                  description: 'font-sans text-[13px] text-(--pk-ink) opacity-100',
+                  description: 'text-sm text-(--pk-ink) opacity-100',
                 }"
               >
                 <template #description>
@@ -209,7 +209,7 @@ function close() {
 
           <p
             v-if="errorMessage"
-            class="rounded-(--pk-r-md) bg-error/10 px-3.5 py-2.75 font-sans text-sm text-error"
+            class="rounded-(--pk-r-md) bg-error/10 px-3.5 py-2.75 text-sm text-error"
             role="alert"
           >
             {{ errorMessage }}
@@ -223,7 +223,7 @@ function close() {
             icon="i-lucide-eraser"
             block
             :loading="isErasing"
-            class="h-12 rounded-[14px] font-disp text-[13.5px] font-extrabold tracking-[0.04em] uppercase"
+            size="lg"
             @click="eraseScore"
           >
             Effacer le score
@@ -234,7 +234,8 @@ function close() {
             variant="ghost"
             color="neutral"
             block
-            class="h-12 rounded-[14px] font-disp text-[13.5px] font-extrabold tracking-[0.04em] uppercase text-(--pk-subtle)"
+            size="lg"
+            class="text-(--pk-subtle)"
             @click="close"
           >
             Annuler

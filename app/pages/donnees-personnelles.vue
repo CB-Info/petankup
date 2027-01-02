@@ -64,7 +64,7 @@ const STORED_DATA: StoredData[] = [
       <div
         v-for="data in STORED_DATA"
         :key="data.name"
-        class="rounded-(--pk-r-md) border border-(--pk-line) bg-(--pk-card) px-3.5 py-3"
+        class="rounded-(--pk-r-md) bg-(--pk-card) px-3.5 py-3"
       >
         <dt class="font-semibold">{{ data.name }}</dt>
         <dd class="mt-1">{{ data.purpose }}</dd>

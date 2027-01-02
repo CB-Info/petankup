@@ -1,62 +1,128 @@
-// Mappe les alias sémantiques Nuxt UI sur nos rampes custom du thème
-// « Nuit & Corail » (définies dans assets/css/main.css) :
-//   primary = clay (corail), secondary = gold (doré),
+// Thème « Atelier » : rôles sémantiques Nuxt UI et habillage commun des
+// composants (rampes et variables dans assets/css/main.css).
+//   primary = flame (orange du cochonnet), secondary = gold (doré du podium),
 //   success = green, error = danger.
-// Pour `neutral`, on garde `stone` (palette Tailwind chaude par défaut),
-// le plus proche des neutres chauds de la charte sans maintenir une rampe
-// custom 50→950 de plus.
+//
+// Boutons, champs et fenêtres prennent ici leur forme : un écran ne redonne ni
+// couleur, ni rayon, ni taille de texte, seulement sa mise en page.
+const FIELD_BASE_CLASS =
+  'min-h-13 rounded-(--pk-r-md) bg-(--pk-card) text-base text-(--pk-ink) ring-0 placeholder:text-(--pk-subtle)'
+
+// Listes déroulantes et menus : blancs, pour se détacher de la page grise.
+const FLOATING_LIST_CLASS = 'rounded-(--pk-r-md) bg-(--pk-card)'
+
 export default defineAppConfig({
   ui: {
     colors: {
-      primary: 'clay',
+      primary: 'flame',
       secondary: 'gold',
       success: 'green',
       error: 'danger',
-      neutral: 'stone',
+      neutral: 'zinc',
     },
-    // Variantes navy et cream de UButton, déclarées UNE fois ici (mécanisme
-    // officiel Nuxt UI v4 : le thème runtime étend le thème généré avec ce
-    // bloc, et depuis la 4.8 les variants custom remontent dans les types →
-    // `<UButton color="navy">` / `color="cream"` sont typés). Scopées au
-    // bouton volontairement : navy et cream sont des ambiances (--pk-*), pas
-    // des couleurs sémantiques globales — on n'étend PAS ui.theme.colors
-    // (qui exigerait des rampes 50→950).
-    // navy : bouton sombre sur surfaces crème (focus : anneau navy, pas de
-    // corail). cream : bouton clair sur fonds navy (Google de la connexion,
-    // futurs sheets/modales — focus : anneau cream, lisible sur navy).
     button: {
+      slots: {
+        base: 'rounded-(--pk-r-md) font-semibold',
+      },
       variants: {
         color: {
-          navy: '',
-          cream: '',
+          // Bouton blanc, sur l'écran de nuit.
+          light: '',
         },
-        // Variante de bordure pointillée (boutons « ajouter » : équipe,
-        // tournoi…). Base sans fond façon ghost + bordure dashed corail ;
-        // motif récurrent → centralisé ici plutôt que des classes répétées.
         variant: {
+          // Bordure pointillée des boutons « ajouter ».
           dashed: '',
+        },
+        size: {
+          sm: { base: 'min-h-11 px-3.5 text-sm' },
+          md: { base: 'min-h-11 px-4 text-base' },
+          lg: { base: 'min-h-13 px-4 text-base' },
+          xl: { base: 'min-h-14 px-5 text-[17px]' },
         },
       },
       compoundVariants: [
+        // Texte presque noir sur l'orange : le blanc n'y est pas assez lisible.
         {
-          color: 'navy',
+          color: 'primary',
           variant: 'solid',
           class:
-            'bg-(--pk-navy) text-(--pk-cream) hover:bg-(--pk-navy-top) active:bg-(--pk-navy-top) disabled:bg-(--pk-navy) aria-disabled:bg-(--pk-navy) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--pk-navy)',
+            'bg-primary-500 text-primary-950 hover:bg-primary-400 active:bg-primary-400 disabled:bg-(--pk-track) aria-disabled:bg-(--pk-track) disabled:text-(--pk-subtle) aria-disabled:text-(--pk-subtle)',
         },
         {
-          color: 'cream',
+          color: 'light',
           variant: 'solid',
           class:
-            'bg-(--pk-cream) text-(--pk-navy) hover:bg-white active:bg-white disabled:bg-(--pk-cream) aria-disabled:bg-(--pk-cream) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--pk-cream)',
+            'bg-(--pk-on-night) text-(--pk-ink) hover:bg-white/90 active:bg-white/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--pk-on-night)',
+        },
+        {
+          color: 'neutral',
+          variant: 'solid',
+          class:
+            'disabled:bg-(--pk-track) aria-disabled:bg-(--pk-track) disabled:text-(--pk-subtle) aria-disabled:text-(--pk-subtle)',
+        },
+        // Bouton secondaire : blanc plein, sans contour.
+        {
+          color: 'neutral',
+          variant: 'outline',
+          class: 'bg-(--pk-card) ring-0 hover:bg-(--pk-track) active:bg-(--pk-track)',
         },
         {
           color: 'primary',
           variant: 'dashed',
           class:
-            'text-primary border-[1.5px] border-dashed border-primary-200 hover:bg-primary/10 active:bg-primary/10 disabled:bg-transparent aria-disabled:bg-transparent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
+            'border-2 border-dashed border-(--ui-border-accented) text-(--pk-ink) hover:bg-(--pk-card) active:bg-(--pk-card) disabled:bg-transparent aria-disabled:bg-transparent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
         },
       ],
+    },
+    input: {
+      variants: { variant: { outline: FIELD_BASE_CLASS } },
+      compoundVariants: [
+        { variant: 'outline', class: 'px-4 md:text-base' },
+        { leading: true, variant: 'outline', class: 'ps-11' },
+        { trailing: true, variant: 'outline', class: 'pe-11' },
+      ],
+    },
+    textarea: {
+      variants: { variant: { outline: `${FIELD_BASE_CLASS} py-3.5` } },
+      compoundVariants: [
+        { variant: 'outline', class: 'px-4 md:text-base' },
+      ],
+    },
+    selectMenu: {
+      slots: { content: FLOATING_LIST_CLASS },
+      variants: { variant: { outline: FIELD_BASE_CLASS } },
+      compoundVariants: [
+        { variant: 'outline', class: 'ps-4 md:text-base' },
+      ],
+    },
+    dropdownMenu: {
+      slots: { content: FLOATING_LIST_CLASS },
+    },
+    badge: {
+      variants: {
+        size: { sm: 'rounded-full px-2.5 py-0.5 text-sm', md: 'rounded-full px-2.5 py-0.5 text-sm' },
+      },
+    },
+    formField: {
+      slots: { label: 'text-[15px] font-semibold text-(--pk-ink)' },
+    },
+    modal: {
+      slots: {
+        // La croix est posée par-dessus : un titre long s'arrête avant elle.
+        wrapper: 'pe-11',
+        title: 'text-[22px] font-bold leading-tight tracking-[-0.03em]',
+      },
+      variants: {
+        fullscreen: {
+          false: { content: 'rounded-(--pk-r-panel) divide-y-0 ring-0' },
+        },
+        overlay: {
+          true: { overlay: 'bg-(--pk-ink)/50' },
+        },
+      },
+    },
+    toast: {
+      slots: { root: 'rounded-(--pk-r-card) bg-(--pk-card)' },
     },
   },
 })

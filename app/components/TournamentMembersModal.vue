@@ -267,7 +267,7 @@ function inviteErrorMessage(code: InviteMemberErrorCode): string {
           <li
             v-for="member in currentTournamentMembers"
             :key="member.id"
-            class="flex items-center justify-between gap-2 rounded-lg border border-default bg-elevated p-3"
+            class="flex items-center justify-between gap-2 rounded-(--pk-r-md) bg-(--pk-card) p-3"
           >
             <UUser
               class="min-w-0"
@@ -291,7 +291,7 @@ function inviteErrorMessage(code: InviteMemberErrorCode): string {
           <li
             v-for="invitation in currentTournamentInvitations"
             :key="invitation.id"
-            class="flex items-center justify-between gap-2 rounded-lg border border-default bg-elevated p-3"
+            class="flex items-center justify-between gap-2 rounded-(--pk-r-md) bg-(--pk-card) p-3"
           >
             <UUser
               class="min-w-0 flex-1"

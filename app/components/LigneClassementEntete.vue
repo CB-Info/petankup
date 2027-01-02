@@ -1,17 +1,14 @@
 <script setup lang="ts">
-// En-tête de colonnes du classement. Statique : les largeurs (V/D 28px,
-// DIFF 40px), le gap (11px) et le padding horizontal (16px) DOIVENT rester
-// alignés sur ceux de LigneClassement — une seule source de vérité pour la
-// grille, partagée entre l'en-tête et les lignes.
+// En-tête de colonnes du classement. Statique : les largeurs (V/D 28px, écart
+// 44px), le gap (10px) et le padding horizontal (16px) DOIVENT rester alignés
+// sur ceux de LigneClassement.
 </script>
 
 <template>
-  <div
-    class="flex gap-2.75 px-4 font-disp text-[10px] font-extrabold tracking-widest uppercase text-(--pk-muted)"
-  >
+  <div class="flex gap-2.5 px-4 text-sm text-(--pk-subtle)">
     <span class="flex-1">Classement</span>
     <span class="w-7 text-center">V</span>
     <span class="w-7 text-center">D</span>
-    <span class="w-10 text-right">Diff</span>
+    <span class="w-11 text-right">Écart</span>
   </div>
 </template>

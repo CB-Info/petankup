@@ -1,10 +1,9 @@
 <script setup lang="ts">
-import type { BouleTone } from "./BouleAvatar.vue";
 import { clampScoreToInputBounds } from "../utils/score";
 
-// Bloc de score d'un match (Direction C), en deux modes :
-// - saisie : deux demi-cartes, gros chiffres Space Grotesk, boutons +/−,
-//   médaillon VS, état meneur en corail, CTA Valider ;
+// Bloc de score d'un match , en deux modes :
+// - saisie : deux demi-cartes, gros chiffres, boutons +/−, médaillon VS,
+//   équipe qui mène sur fond orange, CTA Valider ;
 // - liste : carte compacte d'un match joué (gagnant surligné) ou à jouer
 //   (bouton SCORE).
 // Zéro logique métier : qui mène / qui gagne est REÇU en props, jamais déduit.
@@ -16,8 +15,7 @@ import { clampScoreToInputBounds } from "../utils/score";
 // reste purgée chiffres-only, la validation reste chez le parent à la
 // soumission, et les props d'affichage ne sont jamais clampées.
 // Boutons : les steppers +/− restent natifs (fonds
-// état-dépendants page/blanc/navy/corail selon le meneur, hors système
-// UButton) ; les actions standards (CTA Valider, SCORE) sont des UButton
+// selon le meneur, hors système UButton) ; les actions standards (CTA Valider, SCORE) sont des UButton
 // (états hover/focus/disabled/loading natifs) — règle actée à l'audit boutons.
 //
 // `canScore` (mode liste) : le DROIT de saisir/corriger est décidé par
@@ -38,8 +36,6 @@ const props = withDefaults(
     scoreB: number | null;
     leadingSide?: TeamSide | null;
     winnerSide?: TeamSide | null;
-    toneA?: BouleTone;
-    toneB?: BouleTone;
     validateDisabled?: boolean;
     /** Spinner du CTA Valider pendant l'enregistrement async (câblé par l'écran). */
     validateLoading?: boolean;
@@ -53,20 +49,18 @@ const props = withDefaults(
     editable?: boolean;
     /**
      * Libellé du CTA de validation (mode saisie). Défaut = tournoi ; le match
-     * libre l'emploie pour « ENREGISTRER LE MATCH » (même bloc, même geste).
+     * libre l'emploie pour « Enregistrer le match » (même bloc, même geste).
      */
     validateLabel?: string;
   }>(),
   {
     leadingSide: null,
     winnerSide: null,
-    toneA: "horizon",
-    toneB: "sand",
     validateDisabled: false,
     validateLoading: false,
     canScore: true,
     editable: false,
-    validateLabel: "VALIDER LE SCORE",
+    validateLabel: "Valider le score",
   },
 );
 
@@ -116,7 +110,6 @@ const sides = computed(() => [
     side: "A" as TeamSide,
     name: props.teamAName,
     score: props.scoreA,
-    tone: props.toneA,
     isLeading: props.leadingSide === "A",
     isWinner: props.winnerSide === "A",
   },
@@ -124,7 +117,6 @@ const sides = computed(() => [
     side: "B" as TeamSide,
     name: props.teamBName,
     score: props.scoreB,
-    tone: props.toneB,
     isLeading: props.leadingSide === "B",
     isWinner: props.winnerSide === "B",
   },
@@ -140,29 +132,21 @@ const isPlayed = computed(() => props.scoreA !== null && props.scoreB !== null);
       <section
         v-for="entry in sides"
         :key="entry.side"
-        class="relative flex-1 overflow-hidden rounded-(--pk-r-panel) border-[1.5px] px-3 pt-4 pb-3.5 transition-all duration-150"
+        class="relative flex-1 overflow-hidden rounded-(--pk-r-panel) px-3 pt-5 pb-3 text-(--pk-ink) transition-colors duration-150"
         :class="
           entry.isLeading
-            ? 'border-primary bg-primary-100 shadow-(--pk-shadow-clay-sm)'
-            : 'border-(--pk-line) bg-(--pk-card) shadow-(--pk-shadow-card)'
+            ? 'bg-primary-500'
+            : 'bg-(--pk-card)'
         "
       >
-        <span
-          v-if="entry.isLeading"
-          class="absolute top-3 right-3 font-disp text-[9.5px] font-extrabold tracking-[0.06em] uppercase text-primary"
+        <h3
+          class="line-clamp-2 min-h-11 text-center text-lg leading-tight font-bold wrap-anywhere"
         >
-          Mène
-        </span>
-
-        <div class="flex flex-col items-center gap-2">
-          <BouleAvatar :tone="entry.tone" :size="34" />
-          <h3
-            class="min-h-8 text-center font-disp text-sm font-bold leading-[1.1]"
-            :class="entry.isLeading ? 'text-primary' : 'text-(--pk-ink)'"
-          >
-            {{ entry.name }}
-          </h3>
-        </div>
+          {{ entry.name }}
+        </h3>
+        <p class="h-5 text-center text-sm font-semibold">
+          {{ entry.isLeading ? "Mène" : "" }}
+        </p>
 
         <input
           v-if="editable"
@@ -172,14 +156,12 @@ const isPlayed = computed(() => props.scoreA !== null && props.scoreB !== null);
           placeholder="0"
           :value="entry.score ?? ''"
           :aria-label="`Score de ${entry.name}`"
-          class="mt-1.5 mb-3 w-full bg-transparent text-center font-num text-[60px] font-bold leading-none tracking-[-0.02em] focus:outline-none"
-          :class="entry.isLeading ? 'text-(--pk-ink)' : 'text-(--pk-subtle)'"
+          class="mt-2 mb-4 w-full bg-transparent text-center text-[76px] leading-none font-bold tracking-[-0.03em] tabular-nums focus:outline-none"
           @input="onScoreInput(entry.side, $event)"
         >
         <p
           v-else
-          class="mt-1.5 mb-3 text-center font-num text-[60px] font-bold leading-none tracking-[-0.02em]"
-          :class="entry.isLeading ? 'text-(--pk-ink)' : 'text-(--pk-subtle)'"
+          class="mt-2 mb-4 text-center text-[76px] leading-none font-bold tracking-[-0.03em] tabular-nums"
         >
           {{ entry.score ?? 0 }}
         </p>
@@ -187,12 +169,8 @@ const isPlayed = computed(() => props.scoreA !== null && props.scoreB !== null);
         <div class="flex gap-2">
           <button
             type="button"
-            class="h-11.5 flex-1 rounded-(--pk-r-md) font-disp text-2xl font-bold"
-            :class="
-              entry.isLeading
-                ? 'bg-white text-primary'
-                : 'bg-(--pk-page) text-(--pk-subtle)'
-            "
+            class="h-14 flex-1 rounded-(--pk-r-md) text-3xl font-semibold"
+            :class="entry.isLeading ? 'bg-primary-400' : 'bg-(--pk-page)'"
             :aria-label="`Retirer un point à ${entry.name}`"
             @click="stepScore(entry.side, -1)"
           >
@@ -200,8 +178,7 @@ const isPlayed = computed(() => props.scoreA !== null && props.scoreB !== null);
           </button>
           <button
             type="button"
-            class="h-11.5 flex-1 rounded-(--pk-r-md) font-disp text-2xl font-bold text-(--pk-cream)"
-            :class="entry.isLeading ? 'bg-primary' : 'bg-(--pk-navy)'"
+            class="h-14 flex-1 rounded-(--pk-r-md) bg-(--pk-ink) text-3xl font-semibold text-white"
             :aria-label="`Ajouter un point à ${entry.name}`"
             @click="stepScore(entry.side, 1)"
           >
@@ -211,7 +188,7 @@ const isPlayed = computed(() => props.scoreA !== null && props.scoreB !== null);
       </section>
 
       <span
-        class="absolute top-23 left-1/2 z-2 flex size-11.5 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-[3px] border-(--pk-page) bg-(--pk-navy) font-disp text-sm font-extrabold text-(--pk-cream) shadow-(--pk-shadow-medallion)"
+        class="absolute top-32 left-1/2 z-2 flex size-11 -translate-x-1/2 items-center justify-center rounded-full border-4 border-(--pk-page) bg-(--pk-ink) text-sm font-bold text-white"
       >
         VS
       </span>
@@ -224,13 +201,13 @@ const isPlayed = computed(() => props.scoreA !== null && props.scoreB !== null);
     </div>
 
     <UButton
-      color="primary"
+      color="neutral"
       block
       icon="i-lucide-check"
       :disabled="validateDisabled"
       :loading="validateLoading"
-      class="mt-4 h-14 gap-2.25 rounded-[14px] font-disp text-[15px] font-extrabold tracking-[0.03em] text-(--pk-cream) shadow-(--pk-shadow-clay-lg) disabled:opacity-50 disabled:shadow-none"
-      :ui="{ leadingIcon: 'size-4.5' }"
+      size="xl"
+      class="mt-4"
       @click="emit('validate')"
     >
       {{ validateLabel }}
@@ -240,7 +217,7 @@ const isPlayed = computed(() => props.scoreA !== null && props.scoreB !== null);
   <!-- ───────────── Mode liste ───────────── -->
   <article
     v-else
-    class="flex overflow-hidden rounded-(--pk-r-card) border border-(--pk-line) bg-(--pk-card) shadow-(--pk-shadow-card-lg)"
+    class="flex overflow-hidden rounded-(--pk-r-card) bg-(--pk-card)"
   >
     <component
       :is="canScore ? 'button' : 'div'"
@@ -254,26 +231,24 @@ const isPlayed = computed(() => props.scoreA !== null && props.scoreB !== null);
       <template v-for="(entry, sideIndex) in sides" :key="entry.side">
         <div
           v-if="sideIndex === 1"
-          class="flex w-9.5 items-center justify-center font-disp text-xs font-extrabold text-(--pk-muted)"
+          class="flex w-9.5 items-center justify-center text-sm text-(--pk-subtle)"
         >
           VS
         </div>
         <div
-          class="flex-1 p-3.5"
+          class="min-w-0 flex-1 px-4.5 py-4"
           :class="[
-            entry.isWinner ? 'bg-primary-100' : '',
+            entry.isWinner ? 'text-(--pk-ink)' : 'text-(--pk-subtle)',
             sideIndex === 1 ? 'text-right' : '',
           ]"
         >
           <h3
-            class="font-disp text-[14.5px] font-bold"
-            :class="entry.isWinner ? 'text-primary' : 'text-(--pk-subtle)'"
+            class="text-base leading-tight font-semibold wrap-anywhere"
           >
             {{ entry.name }}
           </h3>
           <p
-            class="mt-1 font-num text-[34px] font-bold leading-none"
-            :class="entry.isWinner ? 'text-(--pk-ink)' : 'text-(--pk-muted)'"
+            class="mt-1.5 text-[36px] leading-none font-bold tracking-[-0.03em] tabular-nums"
           >
             {{ entry.score }}
           </p>
@@ -283,10 +258,10 @@ const isPlayed = computed(() => props.scoreA !== null && props.scoreB !== null);
 
     <div v-else class="flex flex-1 items-center gap-3 p-4">
       <div class="min-w-0 flex-1 space-y-1">
-        <h3 class="font-disp text-[14.5px] font-bold text-(--pk-ink)">
+        <h3 class="text-[17px] leading-tight font-semibold text-(--pk-ink) wrap-anywhere">
           {{ teamAName }}
         </h3>
-        <h3 class="font-disp text-[14.5px] font-bold text-(--pk-ink)">
+        <h3 class="text-[17px] leading-tight font-semibold text-(--pk-ink) wrap-anywhere">
           {{ teamBName }}
         </h3>
       </div>
@@ -294,13 +269,13 @@ const isPlayed = computed(() => props.scoreA !== null && props.scoreB !== null);
         v-if="canScore"
         color="primary"
         icon="i-lucide-plus"
-        class="h-12 shrink-0 gap-1.75 rounded-(--pk-r-md) px-4.5 font-disp text-[13px] font-extrabold tracking-[0.04em] uppercase text-(--pk-cream)"
-        :ui="{ leadingIcon: 'size-4' }"
+        size="lg"
+        class="shrink-0 px-4.5"
         @click="emit('score')"
       >
         Score
       </UButton>
-      <p v-else class="shrink-0 font-sans text-sm text-(--pk-muted)">À jouer</p>
+      <p v-else class="shrink-0 text-sm text-(--pk-subtle)">À jouer</p>
     </div>
   </article>
 </template>

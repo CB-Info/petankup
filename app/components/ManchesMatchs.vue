@@ -43,7 +43,7 @@ function winnerSide(match: TournamentMatch): "A" | "B" | null {
     >
       <component
         :is="headingTag"
-        class="font-disp text-[10px] font-extrabold tracking-widest uppercase text-(--pk-muted)"
+        class="text-[15px] font-semibold text-(--pk-subtle)"
       >
         Manche {{ roundGroup.roundNumber }}
       </component>

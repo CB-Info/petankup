@@ -107,23 +107,19 @@ function inviteAccount() {
 function cancelInvitation() {
   emit('update:userId', null)
 }
-
-// Mêmes valeurs de champ que les écrans Créer un tournoi / Mon compte.
-const FIELD_BASE_CLASS
-  = 'h-12.75 w-full rounded-(--pk-r-md) border-[1.5px] border-(--pk-line) bg-(--pk-card) px-3.5 font-sans text-[15.5px] text-(--pk-ink) placeholder:text-(--pk-muted)'
 </script>
 
 <template>
   <div>
     <div
       v-if="userId !== null"
-      class="flex h-12.75 items-center gap-2.5 rounded-(--pk-r-md) border-[1.5px] border-(--pk-line) bg-(--pk-card) ps-3.5 pe-1.5"
+      class="flex min-h-13 items-center gap-2.5 rounded-(--pk-r-md) bg-(--pk-card) ps-4 pe-1"
     >
-      <span class="min-w-0 flex-1 truncate font-sans text-[15.5px] text-(--pk-ink)">
-        <span v-if="locked" class="text-(--pk-muted)">Moi · </span>{{ displayName }}
+      <span class="min-w-0 flex-1 truncate text-base text-(--pk-ink)">
+        <span v-if="locked" class="text-(--pk-subtle)">Moi · </span>{{ displayName }}
       </span>
       <UBadge
-        color="secondary"
+        color="neutral"
         variant="subtle"
         size="sm"
         class="shrink-0"
@@ -134,7 +130,7 @@ const FIELD_BASE_CLASS
         v-if="!locked"
         variant="ghost"
         color="neutral"
-        class="h-11 shrink-0"
+        class="shrink-0"
         :aria-label="`Ne pas inviter ${displayName}`"
         @click="cancelInvitation"
       >
@@ -148,22 +144,19 @@ const FIELD_BASE_CLASS
         :placeholder="placeholder"
         :loading="isLookingUp"
         autocomplete="off"
-        variant="none"
         class="w-full"
-        :ui="{ base: FIELD_BASE_CLASS }"
         @update:model-value="onInput"
         @blur="lookupAccount"
         @keydown.enter.prevent="lookupAccount"
       />
 
       <div v-if="foundAccount" class="mt-1.5 flex flex-wrap items-center gap-2">
-        <UBadge color="secondary" variant="subtle" size="sm">
+        <UBadge color="neutral" variant="subtle" size="sm">
           {{ foundAccount.displayName }} a un compte
         </UBadge>
         <UButton
           color="primary"
           variant="soft"
-          class="h-11"
           :disabled="foundAccountIsAlreadyInMatch"
           @click="inviteAccount"
         >
@@ -171,7 +164,7 @@ const FIELD_BASE_CLASS
         </UButton>
         <span
           v-if="foundAccountIsAlreadyInMatch"
-          class="font-sans text-xs text-(--pk-muted)"
+          class="text-sm text-(--pk-subtle)"
         >
           déjà dans le match
         </span>

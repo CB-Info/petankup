@@ -28,7 +28,7 @@ export function schedulePodiumReveal(podiumTeamCount: number): PodiumReveal {
   };
 }
 
-const CONFETTI_TONES = ["gold", "clay", "cream"] as const;
+const CONFETTI_TONES = ["gold", "orange", "white"] as const;
 
 export type ConfettiPiece = {
   id: number;

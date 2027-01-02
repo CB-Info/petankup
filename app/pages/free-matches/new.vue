@@ -386,10 +386,6 @@ async function onSubmit() {
 useHead({ title: "Nouveau match — Pétankup" });
 
 // Styles partagés des champs (mêmes valeurs que l'écran Créer un tournoi).
-const FIELD_LABEL_CLASS =
-  "font-disp text-[10px] font-extrabold tracking-widest uppercase text-(--pk-muted)";
-const FIELD_BASE_CLASS =
-  "h-12.75 w-full rounded-(--pk-r-md) border-[1.5px] border-(--pk-line) bg-(--pk-card) px-3.5 font-sans text-[15.5px] text-(--pk-ink) placeholder:text-(--pk-muted)";
 </script>
 
 <template>
@@ -398,17 +394,18 @@ const FIELD_BASE_CLASS =
       v-if="setupError"
       class="flex flex-col items-center gap-3 py-16 text-center"
     >
-      <h2 class="font-disp text-[19px] font-extrabold text-(--pk-ink)">
+      <h2 class="text-[22px] tracking-[-0.03em] font-bold text-(--pk-ink)">
         Impossible de préparer le match
       </h2>
-      <p class="font-sans text-sm text-(--pk-subtle)">
+      <p class="text-sm text-(--pk-subtle)">
         Vérifiez votre connexion et réessayez.
       </p>
       <UButton
         color="primary"
         block
         :loading="isRetrying"
-        class="mt-2 h-13 rounded-[13px] font-disp text-[15px] font-extrabold tracking-[0.02em] uppercase text-(--pk-cream)"
+        size="xl"
+        class="mt-2"
         @click="retrySetup"
       >
         Réessayer
@@ -417,7 +414,7 @@ const FIELD_BASE_CLASS =
 
     <p
       v-else-if="creator === null"
-      class="py-16 text-center font-sans text-sm text-(--pk-subtle)"
+      class="py-16 text-center text-sm text-(--pk-subtle)"
     >
       Chargement…
     </p>
@@ -434,7 +431,6 @@ const FIELD_BASE_CLASS =
       <UFormField
         label="Format"
         name="format"
-        :ui="{ label: FIELD_LABEL_CLASS }"
       >
         <CarteSelection
           v-model="state.format"
@@ -444,7 +440,7 @@ const FIELD_BASE_CLASS =
         />
         <p
           v-if="droppedPlayersNotice"
-          class="mt-2 font-sans text-xs text-(--pk-subtle)"
+          class="mt-2 text-sm text-(--pk-subtle)"
         >
           {{ droppedPlayersNotice }}
         </p>
@@ -453,14 +449,11 @@ const FIELD_BASE_CLASS =
       <UFormField
         label="Mon camp"
         name="creatorSide"
-        :ui="{ label: FIELD_LABEL_CLASS }"
       >
-        <URadioGroup
+        <FiltrePilules
           v-model="state.creatorSide"
-          :items="creatorSideOptions"
-          orientation="horizontal"
-          variant="table"
-          size="lg"
+          :options="creatorSideOptions"
+          aria-label="Mon camp"
         />
       </UFormField>
 
@@ -469,7 +462,6 @@ const FIELD_BASE_CLASS =
         :key="side"
         :label="`Camp ${side}`"
         :name="`side${side}`"
-        :ui="{ label: FIELD_LABEL_CLASS }"
       >
         <div class="space-y-2">
           <FreeMatchPlayerInput
@@ -492,7 +484,7 @@ const FIELD_BASE_CLASS =
       </UFormField>
 
       <div>
-        <p :class="FIELD_LABEL_CLASS" class="mb-2">Score final</p>
+        <p class="mb-2 text-[15px] font-semibold text-(--pk-ink)">Score final</p>
         <ScoreboardEquipe
           mode="saisie"
           editable
@@ -501,7 +493,7 @@ const FIELD_BASE_CLASS =
           :score-a="scoreForDisplayA"
           :score-b="scoreForDisplayB"
           :leading-side="leadingSide"
-          validate-label="ENREGISTRER LE MATCH"
+          validate-label="Enregistrer le match"
           :validate-loading="isSubmitting"
           @set-score="setScore"
           @validate="submitForm"
@@ -509,7 +501,7 @@ const FIELD_BASE_CLASS =
           <template #before-validate>
             <p
               v-if="scoreErrorMessage"
-              class="mb-3 text-center font-sans text-sm text-error"
+              class="mb-3 text-center text-sm text-error"
             >
               {{ scoreErrorMessage }}
             </p>
@@ -523,7 +515,7 @@ const FIELD_BASE_CLASS =
                 :trailing-icon="
                   optionsOpen ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'
                 "
-                class="h-11 font-disp text-xs font-extrabold tracking-[0.04em] uppercase text-(--pk-subtle)"
+                class="text-(--pk-subtle)"
               >
                 Plus d'options
               </UButton>
@@ -533,19 +525,13 @@ const FIELD_BASE_CLASS =
                   <UFormField
                     label="Date du match"
                     name="playedOn"
-                    :ui="{ label: FIELD_LABEL_CLASS }"
                   >
                     <UInput
                       v-model="state.playedOn"
                       type="date"
                       :max="todayLocalIso"
                       icon="i-lucide-calendar"
-                      variant="none"
                       class="w-full"
-                      :ui="{
-                        base: `${FIELD_BASE_CLASS} ps-10.5`,
-                        leadingIcon: 'size-4.5 text-(--pk-muted)',
-                      }"
                       @update:model-value="markPlayedOnTouched"
                     />
                   </UFormField>
@@ -553,7 +539,6 @@ const FIELD_BASE_CLASS =
                   <UFormField
                     label="Visibilité"
                     name="visibility"
-                    :ui="{ label: FIELD_LABEL_CLASS }"
                   >
                     <CarteSelection
                       v-model="state.visibility"

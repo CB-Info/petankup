@@ -2,9 +2,9 @@
 // Pattern d'erreurs : les actions du store throw ; on attrape ici et on
 // affiche un toast via useErrorToast (voir composables/useErrorToast).
 //
-// Écran « célébration » : fond navy plein écran (--pk-grad-podium), à la
-// différence des écrans crème. Layout désactivé ; pas d'AppHeader (une
-// bande navy sur fond navy serait invisible) — simple lien retour.
+// Écran « célébration » : fond de nuit plein écran (--pk-night), le seul
+// écran noir de l'application. Layout désactivé ; pas d'AppHeader, fait pour le
+// fond clair — simple lien retour.
 import type { Ranking, Team } from "../../../types";
 
 definePageMeta({ layout: false });
@@ -216,12 +216,12 @@ useHead(() => ({
 
 <template>
   <div
-    class="min-h-screen [background:var(--pk-grad-podium)] text-(--pk-cream)"
+    class="min-h-screen bg-(--pk-night) text-(--pk-on-night)"
   >
     <div class="mx-auto max-w-2xl px-4.5 pt-[env(safe-area-inset-top)] pb-10">
       <p
         v-if="isLoadingDetail"
-        class="py-16 text-center font-sans text-sm text-(--pk-on-navy-2)"
+        class="py-16 text-center text-sm text-(--pk-on-night-subtle)"
       >
         Chargement du tournoi…
       </p>
@@ -234,7 +234,7 @@ useHead(() => ({
         v-else-if="!currentTournament || currentTournament.id !== tournamentId"
         class="flex flex-col items-center gap-3 py-16 text-center"
       >
-        <h1 class="font-disp text-[19px] font-extrabold text-(--pk-cream)">
+        <h1 class="text-[22px] tracking-[-0.03em] font-bold text-(--pk-on-night)">
           {{
             isVisitorWithoutAccount
               ? "Ce tournoi est privé ou n'existe pas"
@@ -242,13 +242,13 @@ useHead(() => ({
           }}
         </h1>
         <template v-if="isVisitorWithoutAccount">
-          <p class="font-sans text-sm text-(--pk-on-navy-2)">
+          <p class="text-sm text-(--pk-on-night-subtle)">
             Si vous y êtes invité, connectez-vous pour l'ouvrir.
           </p>
           <UButton
-            color="cream"
+            color="light"
             block
-            class="h-12 rounded-[14px] font-disp text-[13.5px] font-extrabold tracking-[0.04em] uppercase"
+            size="lg"
             @click="goToLoginThenComeBack"
           >
             Se connecter
@@ -257,7 +257,7 @@ useHead(() => ({
         <NuxtLink
           v-else
           to="/"
-          class="inline-flex items-center gap-1.75 font-sans text-sm font-bold text-(--pk-on-navy-2)"
+          class="inline-flex items-center gap-1.75 text-sm font-bold text-(--pk-on-night-subtle)"
         >
           <UIcon name="i-lucide-arrow-left" class="size-4.5" />
           Retour à l'accueil
@@ -268,15 +268,15 @@ useHead(() => ({
         v-else-if="!tournamentIsCompleted"
         class="flex flex-col items-center gap-3 py-16 text-center"
       >
-        <h1 class="font-disp text-[19px] font-extrabold text-(--pk-cream)">
+        <h1 class="text-[22px] tracking-[-0.03em] font-bold text-(--pk-on-night)">
           Ce tournoi n'est pas encore terminé
         </h1>
-        <p class="font-sans text-sm text-(--pk-on-navy-2)">
+        <p class="text-sm text-(--pk-on-night-subtle)">
           Les résultats seront disponibles une fois le tournoi terminé.
         </p>
         <NuxtLink
           :to="`/tournaments/${tournamentId}`"
-          class="inline-flex items-center gap-1.75 font-sans text-sm font-bold text-(--pk-on-navy-2)"
+          class="inline-flex items-center gap-1.75 text-sm font-bold text-(--pk-on-night-subtle)"
         >
           <UIcon name="i-lucide-arrow-left" class="size-4.5" />
           Retour au tournoi
@@ -286,7 +286,7 @@ useHead(() => ({
       <div v-else>
         <NuxtLink
           :to="`/tournaments/${tournamentId}?tab=classement`"
-          class="inline-flex items-center gap-1.75 pt-4 font-sans text-sm font-bold text-(--pk-on-navy-2)"
+          class="inline-flex items-center gap-1.75 pt-4 text-sm font-bold text-(--pk-on-night-subtle)"
         >
           <UIcon name="i-lucide-arrow-left" class="size-4.5" />
           Retour
@@ -298,7 +298,7 @@ useHead(() => ({
           class="flex flex-col items-center text-center"
         >
           <p
-            class="mt-6 font-disp text-[11px] font-extrabold tracking-[0.14em] uppercase text-secondary"
+            class="mt-6 text-sm font-bold text-secondary"
           >
             {{ currentTournament.name }}
           </p>
@@ -307,7 +307,7 @@ useHead(() => ({
             class="flex w-full flex-col items-center"
           >
             <h1
-              class="mt-1 font-disp text-[40px] font-extrabold tracking-[-0.02em] uppercase text-(--pk-cream)"
+              class="mt-1 text-[40px] font-bold tracking-[-0.03em] text-(--pk-on-night)"
             >
               Champions
             </h1>
@@ -323,29 +323,29 @@ useHead(() => ({
                 :size="110"
                 :aria-label="`Champions : ${championEntry.team.name}`"
               >
-                <UIcon name="i-lucide-trophy" class="size-9 text-(--pk-navy)" />
+                <UIcon name="i-lucide-trophy" class="size-9 text-(--pk-ink)" />
               </BouleAvatar>
             </div>
 
             <h2
-              class="mt-4 max-w-full truncate font-disp text-[26px] font-extrabold tracking-[-0.01em] text-(--pk-cream)"
+              class="mt-4 max-w-full truncate text-[28px] font-bold tracking-[-0.03em] text-(--pk-on-night)"
             >
               {{ championEntry.team.name }}
             </h2>
 
             <div class="mt-3 flex flex-wrap items-center justify-center gap-2">
               <span
-                class="rounded-lg bg-[rgb(var(--pk-gold-rgb)/0.14)] px-2.5 py-1.25 font-disp text-[11px] font-extrabold tracking-[0.04em] uppercase text-secondary"
+                class="rounded-full bg-[rgb(var(--pk-gold-rgb)/0.14)] px-3 py-1 text-sm font-bold text-secondary"
               >
                 {{ championWinsLabel }}
               </span>
               <span
-                class="rounded-lg bg-[rgb(var(--pk-gold-rgb)/0.14)] px-2.5 py-1.25 font-disp text-[11px] font-extrabold tracking-[0.04em] uppercase text-secondary"
+                class="rounded-full bg-[rgb(var(--pk-gold-rgb)/0.14)] px-3 py-1 text-sm font-bold text-secondary"
               >
                 {{ championLossesLabel }}
               </span>
               <span
-                class="rounded-lg bg-[rgb(var(--pk-gold-rgb)/0.14)] px-2.5 py-1.25 font-disp text-[11px] font-extrabold tracking-[0.04em] uppercase text-secondary"
+                class="rounded-full bg-[rgb(var(--pk-gold-rgb)/0.14)] px-3 py-1 text-sm font-bold text-secondary"
               >
                 {{ championDiffLabel }}
               </span>
@@ -359,22 +359,22 @@ useHead(() => ({
             v-for="entry in runnersUp"
             :key="entry.team.id"
             v-bind="revealWithRank(entry.rank, 'animate-podium-rise')"
-            class="flex flex-col items-center gap-1.5 rounded-(--pk-r-card) bg-white/6 p-3.5 text-center"
+            class="flex flex-col items-center gap-1.5 rounded-(--pk-r-card) bg-(--pk-night-card) p-3.5 text-center"
           >
             <BouleAvatar :tone="medalTone(entry.rank)" :size="48" />
             <p
-              class="font-num text-[18px] font-bold"
+              class="tabular-nums text-[18px] font-bold"
               :class="RUNNER_UP_RANK_COLOR_CLASS[entry.rank]"
             >
               #{{ entry.rank }}
             </p>
             <p
-              class="w-full truncate font-disp text-sm font-bold text-(--pk-cream)"
+              class="w-full truncate text-sm font-bold text-(--pk-on-night)"
             >
               {{ entry.team.name }}
             </p>
             <p
-              class="font-sans text-[11.5px] text-(--pk-on-navy-3) tabular-nums"
+              class="text-sm text-(--pk-on-night-subtle) tabular-nums"
             >
               {{ entry.ranking.wins }}V · {{ entry.ranking.losses }}D ·
               {{ signedDiff(entry.ranking.pointDifference) }}
@@ -386,21 +386,22 @@ useHead(() => ({
           color="primary"
           block
           icon="i-lucide-share"
-          class="mt-7 h-13.5 gap-2.25 rounded-[14px] font-disp text-[14.5px] font-extrabold tracking-[0.03em] uppercase text-(--pk-cream)"
-          :ui="{ leadingIcon: 'size-4.5' }"
+          size="xl"
+          class="mt-7"
           @click="shareModalOpen = true"
         >
           Partager le podium
         </UButton>
 
         <!-- bg-transparent : le compound outline×neutral du thème pose un
-             bg-default (crème) qui rendrait le bouton plein sur le navy. -->
+             fond blanc qui rendrait le bouton plein sur la nuit. -->
         <UButton
           :to="`/tournaments/${tournamentId}?tab=classement`"
           variant="outline"
           color="neutral"
           block
-          class="mt-2.5 h-12.5 rounded-[14px] bg-transparent font-disp text-[13.5px] font-extrabold tracking-[0.04em] uppercase text-(--pk-on-navy-2) ring-white/14 hover:bg-white/5 active:bg-white/5"
+          size="lg"
+          class="mt-2.5 bg-transparent text-(--pk-on-night-subtle) ring-white/14 hover:bg-white/5 active:bg-white/5"
         >
           Revoir le classement complet
         </UButton>
@@ -411,14 +412,14 @@ useHead(() => ({
           color="neutral"
           icon="i-lucide-rotate-ccw"
           block
-          class="mt-1 min-h-11 font-sans text-sm font-bold text-(--pk-on-navy-2) hover:bg-white/5 active:bg-white/5"
+          class="mt-1 text-(--pk-on-night-subtle) hover:bg-white/5 active:bg-white/5"
           @click="replayReveal"
         >
           Revoir l'animation
         </UButton>
 
         <p
-          class="mt-4.5 text-center font-sans text-[11.5px] tracking-[0.04em] text-(--pk-on-navy-3)"
+          class="mt-4.5 text-center text-sm text-(--pk-on-night-subtle)"
         >
           <template v-if="currentTournament.location"
             >{{ currentTournament.location }} ·
@@ -443,10 +444,10 @@ useHead(() => ({
                toucher par erreur un bouton placé dessous. -->
           <button
             type="button"
-            class="fixed inset-0 z-50 flex items-end justify-center pb-[calc(1.5rem+env(safe-area-inset-bottom))] font-sans text-sm text-(--pk-cream)"
+            class="fixed inset-0 z-50 flex items-end justify-center pb-[calc(1.5rem+env(safe-area-inset-bottom))] text-sm text-(--pk-on-night)"
             @click="showWholePodium"
           >
-            <span class="rounded-full bg-(--pk-navy-deep) px-4 py-2">
+            <span class="rounded-full bg-(--pk-night-card) px-4 py-2">
               Toucher pour passer
             </span>
           </button>

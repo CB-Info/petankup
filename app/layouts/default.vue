@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Layout shell : header unique + zone de contenu centrée mobile-first.
 // Couleurs neutres servies par les utilitaires sémantiques Nuxt UI
-// (thème « Nuit & Corail », mode clair uniquement — pas de bascule dark).
+// (thème « Atelier », mode clair uniquement — pas de bascule dark).
 //
 // Une seule source de header : AppHeader est monté ICI, une fois, piloté par
 // l'état de `useAppHeader`. Chaque page déclare sa config dans son setup.
@@ -105,14 +105,14 @@ function handleReprendre() {
               :key="action.id"
               type="button"
               :aria-label="action.ariaLabel"
-              class="inline-flex items-center justify-center rounded-(--pk-r-sm) bg-(--pk-on-navy-10) text-(--pk-on-navy)"
-              :class="action.label ? 'h-11 px-3.5' : 'size-8.5'"
+              class="inline-flex h-12 items-center justify-center rounded-full bg-(--pk-card) text-(--pk-ink)"
+              :class="action.label ? 'px-4.5' : 'w-12'"
               @click="action.onClick"
             >
-              <span v-if="action.label" class="font-sans text-sm font-bold">
+              <span v-if="action.label" class="text-base font-semibold">
                 {{ action.label }}
               </span>
-              <UIcon v-else :name="action.icon" class="size-4.5" />
+              <UIcon v-else :name="action.icon" class="size-5.5" />
             </button>
             <UDropdownMenu
               v-if="dropdownItems.length"
@@ -120,22 +120,22 @@ function handleReprendre() {
               :content="{ align: 'end' }"
               :ui="{
                 content: 'min-w-56',
-                item: 'min-h-11 items-center gap-2.5 px-3 font-sans text-[15px]',
+                item: 'min-h-12 items-center gap-2.5 px-3.5 text-base',
                 itemLeadingIcon: 'size-4.5',
               }"
             >
               <button
                 type="button"
                 aria-label="Actions du tournoi"
-                class="inline-flex size-11 items-center justify-center rounded-(--pk-r-sm) bg-(--pk-on-navy-10) text-(--pk-on-navy)"
+                class="inline-flex size-12 items-center justify-center rounded-full bg-(--pk-card) text-(--pk-ink)"
               >
-                <UIcon name="i-lucide-ellipsis" class="size-5" />
+                <UIcon name="i-lucide-ellipsis" class="size-6" />
               </button>
             </UDropdownMenu>
           </template>
         </AppHeader>
 
-        <main class="px-4.5 pt-5.5 pb-10">
+        <main class="px-4 pt-4.5 pb-10">
           <slot />
         </main>
       </template>

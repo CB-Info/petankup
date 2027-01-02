@@ -114,13 +114,13 @@ async function refuseFreeMatch(invitation: ReceivedFreeMatchInvitation) {
 
 <template>
   <section v-if="loadingHasFailed" class="flex items-center justify-between gap-3">
-    <p class="font-sans text-sm text-(--pk-subtle)">
+    <p class="text-sm text-(--pk-subtle)">
       Vos invitations n'ont pas pu être chargées.
     </p>
     <UButton
       variant="ghost"
       color="primary"
-      class="h-11 shrink-0"
+      class="shrink-0"
       @click="invitationStore.loadInvitations()"
     >
       Réessayer
@@ -129,7 +129,7 @@ async function refuseFreeMatch(invitation: ReceivedFreeMatchInvitation) {
 
   <section v-else-if="receivedInvitations && hasInvitations">
     <h2
-      class="mb-3 font-disp text-[11px] font-extrabold tracking-[0.14em] uppercase text-(--pk-subtle)"
+      class="mb-3 text-[15px] font-semibold text-(--pk-subtle)"
     >
       Invitations
     </h2>

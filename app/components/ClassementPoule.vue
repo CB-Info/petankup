@@ -29,7 +29,7 @@ const composition = computed(() =>
 
 <template>
   <section class="space-y-2">
-    <h2 class="font-disp text-[16.5px] font-extrabold text-(--pk-ink)">
+    <h2 class="text-[17px] font-bold text-(--pk-ink)">
       {{ formatPoolName(sheet.poolNumber) }}
     </h2>
 
@@ -49,10 +49,10 @@ const composition = computed(() =>
 
     <div
       v-else
-      class="space-y-1 rounded-(--pk-r-card) border border-dashed border-(--pk-line) bg-(--pk-card) p-4"
+      class="space-y-1 rounded-(--pk-r-card) bg-(--pk-card) p-4"
     >
-      <p class="font-sans text-sm text-(--pk-ink)">{{ composition }}</p>
-      <p class="font-sans text-sm text-(--pk-subtle)">
+      <p class="text-sm text-(--pk-ink)">{{ composition }}</p>
+      <p class="text-sm text-(--pk-subtle)">
         Aucun match joué pour l'instant.
       </p>
     </div>

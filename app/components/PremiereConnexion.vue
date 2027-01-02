@@ -50,8 +50,6 @@ async function onSubmit() {
   }
 }
 
-const FIELD_LABEL_CLASS =
-  "font-disp text-[10px] font-extrabold tracking-widest uppercase text-(--pk-muted)";
 </script>
 
 <template>
@@ -61,7 +59,7 @@ const FIELD_LABEL_CLASS =
          perdrait. -->
     <AppHeader mode="interne" kicker="Bienvenue" title="Votre profil" />
 
-    <main class="px-4.5 pt-5.5 pb-10">
+    <main class="px-4 pt-4.5 pb-10">
       <UForm
         :schema="profileSchema"
         :state="trimmedFormState"
@@ -74,22 +72,20 @@ const FIELD_LABEL_CLASS =
           name="displayName"
           :error="displayNameError ?? undefined"
           required
-          :ui="{ label: FIELD_LABEL_CLASS }"
         >
           <UInput
             v-model="displayName"
             placeholder="Votre pseudo"
             icon="i-lucide-user"
             autocomplete="off"
-            variant="none"
             class="w-full"
             :ui="{
-              base: 'h-12.75 w-full rounded-(--pk-r-md) border-[1.5px] border-(--pk-line) bg-(--pk-card) px-3.5 ps-10.5 font-sans text-[15.5px] text-(--pk-ink) placeholder:text-(--pk-muted)',
-              leadingIcon: 'size-4.5 text-(--pk-muted)',
+              base: 'h-12.75 w-full rounded-(--pk-r-md) bg-(--pk-card) px-3.5 ps-10.5 text-base text-(--pk-ink) placeholder:text-(--pk-subtle)',
+              leadingIcon: 'size-4.5 text-(--pk-subtle)',
             }"
           />
           <template #help>
-            <span class="font-sans text-sm text-(--pk-subtle)">
+            <span class="text-sm text-(--pk-subtle)">
               Les autres joueurs le voient. Dans un tournoi public, il est
               visible même sans compte : rien ne vous oblige à donner votre vrai
               nom.
@@ -98,7 +94,7 @@ const FIELD_LABEL_CLASS =
         </UFormField>
 
         <section class="space-y-2.75">
-          <h2 :class="FIELD_LABEL_CLASS">Confidentialité du profil</h2>
+          <h2 class="text-[15px] font-semibold text-(--pk-ink)">Confidentialité du profil</h2>
           <CarteSelection
             :model-value="visibility"
             :options="PROFILE_VISIBILITY_OPTIONS"
@@ -106,7 +102,7 @@ const FIELD_LABEL_CLASS =
             name="profileVisibility"
             @update:model-value="selectVisibility"
           />
-          <p class="font-sans text-sm text-(--pk-subtle)">
+          <p class="text-sm text-(--pk-subtle)">
             Ces deux choix se modifient à tout moment depuis votre compte.
           </p>
         </section>
@@ -116,13 +112,13 @@ const FIELD_LABEL_CLASS =
           color="primary"
           block
           :loading="isSubmitting"
-          class="h-13.5 rounded-[14px] font-disp text-[14.5px] font-extrabold tracking-[0.03em] uppercase text-(--pk-cream) shadow-(--pk-shadow-clay-lg)"
+          size="xl"
         >
           Continuer
         </UButton>
 
         <!-- Nouvel onglet : le pseudo en cours de saisie n'est pas perdu. -->
-        <p class="font-sans text-sm text-(--pk-subtle)">
+        <p class="text-sm text-(--pk-subtle)">
           En continuant, vous acceptez les
           <NuxtLink to="/conditions" target="_blank" class="underline"
             >conditions d’utilisation</NuxtLink

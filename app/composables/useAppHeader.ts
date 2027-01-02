@@ -1,7 +1,6 @@
 import type {
   HeaderTournoi,
   HeaderMode,
-  KickerTone,
   HeaderOnglet,
 } from "~/components/AppHeader.vue";
 
@@ -9,7 +8,7 @@ import type {
 // chaque page DÉCLARE sa config via ce composable (adossé à `useState`, pas une
 // ref globale). Le layout lit l'état, les pages le posent via `set`/`clear`.
 
-// Action navy pill du slot #actions (page tournoi). Données pures : la page
+// Bouton rond du slot #actions (page tournoi). Données pures : la page
 // fournit, le layout rend. `id` = clé stable de rendu (l'aria du toggle de
 // visibilité change selon l'état, donc on ne peut pas keyer dessus). `label` :
 // texte affiché à la place de l'icône.
@@ -33,14 +32,11 @@ export interface AppHeaderState {
   mode: HeaderMode;
   title?: string;
   kicker?: string;
-  kickerTone?: KickerTone;
   subtitle?: string;
   back?: { label: string; to: string };
   closable?: boolean;
   tabs?: HeaderOnglet[];
   activeTab?: string;
-  titleSize?: 26 | 30;
-  padBottom?: number;
   profileInitial?: string;
   tournoi?: HeaderTournoi;
   actions?: HeaderAction[];

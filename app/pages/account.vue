@@ -291,17 +291,13 @@ async function retryLoadProfile() {
 useHead({ title: "Mon compte — Pétankup" });
 
 // Styles partagés des champs (mêmes valeurs que l'écran Créer un tournoi).
-const FIELD_LABEL_CLASS =
-  "font-disp text-[10px] font-extrabold tracking-widest uppercase text-(--pk-muted)";
-const FIELD_BASE_CLASS =
-  "h-12.75 w-full rounded-(--pk-r-md) border-[1.5px] border-(--pk-line) bg-(--pk-card) px-3.5 font-sans text-[15.5px] text-(--pk-ink) placeholder:text-(--pk-muted)";
 </script>
 
 <template>
   <div>
     <p
       v-if="!hasFetchedCurrentProfile && !identityUnavailable"
-      class="py-16 text-center font-sans text-sm text-(--pk-subtle)"
+      class="py-16 text-center text-sm text-(--pk-subtle)"
     >
       Chargement…
     </p>
@@ -310,17 +306,18 @@ const FIELD_BASE_CLASS =
       v-else-if="currentProfile === null"
       class="flex flex-col items-center gap-3 py-16 text-center"
     >
-      <h2 class="font-disp text-[19px] font-extrabold text-(--pk-ink)">
+      <h2 class="text-[22px] tracking-[-0.03em] font-bold text-(--pk-ink)">
         Profil indisponible
       </h2>
-      <p class="font-sans text-sm text-(--pk-subtle)">
+      <p class="text-sm text-(--pk-subtle)">
         Vérifiez votre connexion et réessayez.
       </p>
       <UButton
         color="primary"
         block
         :loading="isRetrying"
-        class="mt-2 h-13 rounded-[13px] font-disp text-[15px] font-extrabold tracking-[0.02em] uppercase text-(--pk-cream)"
+        size="xl"
+        class="mt-2"
         @click="retryLoadProfile"
       >
         Réessayer
@@ -339,21 +336,15 @@ const FIELD_BASE_CLASS =
           name="displayName"
           :error="displayNameError ?? undefined"
           required
-          :ui="{ label: FIELD_LABEL_CLASS }"
         >
           <UInput
             v-model="state.displayName"
             placeholder="Votre pseudo"
             icon="i-lucide-users"
-            variant="none"
             class="w-full"
-            :ui="{
-              base: `${FIELD_BASE_CLASS} ps-10.5`,
-              leadingIcon: 'size-4.5 text-(--pk-muted)',
-            }"
           />
           <template #help>
-            <span class="font-sans text-xs text-(--pk-muted)">
+            <span class="text-sm text-(--pk-subtle)">
               Visible par les autres joueurs de vos tournois.
             </span>
           </template>
@@ -366,8 +357,7 @@ const FIELD_BASE_CLASS =
           icon="i-lucide-check"
           :loading="isSubmitting"
           :disabled="!canSubmit"
-          class="h-13.5 gap-2.25 rounded-[14px] font-disp text-[14.5px] font-extrabold tracking-[0.03em] uppercase text-(--pk-cream) shadow-(--pk-shadow-clay-lg)"
-          :ui="{ leadingIcon: 'size-4.5' }"
+          size="xl"
         >
           Enregistrer
         </UButton>
@@ -380,7 +370,7 @@ const FIELD_BASE_CLASS =
         v-if="currentProfileVisibility !== null"
         class="mt-6 space-y-2.75"
       >
-        <h2 :class="FIELD_LABEL_CLASS">Confidentialité du profil</h2>
+        <h2 class="text-[15px] font-semibold text-(--pk-ink)">Confidentialité du profil</h2>
         <CarteSelection
           :model-value="currentProfileVisibility"
           :options="PROFILE_VISIBILITY_OPTIONS"
@@ -388,7 +378,7 @@ const FIELD_BASE_CLASS =
           name="profileVisibility"
           @update:model-value="openVisibilityChangeConfirmation"
         />
-        <p class="font-sans text-xs text-(--pk-muted)">
+        <p class="text-sm text-(--pk-subtle)">
           Votre pseudo reste toujours visible.
         </p>
         <UButton
@@ -397,8 +387,7 @@ const FIELD_BASE_CLASS =
           color="neutral"
           icon="i-lucide-eye"
           block
-          class="h-11 justify-start font-disp text-[12.5px] font-extrabold tracking-[0.03em] uppercase"
-          :ui="{ leadingIcon: 'size-4.5' }"
+          class="justify-start"
         >
           Voir mon profil comme un non-ami
         </UButton>
@@ -414,20 +403,21 @@ const FIELD_BASE_CLASS =
 
       <!-- Entrée « Amis » (A3) : navigation vers l'écran des amis, avec le
            nombre de demandes reçues en attente — rien quand il n'y en a
-           pas. color="navy" (naviguer) pour la distinguer du dashed
+           pas. color="neutral" (naviguer) pour la distinguer du dashed
            « Se déconnecter » (agir). -->
       <UButton
         to="/friends"
-        color="navy"
+        color="neutral"
         block
         trailing-icon="i-lucide-chevron-right"
-        class="mt-3 h-13 justify-between rounded-[13px] px-4 font-disp text-[13.5px] font-extrabold tracking-[0.04em] uppercase"
+        size="xl"
+        class="mt-3 justify-between px-4"
       >
         <span class="flex items-center gap-2">
           Amis
           <UBadge
             v-if="receivedRequestCount > 0"
-            color="secondary"
+            color="primary"
             variant="solid"
             size="sm"
           >
@@ -440,7 +430,8 @@ const FIELD_BASE_CLASS =
         color="primary"
         variant="dashed"
         block
-        class="mt-3 h-12.5 rounded-[14px] font-disp text-[13.5px] font-extrabold tracking-[0.04em] uppercase"
+        size="lg"
+        class="mt-3"
         @click="onLogout"
       >
         Se déconnecter
@@ -451,7 +442,7 @@ const FIELD_BASE_CLASS =
         variant="ghost"
         block
         :loading="isPreparingDeletion"
-        class="mt-8 h-11 font-sans text-sm"
+        class="mt-8"
         @click="openAccountDeletion"
       >
         Supprimer mon compte

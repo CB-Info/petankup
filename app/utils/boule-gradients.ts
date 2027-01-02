@@ -5,13 +5,10 @@ import type { BouleTone } from '../components/BouleAvatar.vue'
 // est la liste de color-stops injectée dans `radial-gradient(circle at 34% 28%, …)`. Partagée par BouleAvatar
 // et par l'image du podium.
 export const BOULE_GRADIENTS: Record<BouleTone, string> = {
-  horizon: '#D6E8ED 0%, #7FA9B5 32%, #3D6E7C 64%, #15303A 100%',
-  sand: '#F7F1DE 0%, #DBC987 32%, #B49E55 64%, #6E6430 100%',
+  steel: '#FFFFFF 0%, #C9CFD2 32%, #8B9499 64%, #3A4146 100%',
   gold: '#FBEFC0 0%, #E6C45C 30%, #C29A2E 64%, #806012 100%',
   silver: '#FBFAF6 0%, #D2CEC4 34%, #A6A199 66%, #66625A 100%',
   bronze: '#F0D4B8 0%, #C78A5C 34%, #9A5E34 66%, #5C3A22 100%',
-  clay: '#E8B79A 0%, #C8632F 36%, #9C4A22 66%, #5E2D14 100%',
-  dark: '#45616B 0%, #2B5060 36%, #1A3540 66%, #0C1E25 100%',
 }
 
 export type GradientStop = { color: string; offset: number }
