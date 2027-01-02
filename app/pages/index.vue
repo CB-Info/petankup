@@ -319,7 +319,7 @@ useHead({ title: "Pétankup — Gestion de tournois" });
           >
           <span class="min-w-0 flex-1">
             <span class="block text-lg leading-tight font-bold">
-              Noter une simple partie
+              Noter un match libre
             </span>
             <span class="mt-0.5 block text-[15px] text-(--pk-subtle)">
               Deux équipes, un score
@@ -354,7 +354,7 @@ useHead({ title: "Pétankup — Gestion de tournois" });
             :image="podiumImage"
           />
           <TuileCreation
-            label="Simple partie"
+            label="Match libre"
             to="/free-matches/new"
             :image="matchImage"
           />

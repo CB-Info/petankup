@@ -312,7 +312,7 @@ const journalFilter = ref<JournalFilter>("all");
 const JOURNAL_FILTER_OPTIONS: Array<{ value: JournalFilter; label: string }> = [
   { value: "all", label: "Tout" },
   { value: "tournaments", label: "Tournois" },
-  { value: "free_matches", label: "Parties" },
+  { value: "free_matches", label: "Matchs libres" },
 ];
 
 const journalEntries = computed(() =>
@@ -327,7 +327,7 @@ const visibleEntries = computed(() =>
 const emptyFilterMessage = computed(() =>
   journalFilter.value === "tournaments"
     ? "Aucun tournoi dans le journal."
-    : "Aucune simple partie dans le journal.",
+    : "Aucun match libre dans le journal.",
 );
 
 // Rien à montrer : une seule phrase remplace les chiffres et le journal.
@@ -683,8 +683,8 @@ useHead({
           class="w-28 shrink-0"
         >
         <p class="text-base leading-snug text-(--pk-subtle)">
-          Aucune partie pour l'instant. Les tournois terminés et les simples
-          parties s'afficheront ici.
+          Aucune partie pour l'instant. Les tournois terminés et les matchs
+          libres s'afficheront ici.
         </p>
       </section>
 

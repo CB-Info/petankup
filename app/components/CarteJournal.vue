@@ -4,7 +4,7 @@ export type JournalBadgeTone = "gold" | "ink" | "neutral";
 
 <script setup lang="ts">
 // Une ligne du journal de bord : ce qu'on a obtenu à gauche, ce qu'on a joué au
-// milieu, le score à droite. Le tournoi et la simple partie y mettent leur
+// milieu, le score à droite. Le tournoi et le match libre y mettent leur
 // contenu.
 //
 // `interactive` : la page enveloppe la carte d'un lien ; un chevron le montre.

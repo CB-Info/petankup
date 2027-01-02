@@ -2,7 +2,7 @@
 import { describeScoreEntry, findWinningSide } from "../utils/score";
 import type { ScoreSide } from "../utils/score";
 
-// Saisie d'un score, partagée par le match de tournoi et la simple partie : les
+// Saisie d'un score, partagée par le match de tournoi et le match libre : les
 // deux équipes l'une sous l'autre, puis ce qu'il manque pour finir. Le bouton de
 // validation appartient à l'écran.
 const props = defineProps<{

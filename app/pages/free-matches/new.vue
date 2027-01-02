@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// Noter une simple partie (match libre) : format, joueurs des deux équipes, score
-// final, options (date, visibilité). Objectif produit : noter une partie en
+// Noter un match libre : format, joueurs des deux équipes, score
+// final, options (date, visibilité). Objectif produit : noter un match en
 // moins de 30 secondes — défauts pré-remplis (doublette, aujourd'hui,
 // privé), le créateur déjà dans son équipe, le score en gros chiffres.
 //
@@ -55,7 +55,7 @@ const { showError } = useErrorToast();
 const { set: setHeader } = useAppHeader();
 setHeader({
   mode: "interne",
-  title: "Simple partie",
+  title: "Match libre",
   back: { label: "Accueil", to: "/" },
 });
 
@@ -110,7 +110,7 @@ async function retrySetup() {
 
 // --- État du formulaire ---
 
-// Celui qui note la partie joue toujours dans le camp A, « Mon équipe ».
+// Celui qui note le match joue toujours dans le camp A, « Mon équipe ».
 const CREATOR_SIDE: FreeMatchSide = "A";
 const SIDES: readonly FreeMatchSide[] = ["A", "B"];
 const TEAM_NAME_BY_SIDE: Record<FreeMatchSide, string> = {
@@ -348,7 +348,7 @@ async function onSubmit() {
   }
 }
 
-useHead({ title: "Simple partie — Pétankup" });
+useHead({ title: "Match libre — Pétankup" });
 </script>
 
 <template>
@@ -358,7 +358,7 @@ useHead({ title: "Simple partie — Pétankup" });
       class="flex flex-col items-center gap-3 py-16 text-center"
     >
       <h2 class="text-[22px] tracking-[-0.03em] font-bold text-(--pk-ink)">
-        Impossible de préparer la partie
+        Impossible de préparer le match
       </h2>
       <p class="text-sm text-(--pk-subtle)">
         Vérifiez votre connexion et réessayez.
@@ -521,7 +521,7 @@ useHead({ title: "Simple partie — Pétankup" });
           :loading="isSubmitting"
           @click="submitForm"
         >
-          Enregistrer la partie
+          Enregistrer le match
         </UButton>
       </div>
     </UForm>
