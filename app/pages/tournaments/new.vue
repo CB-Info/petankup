@@ -1,25 +1,14 @@
 <script setup lang="ts">
-// Créer un tournoi, une question à la fois : chaque réponse se replie en une
-// ligne modifiable, et la question suivante apparaît dessous. Les équipes
-// s'ajoutent ensuite, sur la page du tournoi.
+// Créer un tournoi, une question par écran. Les équipes s'ajoutent ensuite, sur
+// la page du tournoi.
 //
 // Pattern d'erreurs : les actions du store throw ; on attrape ici et on
 // affiche un toast via useErrorToast (voir composables/useErrorToast).
-//
-// Header (mode interne) déclaré via useAppHeader, rendu une fois par le layout.
 import type { FormInputEvents } from "@nuxt/ui";
 import type { TournamentFormat, TournamentVisibility } from "../../types";
 
 const tournamentStore = useTournamentStore();
 const { showError } = useErrorToast();
-
-// Config header : statique, posée une fois au montage (aucune donnée réactive).
-const { set: setHeader } = useAppHeader();
-setHeader({
-  mode: "interne",
-  title: "Nouveau tournoi",
-  back: { label: "Accueil", to: "/" },
-});
 
 // Rien n'est coché d'avance : une réponse reste null tant qu'elle n'est pas
 // donnée.
@@ -43,14 +32,39 @@ const nameSchema = tournamentSchema.pick({ name: true });
 const locationSchema = tournamentSchema.pick({ location: true });
 const descriptionSchema = tournamentSchema.pick({ description: true });
 
-// Pas de contrôle en quittant le champ : le message d'erreur décalerait l'écran
-// sous le doigt qui touche une autre ligne, et le geste serait perdu.
+// Pas de contrôle en quittant le champ : le message d'erreur décalerait le bouton
+// sous le doigt qui le touche, et le geste serait perdu.
 const VALIDATE_ON: FormInputEvents[] = ["input"];
 
-const { displayOf, markAnswered, edit } = useStepByStep({
+type TournamentStep =
+  | "name"
+  | "date"
+  | "format"
+  | "visibility"
+  | "location"
+  | "description";
+
+function answerIsValid(step: TournamentStep): boolean {
+  switch (step) {
+    case "name":
+      return nameSchema.safeParse(answers).success;
+    case "date":
+      return answers.date !== null;
+    case "format":
+      return answers.format !== null;
+    case "visibility":
+      return answers.visibility !== null;
+    case "location":
+    case "description":
+      return true;
+  }
+}
+
+const { currentStep, goToNext } = useStepByStep<TournamentStep>({
+  title: "Nouveau tournoi",
   steps: ["name", "date", "format", "visibility", "location", "description"],
-  answerIsStillValid: (step) =>
-    step !== "name" || nameSchema.safeParse(answers).success,
+  firstStep: "name",
+  answerIsValid,
 });
 
 const formatOptions = useTournamentFormatOptions();
@@ -72,45 +86,24 @@ const visibilityOptions: Array<{
   },
 ];
 
-const SHORT_VISIBILITY_LABELS: Record<TournamentVisibility, string> = {
-  private: "Mes invités",
-  public: "Tout le monde",
-};
-
-const today = toLocalIsoDate(new Date());
-
-const chosenDayLabel = computed(() =>
-  answers.date === null ? "" : formatChosenDay(answers.date, today),
-);
-const chosenFormatLabel = computed(
-  () =>
-    formatOptions.find((option) => option.value === answers.format)?.label ??
-    "",
-);
-const chosenVisibilityLabel = computed(() =>
-  answers.visibility === null
-    ? ""
-    : SHORT_VISIBILITY_LABELS[answers.visibility],
-);
-
 function chooseDate(date: string) {
   answers.date = date;
-  markAnswered("date");
+  void goToNext();
 }
 
 function chooseFormat(format: TournamentFormat) {
   answers.format = format;
-  markAnswered("format");
+  void goToNext();
 }
 
 function chooseVisibility(visibility: TournamentVisibility) {
   answers.visibility = visibility;
-  markAnswered("visibility");
+  void goToNext();
 }
 
 function skipLocation() {
   answers.location = "";
-  markAnswered("location");
+  void goToNext();
 }
 
 const isSubmitting = ref(false);
@@ -142,21 +135,18 @@ useHead({ title: "Nouveau tournoi — Pétankup" });
 </script>
 
 <template>
-  <div class="space-y-2.5">
+  <div>
     <EtapeParcours
-      :display="displayOf('name')"
+      :is-open="currentStep === 'name'"
       question="Comment s’appelle votre tournoi&nbsp;?"
-      label="Nom"
-      :answer="answers.name"
       asks-for-text
-      @edit="edit('name')"
     >
       <UForm
         :schema="nameSchema"
         :state="answers"
         :validate-on="VALIDATE_ON"
         class="space-y-4.5"
-        @submit="markAnswered('name')"
+        @submit="goToNext"
       >
         <UFormField name="name">
           <UInput
@@ -176,11 +166,8 @@ useHead({ title: "Nouveau tournoi — Pétankup" });
     </EtapeParcours>
 
     <EtapeParcours
-      :display="displayOf('date')"
+      :is-open="currentStep === 'date'"
       question="C’est pour quel jour&nbsp;?"
-      label="Jour"
-      :answer="chosenDayLabel"
-      @edit="edit('date')"
     >
       <ChoixJour
         :chosen-day="answers.date"
@@ -190,11 +177,8 @@ useHead({ title: "Nouveau tournoi — Pétankup" });
     </EtapeParcours>
 
     <EtapeParcours
-      :display="displayOf('format')"
-      question="Comment voulez-vous jouer&nbsp;?"
-      label="Format"
-      :answer="chosenFormatLabel"
-      @edit="edit('format')"
+      :is-open="currentStep === 'format'"
+      question="Comment voulez-&#8288;vous jouer&nbsp;?"
     >
       <ReponsesAuChoix
         :answers="formatOptions"
@@ -204,11 +188,8 @@ useHead({ title: "Nouveau tournoi — Pétankup" });
     </EtapeParcours>
 
     <EtapeParcours
-      :display="displayOf('visibility')"
+      :is-open="currentStep === 'visibility'"
       question="Qui peut le voir&nbsp;?"
-      label="Visible par"
-      :answer="chosenVisibilityLabel"
-      @edit="edit('visibility')"
     >
       <ReponsesAuChoix
         :answers="visibilityOptions"
@@ -218,18 +199,15 @@ useHead({ title: "Nouveau tournoi — Pétankup" });
     </EtapeParcours>
 
     <EtapeParcours
-      :display="displayOf('location')"
+      :is-open="currentStep === 'location'"
       question="Où jouez-vous&nbsp;?"
-      label="Lieu"
-      :answer="trimmedOrUndefined(answers.location) ?? 'Non précisé'"
       asks-for-text
-      @edit="edit('location')"
     >
       <UForm
         :schema="locationSchema"
         :state="answers"
         :validate-on="VALIDATE_ON"
-        @submit="markAnswered('location')"
+        @submit="goToNext"
       >
         <UFormField name="location">
           <UInput
@@ -260,12 +238,9 @@ useHead({ title: "Nouveau tournoi — Pétankup" });
     <!-- Dernière question : créer sans rien écrire revient à passer, un second
          bouton ferait la même chose. -->
     <EtapeParcours
-      :display="displayOf('description')"
+      :is-open="currentStep === 'description'"
       question="Des choses à préciser&nbsp;?"
-      label="Notes"
-      :answer="answers.description"
       asks-for-text
-      @edit="edit('description')"
     >
       <UForm
         :schema="descriptionSchema"

@@ -1,7 +1,15 @@
 <script lang="ts">
+import type { StepProgress } from "../utils/step-by-step";
+
 // Types publics du composant, importables par les écrans via
 // `import type { HeaderOnglet } from './AppHeader.vue'`.
 export type HeaderMode = "interne" | "accueil";
+
+// Le bouton de retour mène à une page, ou exécute une action (revenir à la
+// question précédente).
+export type HeaderBack =
+  | { label: string; to: string; onSelect?: never }
+  | { label: string; onSelect: () => void; to?: never };
 
 export type HeaderOnglet = {
   id: string;
@@ -25,7 +33,9 @@ const props = withDefaults(
     /** Courte ligne au-dessus du titre. */
     kicker?: string;
     subtitle?: string;
-    back?: { label: string; to: string };
+    back?: HeaderBack;
+    /** Avancement d'un parcours, montré à la place du titre. */
+    progress?: StepProgress;
     closable?: boolean;
     tabs?: HeaderOnglet[];
     activeTab?: string;
@@ -40,6 +50,7 @@ const props = withDefaults(
     kicker: undefined,
     subtitle: undefined,
     back: undefined,
+    progress: undefined,
     closable: false,
     tabs: undefined,
     activeTab: undefined,
@@ -106,15 +117,43 @@ const ROUND_BUTTON_CLASS =
     <template v-else>
       <div v-if="topRowVisible" class="relative z-10 flex items-center gap-2.5">
         <NuxtLink
-          v-if="back"
+          v-if="back?.to"
           :to="back.to"
           :aria-label="`Retour : ${back.label}`"
           :class="ROUND_BUTTON_CLASS"
         >
           <UIcon name="i-lucide-chevron-left" class="size-6" />
         </NuxtLink>
+        <button
+          v-else-if="back?.onSelect"
+          type="button"
+          :aria-label="`Retour : ${back.label}`"
+          :class="ROUND_BUTTON_CLASS"
+          @click="back.onSelect"
+        >
+          <UIcon name="i-lucide-chevron-left" class="size-6" />
+        </button>
+        <template v-if="titleIsBesideBack && progress">
+          <h1 class="sr-only">{{ title }}</h1>
+          <div
+            role="img"
+            :aria-label="`Question ${progress.current} sur ${progress.total}`"
+            class="flex flex-1 gap-1.5 pe-12"
+          >
+            <span
+              v-for="stepNumber in progress.total"
+              :key="stepNumber"
+              class="h-1.5 flex-1 rounded-full"
+              :class="
+                stepNumber <= progress.current
+                  ? 'bg-(--pk-ink)'
+                  : 'bg-(--pk-track)'
+              "
+            />
+          </div>
+        </template>
         <h1
-          v-if="titleIsBesideBack"
+          v-else-if="titleIsBesideBack"
           class="min-w-0 ps-1 text-[29px] leading-[1.05] font-bold tracking-[-0.03em] text-(--pk-ink) wrap-anywhere"
         >
           {{ title }}

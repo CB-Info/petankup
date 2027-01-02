@@ -1,7 +1,9 @@
 import type {
+  HeaderBack,
   HeaderMode,
   HeaderOnglet,
 } from "~/components/AppHeader.vue";
+import type { StepProgress } from "~/utils/step-by-step";
 
 // Une seule source de header : AppHeader est monté une fois dans le layout, et
 // chaque page DÉCLARE sa config via ce composable (adossé à `useState`, pas une
@@ -32,7 +34,8 @@ export interface AppHeaderState {
   title?: string;
   kicker?: string;
   subtitle?: string;
-  back?: { label: string; to: string };
+  back?: HeaderBack;
+  progress?: StepProgress;
   closable?: boolean;
   tabs?: HeaderOnglet[];
   activeTab?: string;

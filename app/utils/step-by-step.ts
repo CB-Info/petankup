@@ -1,42 +1,45 @@
-// Parcours « une question à la fois » (créer un tournoi, noter un match libre).
+// Parcours « une question par écran » (créer un tournoi, noter un match libre).
 //
-// Une seule question est ouverte. Les réponses déjà données restent au-dessus,
-// repliées, et se touchent pour être modifiées. On avance jusqu'à la première
-// question sans réponse ; modifier une réponse l'ouvre à sa place, puis on
-// revient là où on en était.
+// Les questions se suivent dans l'ordre de `steps`. Une question annexe
+// (`sideSteps`) est déjà répondue d'avance : on l'ouvre depuis une question
+// principale, où l'on revient ensuite.
 
-export type StepDisplay = 'open' | 'answered' | 'upcoming'
-
-export type StepByStepState<Step extends string> = {
+export type StepByStepPath<Step extends string> = {
   steps: readonly Step[]
-  answeredSteps: ReadonlySet<Step>
-  // La réponse en cours de modification, s'il y en a une.
-  editedStep: Step | null
+  // Question annexe → question principale d'où elle s'ouvre.
+  sideSteps?: Partial<Record<Step, Step>>
 }
 
-function firstUnansweredStepOf<Step extends string>(
-  state: StepByStepState<Step>,
-): Step | null {
-  return state.steps.find(step => !state.answeredSteps.has(step)) ?? null
+export type StepProgress = { current: number, total: number }
+
+// La question à montrer quand `requestedStep` est demandée. On ne saute pas une
+// question sans réponse : après un rechargement de la page, les réponses sont
+// perdues et le parcours reprend à la première qui manque.
+export function reachableStepOf<Step extends string>(
+  requestedStep: Step,
+  path: StepByStepPath<Step>,
+  answerIsValid: (step: Step) => boolean,
+): Step {
+  const mainStep = path.sideSteps?.[requestedStep] ?? requestedStep
+  const stepsBefore = path.steps.slice(0, path.steps.indexOf(mainStep))
+  const missingStep = stepsBefore.find(step => !answerIsValid(step))
+  return missingStep ?? requestedStep
 }
 
-// null : toutes les questions ont leur réponse.
-export function openStepOf<Step extends string>(
-  state: StepByStepState<Step>,
-): Step | null {
-  return state.editedStep ?? firstUnansweredStepOf(state)
-}
-
-// Une question qui suit la première sans réponse reste cachée, même si sa
-// réponse est remplie d'avance (le jour d'un match libre).
-export function stepDisplayOf<Step extends string>(
+// null après la dernière question.
+export function nextStepOf<Step extends string>(
   step: Step,
-  state: StepByStepState<Step>,
-): StepDisplay {
-  if (step === openStepOf(state)) return 'open'
-  const firstUnansweredStep = firstUnansweredStepOf(state)
-  if (firstUnansweredStep === null) return 'answered'
-  const comesBeforeFirstUnanswered
-    = state.steps.indexOf(step) < state.steps.indexOf(firstUnansweredStep)
-  return comesBeforeFirstUnanswered ? 'answered' : 'upcoming'
+  path: StepByStepPath<Step>,
+): Step | null {
+  return path.steps[path.steps.indexOf(step) + 1] ?? null
+}
+
+// null sur une question annexe, qui ne fait pas avancer le parcours.
+export function progressOf<Step extends string>(
+  step: Step,
+  path: StepByStepPath<Step>,
+): StepProgress | null {
+  const stepIndex = path.steps.indexOf(step)
+  if (stepIndex === -1) return null
+  return { current: stepIndex + 1, total: path.steps.length }
 }

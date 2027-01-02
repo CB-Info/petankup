@@ -119,7 +119,7 @@ function cancelInvitation() {
 }
 
 // Le compte que le joueur pourrait encore inviter, une fois la recherche
-// finie. Demandé avant de replier la question, où la proposition disparaîtrait.
+// finie. Demandé avant de passer à la question suivante, où la proposition disparaîtrait.
 async function findAccountToInvite(): Promise<AccountMatch | null> {
   await lookupAccount()
   const canBeInvited

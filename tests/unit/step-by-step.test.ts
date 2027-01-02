@@ -1,45 +1,45 @@
 import { describe, expect, it } from 'vitest'
-import { openStepOf, stepDisplayOf } from '../../app/utils/step-by-step'
-import type { StepByStepState } from '../../app/utils/step-by-step'
+import { nextStepOf, progressOf, reachableStepOf } from '../../app/utils/step-by-step'
+import type { StepByStepPath } from '../../app/utils/step-by-step'
 
-type Step = 'format' | 'players' | 'day' | 'score'
+type Step = 'format' | 'players' | 'score' | 'day'
 
-function stateWith(
-  answeredSteps: Step[],
-  editedStep: Step | null = null,
-): StepByStepState<Step> {
-  return {
-    steps: ['format', 'players', 'day', 'score'],
-    answeredSteps: new Set(answeredSteps),
-    editedStep,
-  }
+const path: StepByStepPath<Step> = {
+  steps: ['format', 'players', 'score'],
+  sideSteps: { day: 'score' },
 }
 
-function displaysOf(state: StepByStepState<Step>) {
-  return state.steps.map(step => stepDisplayOf(step, state))
+function answered(...steps: Step[]) {
+  return (step: Step) => steps.includes(step)
 }
 
-describe('step by step', () => {
-  it('opens the first question and hides the others, even a prefilled one', () => {
-    const state = stateWith(['day'])
-    expect(openStepOf(state)).toBe('format')
-    expect(displaysOf(state)).toEqual(['open', 'upcoming', 'upcoming', 'upcoming'])
+describe('reachableStepOf', () => {
+  it('opens the requested question once the ones before it are answered', () => {
+    expect(reachableStepOf('format', path, answered())).toBe('format')
+    expect(reachableStepOf('score', path, answered('format', 'players'))).toBe('score')
   })
 
-  it('shows a prefilled answer once the questions before it are answered', () => {
-    const state = stateWith(['format', 'players', 'day'])
-    expect(displaysOf(state)).toEqual(['answered', 'answered', 'answered', 'open'])
+  it('falls back to the first unanswered question', () => {
+    expect(reachableStepOf('score', path, answered())).toBe('format')
+    expect(reachableStepOf('score', path, answered('format'))).toBe('players')
   })
 
-  it('opens an edited answer in place and folds the question in progress', () => {
-    const state = stateWith(['format', 'players', 'day'], 'format')
-    expect(openStepOf(state)).toBe('format')
-    expect(displaysOf(state)).toEqual(['open', 'answered', 'answered', 'upcoming'])
+  it('opens a side question only from a reachable main question', () => {
+    expect(reachableStepOf('day', path, answered('format', 'players'))).toBe('day')
+    expect(reachableStepOf('day', path, answered('format'))).toBe('players')
   })
+})
 
-  it('has no open question once everything is answered', () => {
-    const state = stateWith(['format', 'players', 'day', 'score'])
-    expect(openStepOf(state)).toBeNull()
-    expect(displaysOf(state)).toEqual(['answered', 'answered', 'answered', 'answered'])
+describe('nextStepOf', () => {
+  it('follows the order, and ends after the last question', () => {
+    expect(nextStepOf('format', path)).toBe('players')
+    expect(nextStepOf('score', path)).toBeNull()
+  })
+})
+
+describe('progressOf', () => {
+  it('counts the main questions only', () => {
+    expect(progressOf('players', path)).toEqual({ current: 2, total: 3 })
+    expect(progressOf('day', path)).toBeNull()
   })
 })
