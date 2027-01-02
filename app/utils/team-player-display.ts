@@ -43,6 +43,11 @@ const frenchListFormatter = new Intl.ListFormat('fr-FR', {
   type: 'conjunction',
 })
 
+// Les joueurs d'une équipe (« Lucien et Jeanne »).
+export function formatPlayerNames(playerNames: string[]): string {
+  return frenchListFormatter.format(playerNames)
+}
+
 // Ligne « avec … » du journal de bord. null si aucun coéquipier
 // (tête-à-tête) — l'appelant ne rend alors rien, ni libellé vide ni
 // séparateur orphelin. Pure, idempotente.

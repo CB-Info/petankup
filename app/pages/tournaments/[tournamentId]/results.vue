@@ -4,14 +4,14 @@
 //
 // Écran « célébration » : fond de nuit plein écran (--pk-night), le seul
 // écran noir de l'application. Layout désactivé ; pas d'AppHeader, fait pour le
-// fond clair — simple lien retour.
-import type { Ranking, Team } from "../../../types";
+// fond clair.
+import nightPodiumImage from "~/assets/illustrations/podium-nuit.webp";
 
 definePageMeta({ layout: false });
 
 const route = useRoute();
 const tournamentStore = useTournamentStore();
-const { currentTournament, teams, matches, ranking } =
+const { currentTournament, teams, ranking } =
   storeToRefs(tournamentStore);
 const { showError } = useErrorToast();
 
@@ -65,50 +65,31 @@ const tournamentIsCompleted = computed(
   () => currentTournament.value?.status === "completed",
 );
 
-const completedMatchCount = computed(
-  () => matches.value.filter((match) => match.status === "completed").length,
+const profileStore = useProfileStore();
+const { profileById } = storeToRefs(profileStore);
+
+// Écrit les pseudos actuels, pas ceux enregistrés à la création de l'équipe.
+watch(
+  teams,
+  (currentTeams) => {
+    const playerUserIds = currentTeams
+      .flatMap((team) => team.players)
+      .map((player) => player.userId)
+      .filter((userId) => userId !== null);
+    void profileStore.loadProfilesByIds(playerUserIds);
+  },
+  { immediate: true },
 );
 
-// Le podium n'a de sens que sur le tournoi terminé : on borne à
-// 3 max mais on s'adapte si le tournoi n'a que 1 ou 2 équipes.
-type PodiumEntry = { rank: number; team: Team; ranking: Ranking };
-
-const podiumEntries = computed<PodiumEntry[]>(() => {
-  const teamById = new Map(teams.value.map((team) => [team.id, team]));
-  const topThreeRankings = ranking.value.slice(0, 3);
-  const entries: PodiumEntry[] = [];
-  for (const rankingEntry of topThreeRankings) {
-    const team = teamById.get(rankingEntry.teamId);
-    if (team) {
-      entries.push({ rank: rankingEntry.rank, team, ranking: rankingEntry });
-    }
-  }
-  return entries;
-});
-
-// Disposition podium classique : 2e à gauche, 1er au centre,
-// 3e à droite — on construit donc une liste ordonnée pour
-// l'affichage (≠ ordre du classement).
-const podiumDisplayOrder = computed<PodiumEntry[]>(() => {
-  const ordered: PodiumEntry[] = [];
-  const second = podiumEntries.value.find((entry) => entry.rank === 2);
-  const first = podiumEntries.value.find((entry) => entry.rank === 1);
-  const third = podiumEntries.value.find((entry) => entry.rank === 3);
-  if (second) ordered.push(second);
-  if (first) ordered.push(first);
-  if (third) ordered.push(third);
-  return ordered;
-});
-
-// ── Re-sélections de PRÉSENTATION depuis les computeds existants : le
-// champion en hero, les 2e/3e en cartes. Aucun recalcul de classement.
-
-const championEntry = computed(
-  () => podiumEntries.value.find((entry) => entry.rank === 1) ?? null,
-);
-
-const runnersUp = computed(() =>
-  podiumDisplayOrder.value.filter((entry) => entry.rank !== 1),
+const podium = computed(() =>
+  currentTournament.value === null
+    ? null
+    : buildPodiumContent({
+        tournament: currentTournament.value,
+        teams: teams.value,
+        ranking: ranking.value,
+        profileById: profileById.value,
+      }),
 );
 
 // Le podium se dévoile quand il s'affiche, y compris quand le tournoi se termine
@@ -118,7 +99,7 @@ const podiumIsVisible = computed(
     !isLoadingDetail.value &&
     currentTournament.value?.id === tournamentId.value &&
     tournamentIsCompleted.value &&
-    championEntry.value !== null,
+    podium.value !== null,
 );
 
 const {
@@ -130,38 +111,15 @@ const {
   revealWithRank,
 } = usePodiumReveal(
   () => podiumIsVisible.value,
-  () => podiumEntries.value.length,
+  () => 1 + (podium.value?.runnersUp.length ?? 0),
+);
+
+// Un long nom se resserre pour tenir en deux ou trois lignes.
+const championsNameIsLong = computed(
+  () => (podium.value?.champions.teamName.length ?? 0) > 20,
 );
 
 const shareModalOpen = ref(false);
-
-// L'image reste chez ceux qui la reçoivent : on y écrit les pseudos actuels, pas
-// ceux enregistrés à la création de l'équipe.
-const profileStore = useProfileStore();
-const { profileById } = storeToRefs(profileStore);
-
-watch(
-  podiumEntries,
-  (entries) => {
-    const playerUserIds = entries
-      .flatMap((entry) => entry.team.players)
-      .map((player) => player.userId)
-      .filter((userId) => userId !== null);
-    void profileStore.loadProfilesByIds(playerUserIds);
-  },
-  { immediate: true },
-);
-
-const podiumImageContent = computed(() =>
-  currentTournament.value === null
-    ? null
-    : buildPodiumImageContent({
-        tournament: currentTournament.value,
-        podium: podiumEntries.value,
-        teamCount: teams.value.length,
-        profileById: profileById.value,
-      }),
-);
 
 const publicLink = computed(() =>
   currentTournament.value?.visibility === "public"
@@ -169,43 +127,8 @@ const publicLink = computed(() =>
     : null,
 );
 
-// Nombre de manches jouées (footer) : manches distinctes des matchs déjà
-// chargés — calcul d'affichage, pas une règle métier.
-const roundCount = computed(
-  () => new Set(matches.value.map((match) => match.roundNumber)).size,
-);
-
-// Diff signé pour l'affichage : "+12", "-4", "0" (le signe moins vient
-// du nombre lui-même).
-function signedDiff(pointDifference: number): string {
-  return pointDifference > 0 ? `+${pointDifference}` : `${pointDifference}`;
-}
-
-const championDiffLabel = computed(() => {
-  if (!championEntry.value) return "";
-  return signedDiff(championEntry.value.ranking.pointDifference);
-});
-
-// Couleur matière du numéro de rang des cartes : argent pour #2, bronze
-// pour #3 — stops 34 % des dégradés silver/bronze de BouleAvatar (hex
-// locaux assumés, comme les TONE_GRADIENTS).
-const RUNNER_UP_RANK_COLOR_CLASS: Record<number, string> = {
-  2: "text-[#D2CEC4]",
-  3: "text-[#C78A5C]",
-};
-
-// Libellés pluriels des badges du champion (affichage).
-const championWinsLabel = computed(() => {
-  if (!championEntry.value) return "";
-  const wins = championEntry.value.ranking.wins;
-  return `${wins} ${wins > 1 ? "victoires" : "victoire"}`;
-});
-
-const championLossesLabel = computed(() => {
-  if (!championEntry.value) return "";
-  const losses = championEntry.value.ranking.losses;
-  return `${losses} ${losses > 1 ? "défaites" : "défaite"}`;
-});
+const ROUND_BUTTON_CLASS =
+  "flex size-12 shrink-0 items-center justify-center rounded-full bg-white/12 text-(--pk-on-night)";
 
 useHead(() => ({
   title: currentTournament.value
@@ -218,7 +141,7 @@ useHead(() => ({
   <div
     class="min-h-screen bg-(--pk-night) text-(--pk-on-night)"
   >
-    <div class="mx-auto max-w-2xl px-4.5 pt-[env(safe-area-inset-top)] pb-10">
+    <div class="mx-auto max-w-md px-4 pt-[calc(env(safe-area-inset-top)+0.75rem)] pb-[calc(env(safe-area-inset-bottom)+1rem)]">
       <p
         v-if="isLoadingDetail"
         class="py-16 text-center text-sm text-(--pk-on-night-subtle)"
@@ -284,157 +207,120 @@ useHead(() => ({
       </div>
 
       <div v-else>
-        <NuxtLink
-          :to="`/tournaments/${tournamentId}?tab=classement`"
-          class="inline-flex items-center gap-1.75 pt-4 text-sm font-bold text-(--pk-on-night-subtle)"
-        >
-          <UIcon name="i-lucide-arrow-left" class="size-4.5" />
-          Retour
-        </NuxtLink>
-
-        <!-- Bloc champion -->
-        <div
-          v-if="championEntry"
-          class="flex flex-col items-center text-center"
-        >
-          <p
-            class="mt-6 text-sm font-bold text-secondary"
+        <div class="relative z-10 flex items-center justify-between gap-3">
+          <NuxtLink
+            :to="`/tournaments/${tournamentId}?tab=classement`"
+            aria-label="Retour au tournoi"
+            :class="ROUND_BUTTON_CLASS"
           >
+            <UIcon name="i-lucide-chevron-left" class="size-6" />
+          </NuxtLink>
+          <p class="min-w-0 truncate text-base font-semibold">
             {{ currentTournament.name }}
           </p>
+          <button
+            v-if="canReplayReveal && podium"
+            type="button"
+            aria-label="Revoir l'animation"
+            :class="ROUND_BUTTON_CLASS"
+            @click="replayReveal"
+          >
+            <UIcon name="i-lucide-rotate-ccw" class="size-5.5" />
+          </button>
+          <span v-else aria-hidden="true" class="size-12 shrink-0" />
+        </div>
+
+        <template v-if="podium">
+          <!-- L'image a le même noir que la page : ses bords se fondent dedans. -->
+          <div class="relative -mx-4 -mt-5.5 overflow-hidden">
+            <img
+              v-bind="revealWithRank(1, 'animate-podium-light')"
+              :src="nightPodiumImage"
+              alt=""
+              width="1170"
+              height="1050"
+              class="block w-full sm:mask-x-from-85%"
+            >
+            <div
+              aria-hidden="true"
+              class="absolute inset-x-0 bottom-0 h-[30%] bg-linear-to-b from-transparent to-(--pk-night)"
+            />
+          </div>
+
           <div
             v-bind="revealWithRank(1, 'animate-podium-rise')"
-            class="flex w-full flex-col items-center"
+            class="relative -mt-3 text-center"
           >
             <h1
-              class="mt-1 text-[40px] font-bold tracking-[-0.03em] text-(--pk-on-night)"
+              class="leading-[0.95] font-bold tracking-[-0.03em] text-balance wrap-anywhere"
+              :class="
+                championsNameIsLong ? 'text-[36px]' : 'text-[48px]'
+              "
             >
-              Champions
+              {{ podium.champions.teamName }}
             </h1>
-
-            <div class="relative mt-4">
-              <span
-                aria-hidden="true"
-                class="pointer-events-none absolute top-1/2 left-1/2 size-75 -translate-x-1/2 -translate-y-1/2 [background:radial-gradient(circle,rgb(var(--pk-gold-rgb)/0.28),transparent_65%)]"
-              />
-              <BouleAvatar
-                v-bind="revealWithRank(1, 'animate-podium-pop')"
-                tone="gold"
-                :size="110"
-                :aria-label="`Champions : ${championEntry.team.name}`"
-              >
-                <UIcon name="i-lucide-trophy" class="size-9 text-(--pk-ink)" />
-              </BouleAvatar>
-            </div>
-
-            <h2
-              class="mt-4 max-w-full truncate text-[28px] font-bold tracking-[-0.03em] text-(--pk-on-night)"
+            <p
+              class="mt-2 text-[17px] text-balance text-(--pk-on-night-subtle) wrap-anywhere"
             >
-              {{ championEntry.team.name }}
-            </h2>
-
-            <div class="mt-3 flex flex-wrap items-center justify-center gap-2">
-              <span
-                class="rounded-full bg-[rgb(var(--pk-gold-rgb)/0.14)] px-3 py-1 text-sm font-bold text-secondary"
-              >
-                {{ championWinsLabel }}
-              </span>
-              <span
-                class="rounded-full bg-[rgb(var(--pk-gold-rgb)/0.14)] px-3 py-1 text-sm font-bold text-secondary"
-              >
-                {{ championLossesLabel }}
-              </span>
-              <span
-                class="rounded-full bg-[rgb(var(--pk-gold-rgb)/0.14)] px-3 py-1 text-sm font-bold text-secondary"
-              >
-                {{ championDiffLabel }}
-              </span>
-            </div>
+              {{ podium.champions.victorySentence }}
+            </p>
           </div>
-        </div>
 
-        <!-- Cartes 2e / 3e (0, 1 ou 2 cartes selon le nombre d'équipes) -->
-        <div v-if="runnersUp.length > 0" class="mt-7 grid grid-cols-2 gap-2.75">
-          <div
-            v-for="entry in runnersUp"
-            :key="entry.team.id"
-            v-bind="revealWithRank(entry.rank, 'animate-podium-rise')"
-            class="flex flex-col items-center gap-1.5 rounded-(--pk-r-card) bg-(--pk-night-card) p-3.5 text-center"
+          <ol
+            v-if="podium.runnersUp.length > 0"
+            :start="2"
+            class="mt-4.5 rounded-(--pk-r-panel) bg-(--pk-night-card) px-5 py-2"
           >
-            <BouleAvatar :tone="medalTone(entry.rank)" :size="48" />
-            <p
-              class="tabular-nums text-[18px] font-bold"
-              :class="RUNNER_UP_RANK_COLOR_CLASS[entry.rank]"
+            <li
+              v-for="team in podium.runnersUp"
+              :key="team.rank"
+              v-bind="revealWithRank(team.rank, 'animate-podium-rise')"
+              class="flex min-h-15.5 items-center gap-3.5 py-1.5"
             >
-              #{{ entry.rank }}
-            </p>
-            <p
-              class="w-full truncate text-sm font-bold text-(--pk-on-night)"
-            >
-              {{ entry.team.name }}
-            </p>
-            <p
-              class="text-sm text-(--pk-on-night-subtle) tabular-nums"
-            >
-              {{ entry.ranking.wins }}V · {{ entry.ranking.losses }}D ·
-              {{ signedDiff(entry.ranking.pointDifference) }}
-            </p>
-          </div>
-        </div>
+              <span
+                class="w-5.5 shrink-0 text-[22px] font-bold tracking-[-0.03em] tabular-nums"
+              >
+                {{ team.rank }}
+              </span>
+              <span class="min-w-0 flex-1 wrap-anywhere">
+                <span class="block text-lg leading-tight font-semibold">
+                  {{ team.teamName }}
+                </span>
+                <span class="block text-[14.5px] text-(--pk-on-night-subtle)">
+                  {{ team.playerNames }}
+                </span>
+              </span>
+              <span
+                class="shrink-0 text-[15px] text-(--pk-on-night-subtle) tabular-nums"
+              >
+                {{ team.winCount }}
+              </span>
+            </li>
+          </ol>
 
-        <UButton
-          color="primary"
-          block
-          icon="i-lucide-share"
-          size="xl"
-          class="mt-7"
-          @click="shareModalOpen = true"
-        >
-          Partager le podium
-        </UButton>
+          <UButton
+            color="primary"
+            block
+            icon="i-lucide-share"
+            size="xl"
+            class="mt-3"
+            @click="shareModalOpen = true"
+          >
+            Partager le podium
+          </UButton>
+        </template>
 
-        <!-- bg-transparent : le compound outline×neutral du thème pose un
-             fond blanc qui rendrait le bouton plein sur la nuit. -->
-        <UButton
-          :to="`/tournaments/${tournamentId}?tab=classement`"
-          variant="outline"
-          color="neutral"
-          block
-          size="lg"
-          class="mt-2.5 bg-transparent text-(--pk-on-night-subtle) ring-white/14 hover:bg-white/5 active:bg-white/5"
+        <NuxtLink
+          :to="`/tournaments/${tournamentId}?tab=matchs`"
+          class="flex min-h-13.5 items-center justify-center text-[16.5px] font-semibold"
         >
-          Revoir le classement complet
-        </UButton>
-
-        <UButton
-          v-if="canReplayReveal && championEntry"
-          variant="ghost"
-          color="neutral"
-          icon="i-lucide-rotate-ccw"
-          block
-          class="mt-1 text-(--pk-on-night-subtle) hover:bg-white/5 active:bg-white/5"
-          @click="replayReveal"
-        >
-          Revoir l'animation
-        </UButton>
-
-        <p
-          class="mt-4.5 text-center text-sm text-(--pk-on-night-subtle)"
-        >
-          <template v-if="currentTournament.location"
-            >{{ currentTournament.location }} ·
-          </template>
-          {{ completedMatchCount }} matchs joués
-          <!-- Les manches ne se comptent pas quand elles se jouent par poule. -->
-          <template v-if="currentTournament.format === 'round_robin'">
-            · {{ roundCount }} {{ roundCount > 1 ? "manches" : "manche" }}
-          </template>
-        </p>
+          Voir tous les matchs
+        </NuxtLink>
 
         <PodiumShareModal
-          v-if="podiumImageContent"
+          v-if="podium"
           v-model:open="shareModalOpen"
-          :content="podiumImageContent"
+          :content="podium"
           :public-link="publicLink"
         />
 
