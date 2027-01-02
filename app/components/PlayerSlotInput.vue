@@ -8,6 +8,7 @@
 // v-model:display-name) ; ce composant traduit la sélection/création en ces
 // deux émissions.
 import type { PlayerOption } from '../utils/team-player-options'
+import { resolveTypedPlayer } from '../utils/typed-player-name'
 
 const props = defineProps<{
   userId: string | null
@@ -88,11 +89,38 @@ function onSelect(item: Item | undefined) {
 function onCreate(rawName: string) {
   emit('update:userId', null)
   emit('update:displayName', rawName)
+  typedName.value = ''
+  isMenuOpen.value = false
+}
+
+const isMenuOpen = ref(false)
+const typedName = ref('')
+
+// Refermer la liste en touchant ailleurs garde le nom tapé : le perdre en
+// silence laissait l'équipe sans joueur. Après un choix dans la liste, le champ
+// de recherche est déjà vide, donc rien n'est réécrit.
+function keepTypedName() {
+  const typedPlayer = resolveTypedPlayer(typedName.value, props.options)
+  typedName.value = ''
+  if (typedPlayer === null) return
+  emit('update:userId', typedPlayer.userId)
+  emit('update:displayName', typedPlayer.displayName)
+}
+
+function onMenuOpenChange(menuIsOpen: boolean) {
+  if (!menuIsOpen) keepTypedName()
+}
+
+// Échap abandonne la saisie.
+function discardTypedName() {
+  typedName.value = ''
 }
 </script>
 
 <template>
   <USelectMenu
+    v-model:open="isMenuOpen"
+    v-model:search-term="typedName"
     :model-value="selectedItem"
     :items="items"
     by="value"
@@ -100,6 +128,8 @@ function onCreate(rawName: string) {
     :placeholder="placeholder"
     :create-item="true"
     :search-input="{ placeholder: 'Rechercher ou saisir un nom…' }"
+    :content="{ onEscapeKeyDown: discardTypedName }"
+    @update:open="onMenuOpenChange"
     @update:model-value="onSelect"
     @create="onCreate"
   >
