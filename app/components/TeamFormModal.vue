@@ -160,6 +160,16 @@ function buildSubmissionPayload() {
 
 const trimmedFormState = computed(() => buildSubmissionPayload())
 
+// Les erreurs apparaissent à la validation du formulaire, puis s'effacent dès
+// que la saisie les corrige. Valider à la fermeture de la liste des joueurs
+// lirait l'état d'avant le choix et réclamerait un joueur déjà saisi.
+const teamForm = useTemplateRef('teamForm')
+
+watch(trimmedFormState, () => {
+  const form = teamForm.value
+  if (form && form.getErrors().length > 0) void form.validate({ silent: true })
+}, { flush: 'post' })
+
 const isSubmitting = ref(false)
 
 async function onSubmit() {
@@ -206,14 +216,18 @@ function close() {
 </script>
 
 <template>
+  <!-- dismissible : toucher à côté ne ferme pas, la saisie serait perdue. -->
   <UModal
     v-model:open="openModel"
     :title="modalTitle"
+    :dismissible="false"
   >
     <template #body>
       <UForm
+        ref="teamForm"
         :schema="teamSchema"
         :state="trimmedFormState"
+        :validate-on="[]"
         class="space-y-4"
         @submit="onSubmit"
       >
