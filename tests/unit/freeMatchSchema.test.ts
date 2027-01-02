@@ -82,7 +82,7 @@ describe('buildFreeMatchSchema — sides', () => {
         { userId: null, displayName: '   ' },
       ],
     })
-    expect(errorsByPath(form)).toEqual({ sideB: 'Renseignez tous les joueurs du camp B.' })
+    expect(errorsByPath(form)).toEqual({ sideB: 'Écrivez le nom de tous les joueurs.' })
   })
 
   it('rejects a name longer than 50 characters', () => {
@@ -104,7 +104,7 @@ describe('buildFreeMatchSchema — sides', () => {
         { userId: null, displayName: 'C' },
       ],
     })
-    expect(errorsByPath(form).sideA).toBe('Chaque camp compte de 1 à 3 joueurs.')
+    expect(errorsByPath(form).sideA).toBe('Chaque équipe compte de 1 à 3 joueurs.')
   })
 
   it('rejects unbalanced sides (defensive: the UI always builds them balanced)', () => {
@@ -112,7 +112,7 @@ describe('buildFreeMatchSchema — sides', () => {
       sideB: [{ userId: null, displayName: 'Bob' }],
     })
     expect(errorsByPath(form)).toEqual({
-      sideB: 'Les deux camps doivent avoir le même nombre de joueurs.',
+      sideB: 'Les deux équipes doivent avoir le même nombre de joueurs.',
     })
   })
 

@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import type { UserFreeMatchStats, UserStats } from '../../app/types'
-import { combineUserStats, statsForSource } from '../../app/utils/user-stats'
+import {
+  combineUserStats,
+  computeWinRate,
+  describePlayedMatches,
+  describeTournaments,
+  statsForSource,
+} from '../../app/utils/user-stats'
 
 const TOURNAMENT_STATS: UserStats = {
   matchesPlayed: 4,
@@ -70,5 +76,27 @@ describe('statsForSource', () => {
       pointsConceded: 0,
     })
     expect(statsForSource('combined', null, null).matchesPlayed).toBe(0)
+  })
+})
+
+describe('phrases du profil', () => {
+  it('arrondit la part de victoires, et vaut 0 sans match', () => {
+    expect(computeWinRate({ wins: 2, matchesPlayed: 3 })).toBe(67)
+    expect(computeWinRate({ wins: 0, matchesPlayed: 0 })).toBe(0)
+  })
+
+  it('accorde les matchs joués', () => {
+    expect(describePlayedMatches({ wins: 3, matchesPlayed: 4 })).toBe(
+      'sur 4 matchs joués, soit 75\u00A0%',
+    )
+    expect(describePlayedMatches({ wins: 1, matchesPlayed: 1 })).toBe(
+      'sur 1 match joué, soit 100\u00A0%',
+    )
+    expect(describePlayedMatches({ wins: 0, matchesPlayed: 0 })).toBe('Aucun match joué')
+  })
+
+  it('accorde les tournois et les podiums', () => {
+    expect(describeTournaments({ tournamentsPlayed: 3, podiums: 1 })).toBe('3 joués, 1 podium')
+    expect(describeTournaments({ tournamentsPlayed: 1, podiums: 2 })).toBe('1 joué, 2 podiums')
   })
 })

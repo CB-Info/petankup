@@ -8,7 +8,7 @@ import type { ScoreValidationResult } from '../types'
 // jamais la première ligne — aucun message technique DB ne doit être
 // atteignable depuis une saisie. Toute autre expression de la règle côté
 // app est interdite : schémas, stores et composants APPELLENT ces
-// fonctions, ils ne les dupliquent pas (même principe que medalTone).
+// fonctions, ils ne les dupliquent pas.
 
 // Un match se joue en 13 points : score cible du vainqueur (une égalité
 // stricte, pas un plafond arbitraire).

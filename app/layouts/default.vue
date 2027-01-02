@@ -121,7 +121,7 @@ function handleTabChange(tabId: string) {
             >
               <button
                 type="button"
-                aria-label="Actions du tournoi"
+                aria-label="Autres actions"
                 class="inline-flex size-12 items-center justify-center rounded-full bg-(--pk-card) text-(--pk-ink)"
               >
                 <UIcon name="i-lucide-ellipsis" class="size-6" />

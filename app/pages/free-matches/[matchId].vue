@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// Page de détail d'un match libre (H2.b) : score final (vainqueur
-// surligné), les deux camps et leurs joueurs — pseudo live si le profil est
+// Page d'une simple partie (match libre) : un bloc par équipe, avec ses joueurs
+// et son score, celui des vainqueurs en orange — pseudo live si le profil est
 // visible, sinon snapshot ; joueurs à compte en lien vers leur profil —,
 // date et visibilité dans le header ; suppression par le créateur seul.
 //
@@ -11,7 +11,7 @@
 // convergence sans identité via identityUnavailable.
 //
 // Header (mode interne) déclaré via useAppHeader, rendu une fois par le layout.
-import type { CarteEquipePlayer } from "../../components/CarteEquipe.vue";
+import matchImage from "~/assets/illustrations/partie.webp";
 import type { HeaderAction } from "../../composables/useAppHeader";
 import type { FreeMatch, FreeMatchSide, FreeMatchVisibility } from "../../types";
 import {
@@ -36,6 +36,7 @@ const { showError } = useErrorToast();
 const { announceWriteRefusal } = useWriteRefusedFeedback();
 const { announceInvitationRefusal } = useInvitationFeedback();
 const toast = useToast();
+const NuxtLink = resolveComponent("NuxtLink");
 
 const matchId = computed(() => route.params.matchId as string);
 
@@ -153,36 +154,62 @@ const VISIBILITY_LABELS: Record<FreeMatchVisibility, string> = {
   public: "Public",
 };
 
-const winnerSide = computed(() =>
-  freeMatch.value
-    ? winnerSideOf(freeMatch.value.scoreA, freeMatch.value.scoreB)
-    : null,
-);
-
 const formatLabel = computed(() => {
   const format = freeMatch.value ? freeMatchFormatOf(freeMatch.value.players) : null;
-  return format === null ? "Match libre" : FREE_MATCH_FORMAT_LABELS[format];
+  return format === null ? "Simple partie" : FREE_MATCH_FORMAT_LABELS[format];
 });
 
-const headerSubtitle = computed(() =>
-  freeMatch.value
-    ? `${formatDate(freeMatch.value.playedOn)} · ${VISIBILITY_LABELS[freeMatch.value.visibility]}`
-    : "",
+const details = computed(() =>
+  freeMatch.value === null
+    ? []
+    : [
+        { label: "Jour", value: formatDate(freeMatch.value.playedOn) },
+        { label: "Format", value: formatLabel.value },
+        {
+          label: "Visibilité",
+          value: VISIBILITY_LABELS[freeMatch.value.visibility],
+        },
+      ],
 );
 
-// Joueurs d'un camp pour CarteEquipe : nom résolu ici (pseudo live si le
-// profil est hydraté, sinon snapshot), userId pour le lien profil.
-function cardPlayersOf(side: FreeMatchSide): CarteEquipePlayer[] {
-  const players = freeMatch.value?.players ?? [];
-  return playersOnSide(players, side).map((player) => ({
+type TeamPlayerLine = {
+  id: string;
+  displayName: string;
+  userId: string | null;
+  isPending: boolean;
+};
+
+type TeamBlock = {
+  side: FreeMatchSide;
+  score: number;
+  isWinner: boolean;
+  players: TeamPlayerLine[];
+};
+
+// Nom affiché : pseudo actuel si le profil est chargé, sinon nom enregistré.
+function playerLinesOf(match: FreeMatch, side: FreeMatchSide): TeamPlayerLine[] {
+  return playersOnSide(match.players, side).map((player) => ({
+    id: player.id,
     displayName: getPlayerDisplayName(player, profileById.value),
     userId: player.userId,
     isPending: player.pendingUserId !== undefined,
   }));
 }
 
-const sideACardPlayers = computed(() => cardPlayersOf("A"));
-const sideBCardPlayers = computed(() => cardPlayersOf("B"));
+const teamBlocks = computed<TeamBlock[]>(() => {
+  const match = freeMatch.value;
+  if (match === null) return [];
+  const winnerSide = winnerSideOf(match.scoreA, match.scoreB);
+  return [
+    { side: "A" as const, score: match.scoreA },
+    { side: "B" as const, score: match.scoreB },
+  ].map(({ side, score }) => ({
+    side,
+    score,
+    isWinner: side === winnerSide,
+    players: playerLinesOf(match, side),
+  }));
+});
 
 // Hydratation best-effort des pseudos live des joueurs à compte.
 // loadProfilesByIds dédupe, filtre le cache et ne throw jamais. Sur un match
@@ -321,9 +348,8 @@ watchEffect(() => {
   setHeader({
     mode: "interne",
     back: headerBackLink.value,
-    kicker: "Match libre",
-    title: formatLabel.value,
-    subtitle: headerSubtitle.value,
+    title: "Simple partie",
+    illustration: matchImage,
     actions: buildHeaderActions(),
   });
 });
@@ -331,7 +357,7 @@ watchEffect(() => {
 useHead(() => ({
   title: freeMatch.value
     ? `${formatLabel.value} — Pétankup`
-    : "Match libre — Pétankup",
+    : "Simple partie — Pétankup",
 }));
 </script>
 
@@ -394,33 +420,54 @@ useHead(() => ({
       </UButton>
     </div>
 
-    <div v-else-if="freeMatch" class="space-y-5">
-      <ScoreboardEquipe
-        team-a-name="Camp A"
-        team-b-name="Camp B"
-        :score-a="freeMatch.scoreA"
-        :score-b="freeMatch.scoreB"
-        :winner-side="winnerSide"
-        :can-score="false"
-      />
-
-      <section class="space-y-2.75">
-        <h2
-          class="text-[15px] font-semibold text-(--pk-subtle)"
+    <div v-else-if="freeMatch" class="space-y-2.5">
+      <section
+        v-for="team in teamBlocks"
+        :key="team.side"
+        :aria-label="team.isWinner ? 'Équipe gagnante' : 'Équipe perdante'"
+        class="flex min-h-33 items-center gap-4 rounded-(--pk-r-panel) p-5 text-(--pk-ink)"
+        :class="team.isWinner ? 'bg-primary-500' : 'bg-(--pk-card)'"
+      >
+        <ul class="min-w-0 flex-1">
+          <li v-for="player in team.players" :key="player.id">
+            <component
+              :is="player.userId === null ? 'span' : NuxtLink"
+              v-bind="
+                player.userId === null
+                  ? {}
+                  : { to: `/profile/${player.userId}` }
+              "
+              class="flex min-h-11 flex-col justify-center text-[25px] leading-[1.1] font-bold tracking-[-0.03em] wrap-anywhere"
+            >
+              {{ player.displayName }}
+              <span
+                v-if="player.isPending"
+                class="text-[15px] font-normal tracking-normal"
+              >
+                N'a pas encore répondu
+              </span>
+            </component>
+          </li>
+        </ul>
+        <p
+          class="shrink-0 text-[72px] leading-none font-bold tracking-[-0.04em] tabular-nums"
         >
-          Joueurs
-        </h2>
-        <CarteEquipe
-          name="Camp A"
-          :players="sideACardPlayers"
-          :show-actions="false"
-        />
-        <CarteEquipe
-          name="Camp B"
-          :players="sideBCardPlayers"
-          :show-actions="false"
-        />
+          {{ team.score }}
+        </p>
       </section>
+
+      <dl
+        class="divide-y divide-(--pk-page) rounded-(--pk-r-panel) bg-(--pk-card) px-5 py-2 text-base"
+      >
+        <div
+          v-for="{ label, value } in details"
+          :key="label"
+          class="flex min-h-13 items-center justify-between gap-4"
+        >
+          <dt class="text-(--pk-subtle)">{{ label }}</dt>
+          <dd class="text-right font-semibold text-(--pk-ink)">{{ value }}</dd>
+        </div>
+      </dl>
 
       <FreeMatchDeleteConfirmModal
         v-model:open="deleteModalOpen"

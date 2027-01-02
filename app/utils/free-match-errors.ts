@@ -68,15 +68,15 @@ export function freeMatchErrorMessage(code: FreeMatchErrorCode): string {
     case 'invalid_players':
       return 'La liste des joueurs est invalide.'
     case 'invalid_side':
-      return 'Chaque joueur doit être dans le camp A ou le camp B.'
+      return 'Chaque joueur doit être dans une des deux équipes.'
     case 'invalid_display_name':
       return 'Chaque joueur doit avoir un nom.'
     case 'not_participant':
       return 'Vous devez faire partie du match.'
     case 'invalid_side_count':
-      return 'Chaque camp compte de 1 à 3 joueurs.'
+      return 'Chaque équipe compte de 1 à 3 joueurs.'
     case 'unbalanced_sides':
-      return 'Les deux camps doivent avoir le même nombre de joueurs.'
+      return 'Les deux équipes doivent avoir le même nombre de joueurs.'
     case 'duplicate_player':
       return 'Un même compte ne peut pas jouer deux fois dans le match.'
     case 'invalid_score':

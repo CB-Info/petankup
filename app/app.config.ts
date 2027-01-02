@@ -110,6 +110,13 @@ export default defineAppConfig({
     dropdownMenu: {
       slots: { content: FLOATING_LIST_CLASS },
     },
+    // Initiales d'un joueur, sur un bloc blanc.
+    avatar: {
+      slots: {
+        root: 'bg-(--pk-page)',
+        fallback: 'font-bold text-(--pk-ink) uppercase',
+      },
+    },
     badge: {
       variants: {
         size: { sm: 'rounded-full px-2.5 py-0.5 text-sm', md: 'rounded-full px-2.5 py-0.5 text-sm' },

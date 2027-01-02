@@ -45,10 +45,10 @@ useHead({ title: "Conditions d’utilisation — Pétankup" });
       interdit&nbsp;:
     </p>
     <ul>
-      <li>d’écrire des propos injurieux, haineux ou contraires à la loi ;</li>
-      <li>de vous faire passer pour quelqu’un d’autre ;</li>
-      <li>d’écrire le nom d’une personne qui s’y oppose ;</li>
-      <li>d’enregistrer de faux résultats pour nuire à quelqu’un ;</li>
+      <li>d’écrire des propos injurieux, haineux ou contraires à la loi&nbsp;;</li>
+      <li>de vous faire passer pour quelqu’un d’autre&nbsp;;</li>
+      <li>d’écrire le nom d’une personne qui s’y oppose&nbsp;;</li>
+      <li>d’enregistrer de faux résultats pour nuire à quelqu’un&nbsp;;</li>
       <li>de perturber l’application ou de contourner ses protections.</li>
     </ul>
 

@@ -2,6 +2,11 @@
 // Champ de date qui montre le jour en toutes lettres (« Samedi 20 mars »). Le
 // champ natif reste dessous : il ouvre le calendrier du téléphone et montre sa
 // propre saisie tant qu'il a le focus.
+defineProps<{
+  /** Dernier jour possible, au format ISO. */
+  max?: string;
+}>();
+
 const model = defineModel<string>({ required: true });
 
 const todayIsoDate = toLocalIsoDate(new Date());
@@ -20,6 +25,7 @@ const chosenDay = computed(() =>
     <UInput
       v-model="model"
       type="date"
+      :max="max"
       size="xl"
       class="w-full"
       :ui="{

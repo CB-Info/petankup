@@ -15,19 +15,19 @@ const emit = defineEmits<{
 
 <template>
   <article
-    class="space-y-3 rounded-(--pk-r-card) bg-(--pk-card) p-3.5"
+    class="space-y-4 rounded-(--pk-r-panel) bg-(--pk-card) p-5"
   >
     <div class="space-y-1">
-      <p class="text-sm text-(--pk-subtle)">
+      <p class="text-[15px] text-(--pk-subtle)">
         {{ kicker }}
       </p>
-      <h3 class="text-[17px] font-bold tracking-[-0.03em] text-(--pk-ink)">
+      <h3 class="text-[23px] leading-tight font-bold tracking-[-0.03em] text-(--pk-ink) wrap-anywhere">
         {{ title }}
       </h3>
       <p
         v-for="detail in details"
         :key="detail"
-        class="text-sm text-(--pk-subtle)"
+        class="text-[15px] text-(--pk-subtle)"
       >
         {{ detail }}
       </p>
@@ -38,6 +38,8 @@ const emit = defineEmits<{
         color="neutral"
         variant="outline"
         block
+        size="lg"
+        class="bg-(--pk-page)"
         :loading="pendingAnswer === 'refuse'"
         :disabled="pendingAnswer !== null"
         :aria-label="`Refuser : ${title}`"
@@ -48,6 +50,7 @@ const emit = defineEmits<{
       <UButton
         color="primary"
         block
+        size="lg"
         :loading="pendingAnswer === 'accept'"
         :disabled="pendingAnswer !== null"
         :aria-label="`Accepter : ${title}`"
