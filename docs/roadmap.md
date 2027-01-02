@@ -49,7 +49,7 @@
 
 **Divergence de classement TS ↔ SQL** sur un cycle parfait entre trois équipes ou plus. Le calcul TypeScript n'est lui-même pas un ordre total dans ce cas. Fixtures partagées, divergence prouvée. Ne se lève qu'avec une décision produit : quel critère départage un cycle ?
 
-**Traitement des erreurs non unifié** : chaque domaine traduit ses refus (tournoi, équipe, match libre, amitié) et un filet commun masque les codes de la base. Une vraie panne peut encore afficher une phrase technique en anglais. Le mécanisme unique reste à construire, avec audit préalable.
+**Traitement des erreurs non unifié** : chaque domaine traduit ses refus (tournoi, équipe, match libre, amitié) et un filet commun masque les codes de la base. Une coupure de réseau est dite en français depuis le 02/01/2027 ; une autre panne peut encore afficher une phrase technique en anglais. Le mécanisme unique reste à construire, avec audit préalable.
 
 **Versions majeures laissées de côté** (2026-12-26) : `typescript`, `vitest`, `pinia`, `@pinia/nuxt`, `happy-dom`. L'audit de sécurité signale encore 15 vulnérabilités, aucune critique, toutes dans les outils de test et de compilation. À traiter paquet par paquet.
 
@@ -117,7 +117,7 @@ Décision de Clément du 2026-12-26 : ouvrir à tout le monde dès avril, sans p
 
 **Pourquoi un seul élément de gamification.** Neuf chantiers en trois mois sont déjà serrés. Clément a choisi le podium animé à partager, plutôt que des trophées sur le profil : il touche tous les participants, même sans compte, et chaque image fait connaître l'application. L'image est dessinée sur le téléphone, dans le style actuel ; elle sera à revoir avec la refonte du design. Les trophées et la suite de la gamification viennent après la saison.
 
-**Utile, si le temps le permet** : gérer l'abandon d'une équipe (aujourd'hui, il faut saisir un score pour chacun de ses matchs) · choisir un ami directement dans une équipe · installer l'application sur l'écran d'accueil · ne plus afficher de message en anglais quand le réseau tombe.
+**Utile, si le temps le permet** : gérer l'abandon d'une équipe (aujourd'hui, il faut saisir un score pour chacun de ses matchs) · choisir un ami directement dans une équipe · installer l'application sur l'écran d'accueil.
 
 **Reporté, sans date** (Clément, 2026-12-26) : la connexion par email ouverte à toutes les adresses. Elle demande un nom de domaine, et la connexion Google suffit pour l'instant. Le champ email reste affiché, par choix, en attendant ; le lien ne part aujourd'hui que vers l'adresse vérifiée.
 
