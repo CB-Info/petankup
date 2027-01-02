@@ -8,14 +8,13 @@ import {
   freeMatchOutcomeOf,
   isSlotFilled,
   leadingSideOf,
-  moveCreatorToSide,
   playersOnSide,
   playersPerSide,
   resizeSide,
   sortFreeMatchPlayers,
   winnerSideOf,
 } from '../../app/utils/free-match'
-import type { FreeMatchSidesLayout, FreeMatchSlot } from '../../app/utils/free-match'
+import type { FreeMatchSlot } from '../../app/utils/free-match'
 
 const NOW = '2026-01-01T00:00:00.000Z'
 const MATCH_ID = '11111111-1111-4111-8111-111111111111'
@@ -108,51 +107,6 @@ describe('resizeSide', () => {
     expect(result.slots[0]).not.toBe(result.slots[1])
   })
 })
-
-describe('moveCreatorToSide', () => {
-  // Créateur en A : A a un slot de moins que B (le créateur n'occupe pas de slot).
-  const layout: FreeMatchSidesLayout = {
-    creatorSide: 'A',
-    sideA: [slot('Alice')],
-    sideB: [slot('Bob'), slot('Chloé')],
-  }
-
-  it('hands the first slot of the arriving side over to the leaving side', () => {
-    const moved = moveCreatorToSide(layout, 'B')
-    expect(moved).toEqual({
-      creatorSide: 'B',
-      sideA: [slot('Bob'), slot('Alice')],
-      sideB: [slot('Chloé')],
-    })
-  })
-
-  it('keeps the per-side head count invariant (creator side has one slot less)', () => {
-    const moved = moveCreatorToSide(layout, 'B')
-    expect(moved.sideA.length).toBe(2)
-    expect(moved.sideB.length).toBe(1)
-  })
-
-  it('is reversible: moving back restores the original layout', () => {
-    const roundTrip = moveCreatorToSide(moveCreatorToSide(layout, 'B'), 'A')
-    expect(roundTrip).toEqual(layout)
-  })
-
-  it('returns the same layout when the creator is already on the target side', () => {
-    expect(moveCreatorToSide(layout, 'A')).toBe(layout)
-  })
-
-  it('works in tête-à-tête (leaving side has no slot)', () => {
-    const single: FreeMatchSidesLayout = { creatorSide: 'A', sideA: [], sideB: [slot('Bob')] }
-    expect(moveCreatorToSide(single, 'B')).toEqual({
-      creatorSide: 'B',
-      sideA: [slot('Bob')],
-      sideB: [],
-    })
-  })
-})
-
-// La suite de la règle de score vit dans score.test.ts (source unique
-// partagée par les deux domaines : app/utils/score).
 
 describe('leadingSideOf / winnerSideOf', () => {
   it('returns the side ahead, or null on a tie', () => {

@@ -16,13 +16,12 @@ defineProps<{
     <div class="mx-auto max-w-2xl">
       <AppHeader
         mode="interne"
-        kicker="Pétankup"
         :title="title"
         :back="{ label: 'Accueil', to: '/' }"
       />
 
       <main
-        class="space-y-3 px-5.5 pt-4.5 pb-10 text-base leading-relaxed text-(--pk-ink) [&_a]:font-semibold [&_a]:text-primary-700 [&_a]:underline [&_a]:wrap-anywhere [&_h2]:pt-4 [&_h2]:[&_h2]:text-[22px] tracking-[-0.03em] [&_h2]:leading-snug [&_h2]:font-bold [&_ul]:list-disc [&_ul]:space-y-1.5 [&_ul]:ps-5"
+        class="space-y-3 px-5.5 pt-4.5 pb-10 text-base leading-relaxed text-(--pk-ink) [&_a]:font-semibold [&_a]:text-primary-700 [&_a]:underline [&_a]:wrap-anywhere [&_h2]:pt-4 [&_h2]:text-[23px] [&_h2]:tracking-[-0.03em] [&_h2]:leading-snug [&_h2]:font-bold [&_ul]:list-disc [&_ul]:space-y-1.5 [&_ul]:ps-5"
       >
         <slot />
 

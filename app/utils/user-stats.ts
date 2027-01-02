@@ -76,3 +76,29 @@ export function statsForSource(
   if (source === 'free_matches') return combinablePartOf(freeMatchStats)
   return combineUserStats(stats, freeMatchStats) ?? zeroStats()
 }
+
+// Part de victoires, en pourcentage arrondi ; 0 sans aucun match.
+export function computeWinRate(
+  stats: Pick<CombinableStats, 'wins' | 'matchesPlayed'>,
+): number {
+  if (stats.matchesPlayed === 0) return 0
+  return Math.round((stats.wins / stats.matchesPlayed) * 100)
+}
+
+// « sur 4 matchs joués, soit 75 % »
+export function describePlayedMatches(
+  stats: Pick<CombinableStats, 'wins' | 'matchesPlayed'>,
+): string {
+  if (stats.matchesPlayed === 0) return 'Aucun match joué'
+  const matchLabel = stats.matchesPlayed > 1 ? 'matchs joués' : 'match joué'
+  return `sur ${stats.matchesPlayed} ${matchLabel}, soit ${computeWinRate(stats)}\u00A0%`
+}
+
+// « 3 joués, 2 podiums »
+export function describeTournaments(
+  stats: Pick<UserStats, 'tournamentsPlayed' | 'podiums'>,
+): string {
+  const playedLabel = stats.tournamentsPlayed > 1 ? 'joués' : 'joué'
+  const podiumLabel = stats.podiums > 1 ? 'podiums' : 'podium'
+  return `${stats.tournamentsPlayed} ${playedLabel}, ${stats.podiums} ${podiumLabel}`
+}

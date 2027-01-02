@@ -98,39 +98,6 @@ export function resizeSide(
   return { slots: paddedSlots, droppedFilledCount }
 }
 
-// Disposition des slots autour du créateur. Le créateur n'occupe pas de slot
-// (ligne verrouillée à l'écran) : son camp a donc UN slot de moins que
-// l'autre, pour un effectif total identique des deux côtés.
-export type FreeMatchSidesLayout = {
-  creatorSide: FreeMatchSide
-  sideA: FreeMatchSlot[]
-  sideB: FreeMatchSlot[]
-}
-
-// Déplace le créateur dans l'autre camp sans perdre personne : le premier
-// slot du camp d'arrivée passe en tête du camp quitté, pour que chaque camp
-// garde son effectif. Retourne la disposition inchangée si le créateur y
-// est déjà.
-export function moveCreatorToSide(
-  layout: FreeMatchSidesLayout,
-  targetSide: FreeMatchSide,
-): FreeMatchSidesLayout {
-  if (layout.creatorSide === targetSide) return layout
-
-  const leavingSideSlots = layout.creatorSide === 'A' ? layout.sideA : layout.sideB
-  const arrivingSideSlots = targetSide === 'A' ? layout.sideA : layout.sideB
-  const [firstArrivingSlot, ...remainingArrivingSlots] = arrivingSideSlots
-  const slotHandedOver = firstArrivingSlot ?? emptySlot()
-
-  const newLeavingSideSlots = [slotHandedOver, ...leavingSideSlots]
-  const newArrivingSideSlots = remainingArrivingSlots
-
-  if (targetSide === 'A') {
-    return { creatorSide: 'A', sideA: newArrivingSideSlots, sideB: newLeavingSideSlots }
-  }
-  return { creatorSide: 'B', sideA: newLeavingSideSlots, sideB: newArrivingSideSlots }
-}
-
 // --- Score ---
 
 // Camp en tête pendant la saisie ; null à égalité.

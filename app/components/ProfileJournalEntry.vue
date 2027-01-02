@@ -1,101 +1,51 @@
 <script setup lang="ts">
-// Une entrée du journal de bord (Couche 1) : un tournoi terminé du palmarès
-// d'un joueur, en carte compacte — boule médaille (medalTone du rang final,
-// rang en chiffre dedans), nom + date · équipe + coéquipiers, badge de rang
-// ordinal et ligne V/D/différentiel. Le différentiel, le libellé ordinal et
-// la ligne « avec … » sont des calculs d'AFFICHAGE depuis le résultat
-// stocké — aucun recalcul métier.
+// Un tournoi terminé dans le journal de bord : le rang final, le nom du tournoi
+// et l'équipe.
 //
-// `teammateNames` : noms déjà résolus par la page (pseudo live ou snapshot,
-// cf. getTeammateDisplayName) — texte simple, jamais de lien : la carte
-// entière peut être un lien vers le tournoi, pas de cible imbriquée.
-// `interactive` : la page enveloppe la carte d'un lien — on affiche alors
-// un chevron en bout de carte (affordance tactile statique, mobile-first).
-import type { UserTournamentResult } from '../types'
-import { formatDate } from '../utils/format'
-import { formatTeammatesLine } from '../utils/team-player-display'
+// `teammateNames` : noms déjà résolus par la page, en texte simple. La carte
+// entière peut être un lien, elle n'en contient donc pas.
+import type { UserTournamentResult } from "../types";
+import { formatDate } from "../utils/format";
+import { formatPointDifference } from "../utils/ranking-display";
+import { formatTeammatesLine } from "../utils/team-player-display";
 
 const props = withDefaults(
   defineProps<{
-    result: UserTournamentResult
-    teammateNames?: string[]
-    interactive?: boolean
+    result: UserTournamentResult;
+    teammateNames?: string[];
+    interactive?: boolean;
   }>(),
-  {
-    teammateNames: () => [],
-    interactive: false,
-  },
-)
+  { teammateNames: () => [], interactive: false },
+);
 
-const teammatesLine = computed(() => formatTeammatesLine(props.teammateNames))
+// Suffixe ordinal en exposant (1ᵉʳ, 2ᵉ, 3ᵉ…).
+const rankLabel = computed(() =>
+  props.result.finalRank === 1 ? "1ᵉʳ" : `${props.result.finalRank}ᵉ`,
+);
 
-// Suffixe ordinal FR en exposant, comme la maquette (1ᵉʳ, 2ᵉ, 3ᵉ…).
-function rankLabel(rank: number): string {
-  return rank === 1 ? '1ᵉʳ' : `${rank}ᵉ`
-}
+const details = computed(() =>
+  [
+    formatDate(props.result.tournamentDate),
+    props.result.teamName,
+    formatTeammatesLine(props.teammateNames),
+  ].filter((detail) => detail !== null),
+);
 
-const pointDifferential = computed(
-  () => props.result.pointsScored - props.result.pointsConceded,
-)
-
-const pointDifferentialLabel = computed(() =>
-  pointDifferential.value > 0
-    ? `+${pointDifferential.value}`
-    : `${pointDifferential.value}`,
-)
-
-// Même règle de couleur que la colonne DIFF du classement.
-const pointDifferentialClass = computed(() =>
-  pointDifferential.value >= 0 ? 'text-success' : 'text-primary',
-)
+const pointDifference = computed(() =>
+  formatPointDifference(
+    props.result.pointsScored - props.result.pointsConceded,
+  ),
+);
 </script>
 
 <template>
-  <article
-    class="flex items-center gap-2.5 rounded-(--pk-r-card) bg-(--pk-card) p-3.5"
-  >
-    <BouleAvatar :tone="medalTone(result.finalRank)" :size="40">
-      <span class="text-(--pk-ink)">{{ result.finalRank }}</span>
-    </BouleAvatar>
-
-    <div class="min-w-0 flex-1">
-      <h3 class="truncate text-[15px] font-bold text-(--pk-ink)">
-        {{ result.tournamentName }}
-      </h3>
-      <p class="mt-0.5 truncate text-sm text-(--pk-subtle)">
-        {{ formatDate(result.tournamentDate) }} · {{ result.teamName }}
-      </p>
-      <p
-        v-if="teammatesLine"
-        class="mt-0.5 truncate text-sm text-(--pk-subtle)"
-      >
-        {{ teammatesLine }}
-      </p>
-    </div>
-
-    <div class="flex shrink-0 flex-col items-end gap-1">
-      <span
-        class="rounded-full px-2 py-0.5 text-sm font-bold"
-        :class="
-          result.finalRank === 1
-            ? 'bg-secondary-100 text-secondary-800'
-            : 'bg-(--pk-page) text-(--pk-subtle)'
-        "
-      >
-        {{ rankLabel(result.finalRank) }}
-      </span>
-      <p class="text-sm text-(--pk-subtle) tabular-nums">
-        {{ result.wins }}V · {{ result.losses }}D ·
-        <span :class="pointDifferentialClass">{{
-          pointDifferentialLabel
-        }}</span>
-      </p>
-    </div>
-
-    <UIcon
-      v-if="interactive"
-      name="i-lucide-chevron-right"
-      class="size-4 shrink-0 text-(--pk-subtle)"
-    />
-  </article>
+  <CarteJournal
+    :badge="rankLabel"
+    :badge-label="`Place : ${result.finalRank}`"
+    :badge-tone="result.finalRank === 1 ? 'gold' : 'neutral'"
+    :title="result.tournamentName"
+    :details="details"
+    :score="pointDifference"
+    :interactive="interactive"
+  />
 </template>

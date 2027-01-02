@@ -64,7 +64,6 @@ const { set: setHeader } = useAppHeader();
 watchEffect(() => {
   setHeader({
     mode: "interne",
-    kicker: "Compte",
     title: "Mon compte",
     back: { label: "Profil", to: profileBackTo.value },
   });
@@ -95,13 +94,16 @@ const isSubmitting = ref(false);
 // à chaque soumission pour ne pas garder une erreur déjà corrigée.
 const displayNameError = ref<string | null>(null);
 
+// Le bouton n'apparaît qu'une fois le pseudo modifié.
+const displayNameIsModified = computed(
+  () => state.displayName.trim() !== currentProfile.value?.displayName,
+);
+
 // Rien à enregistrer si le pseudo est vide après trim, ou identique au
 // pseudo courant — on désactive le submit dans ces cas.
 const canSubmit = computed(() => {
   const trimmed = state.displayName.trim();
-  if (trimmed.length === 0) return false;
-  if (trimmed === currentProfile.value?.displayName) return false;
-  return true;
+  return trimmed.length > 0 && displayNameIsModified.value;
 });
 
 async function onSubmit() {
@@ -290,7 +292,9 @@ async function retryLoadProfile() {
 
 useHead({ title: "Mon compte — Pétankup" });
 
-// Styles partagés des champs (mêmes valeurs que l'écran Créer un tournoi).
+const PANEL_CLASS = "rounded-(--pk-r-panel) bg-(--pk-card) p-5";
+const PANEL_TITLE_CLASS =
+  "text-[23px] leading-tight font-bold tracking-[-0.03em] text-(--pk-ink)";
 </script>
 
 <template>
@@ -324,72 +328,88 @@ useHead({ title: "Mon compte — Pétankup" });
       </UButton>
     </div>
 
-    <template v-else>
+    <div v-else class="space-y-3">
       <UForm
         :schema="profileSchema"
         :state="trimmedFormState"
-        class="space-y-4"
+        :class="PANEL_CLASS"
         @submit="onSubmit"
       >
+        <h2 :class="PANEL_TITLE_CLASS">Mon pseudo</h2>
+        <p class="mt-1 text-base text-(--pk-subtle)">
+          C'est le nom que voient les autres joueurs.
+        </p>
         <UFormField
-          label="Pseudo"
           name="displayName"
           :error="displayNameError ?? undefined"
-          required
+          class="mt-3.5"
         >
           <UInput
             v-model="state.displayName"
+            variant="soft"
             placeholder="Votre pseudo"
-            icon="i-lucide-users"
+            aria-label="Mon pseudo"
+            autocomplete="off"
             class="w-full"
           />
-          <template #help>
-            <span class="text-sm text-(--pk-subtle)">
-              Visible par les autres joueurs de vos tournois.
-            </span>
-          </template>
         </UFormField>
 
         <UButton
+          v-if="displayNameIsModified || isSubmitting"
           type="submit"
           color="primary"
           block
-          icon="i-lucide-check"
           :loading="isSubmitting"
           :disabled="!canSubmit"
-          size="xl"
+          size="lg"
+          class="mt-2.5"
         >
           Enregistrer
         </UButton>
       </UForm>
 
-      <!-- Confidentialité du profil (A4) — hors du UForm du pseudo : la
-           bascule ne dépend pas du formulaire. v-if INLINE sur l'élément qui
-           enveloppe CarteSelection (invariant 1, cf. script). -->
-      <section
-        v-if="currentProfileVisibility !== null"
-        class="mt-6 space-y-2.75"
+      <NuxtLink
+        to="/friends"
+        class="flex min-h-18 items-center gap-3 rounded-(--pk-r-card) bg-(--pk-card) ps-5 pe-4 text-(--pk-ink)"
       >
-        <h2 class="text-[15px] font-semibold text-(--pk-ink)">Confidentialité du profil</h2>
+        <span class="min-w-0 flex-1 text-lg font-semibold">Mes amis</span>
+        <!-- Demandes reçues sans réponse. -->
+        <span
+          v-if="receivedRequestCount > 0"
+          class="rounded-full bg-primary-500 px-3 py-1 text-[15px] font-semibold text-primary-950"
+        >
+          {{ receivedRequestCount }}
+          {{ receivedRequestCount > 1 ? "demandes" : "demande" }}
+        </span>
+        <UIcon
+          name="i-lucide-chevron-right"
+          class="size-5 shrink-0 text-(--pk-subtle)"
+        />
+      </NuxtLink>
+
+      <!-- Hors du formulaire du pseudo : la bascule n'en dépend pas. v-if INLINE
+           sur l'élément qui enveloppe CarteSelection (invariant 1, cf. script). -->
+      <section v-if="currentProfileVisibility !== null" class="pt-4">
+        <h2 class="px-1.5" :class="PANEL_TITLE_CLASS">Qui voit mon profil</h2>
         <CarteSelection
           :model-value="currentProfileVisibility"
           :options="PROFILE_VISIBILITY_OPTIONS"
           :columns="2"
           name="profileVisibility"
+          class="mt-3"
           @update:model-value="openVisibilityChangeConfirmation"
         />
-        <p class="text-sm text-(--pk-subtle)">
+        <p class="mt-3 px-1.5 text-[15px] text-(--pk-subtle)">
           Votre pseudo reste toujours visible.
         </p>
         <UButton
           :to="previewAsStrangerTo"
           variant="ghost"
           color="neutral"
-          icon="i-lucide-eye"
-          block
-          class="justify-start"
+          trailing-icon="i-lucide-chevron-right"
+          class="px-1.5"
         >
-          Voir mon profil comme un non-ami
+          Voir ce que voit un non-ami
         </UButton>
       </section>
 
@@ -401,54 +421,30 @@ useHead({ title: "Mon compte — Pétankup" });
         @confirmed="confirmVisibilityChange"
       />
 
-      <!-- Entrée « Amis » (A3) : navigation vers l'écran des amis, avec le
-           nombre de demandes reçues en attente — rien quand il n'y en a
-           pas. color="neutral" (naviguer) pour la distinguer du dashed
-           « Se déconnecter » (agir). -->
-      <UButton
-        to="/friends"
-        color="neutral"
-        block
-        trailing-icon="i-lucide-chevron-right"
-        size="xl"
-        class="mt-3 justify-between px-4"
-      >
-        <span class="flex items-center gap-2">
-          Amis
-          <UBadge
-            v-if="receivedRequestCount > 0"
-            color="primary"
-            variant="solid"
-            size="sm"
-          >
-            {{ receivedRequestCount }}
-          </UBadge>
-        </span>
-      </UButton>
+      <div class="space-y-1 pt-4">
+        <UButton
+          color="neutral"
+          variant="outline"
+          block
+          size="xl"
+          @click="onLogout"
+        >
+          Se déconnecter
+        </UButton>
 
-      <UButton
-        color="primary"
-        variant="dashed"
-        block
-        size="lg"
-        class="mt-3"
-        @click="onLogout"
-      >
-        Se déconnecter
-      </UButton>
+        <UButton
+          color="error"
+          variant="ghost"
+          block
+          size="lg"
+          :loading="isPreparingDeletion"
+          @click="openAccountDeletion"
+        >
+          Supprimer mon compte
+        </UButton>
 
-      <UButton
-        color="error"
-        variant="ghost"
-        block
-        :loading="isPreparingDeletion"
-        class="mt-8"
-        @click="openAccountDeletion"
-      >
-        Supprimer mon compte
-      </UButton>
-
-      <LiensLegaux class="mt-3" />
+        <LiensLegaux />
+      </div>
 
       <AccountDeleteModal
         v-model:open="isDeleteModalOpen"
@@ -457,6 +453,6 @@ useHead({ title: "Mon compte — Pétankup" });
         :is-submitting="isDeletingAccount"
         @confirmed="confirmAccountDeletion"
       />
-    </template>
+    </div>
   </div>
 </template>

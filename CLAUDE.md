@@ -82,7 +82,7 @@ Dashboard. Ne pas activer `enableManualLinking` pour l'instant.
 
 Mode clair forcé (le dark mode est supprimé). Fond gris clair, grands blocs blancs très arrondis, sans ombre ni contour, texte presque noir, orange du cochonnet pour l'action principale. Un seul écran est noir : le podium, dit « de nuit », et l'image partagée qui le reprend.
 
-La refonte s'applique par étapes : https://claude.ai/artifact/78XGKWemfWsqEJq2dv11f8 (maquettes : https://claude.ai/artifact/EDmiQxS8J7w96w7nk5gXEm).
+Refonte appliquée en janvier 2027, en six étapes : https://claude.ai/artifact/78XGKWemfWsqEJq2dv11f8 (maquettes : https://claude.ai/artifact/EDmiQxS8J7w96w7nk5gXEm).
 
 ### Police
 
@@ -94,7 +94,7 @@ Mappées sur les rôles sémantiques dans `app/app.config.ts` (ne pas les redéf
 
 - **primary = flame (orange)** — deux usages à ne pas mélanger. Aplat : `bg-primary-500` (`#FF5A1F`), toujours avec un texte `primary-950` ou `--pk-ink`, jamais blanc. Texte et icône sur fond clair : `text-primary`, qui vaut le 700 (`#B93A08`), seul lisible.
 - **secondary = gold (doré) `#E2B45A`** — première place (pastille du journal de bord) et confettis du podium, rien d'autre.
-- **success = green** — écarts positifs, victoires.
+- **success = green** — messages de réussite.
 - **error = danger `#B23B45`** — erreurs, suppression.
 
 **Ne jamais créer de tokens `--pk-*`** qui dupliqueraient ces rôles.
@@ -129,17 +129,24 @@ Choix sélectionné (`CarteSelection`) : contour intérieur noir de 3 px et coch
 
 Un brouillon n'a pas d'onglets, seulement ses équipes. Ensuite : « En jeu » (la manche à jouer, `listMatchesToPlayNow`, puis le classement ; l'onglet s'appelle « Classement » une fois terminé), « Matchs », « Équipes ».
 
+### Profil, amis, simple partie
+
+- Un titre n'est écrit qu'une fois, dans l'en-tête. Les gestes rares (retirer un ami, bloquer, signaler) sont dans son menu « ⋯ », sur le profil du joueur.
+- Un joueur se montre par `UAvatar` (initiale), jamais par une photo.
+- À l'écran, un match libre s'appelle « Simple partie ». Celui qui la note est toujours dans le camp A, « Mon équipe ».
+
 ### Illustrations
 
 Images 3D sur fond transparent dans `app/assets/illustrations/`, une par type de tournoi (`useTournamentIllustration`). `podium-nuit.webp` a son propre fond noir : elle ne sert qu'au podium de nuit et à l'image partagée. Elles sont décoratives (`alt` vide) et ne viennent jamais des utilisateurs.
 
 ### Composants maison
 
-`AppHeader`, `BouleAvatar` (+ util `medalTone`), `StatutBadge`, `CarteTournoi`, `CarteTournoiEnCours`, `CartePremierTournoi`, `TuileCreation`, `ChampJour`, `CarteEquipe`, `BlocScore` et `SaisieScore` (saisie), `ScoreboardEquipe` (un match dans une liste), `CarteMatchsAJouer`, `TableauClassement` (+ `LigneClassement`), `CarteSelection`, `GoogleLogo`, `PremiereConnexion`, `PageLegale`, `LiensLegaux`, `ConfettisPodium`. **Audit Nuxt UI obligatoire avant tout nouveau composant maison.**
+`AppHeader`, `StatutBadge`, `CarteTournoi`, `CarteTournoiEnCours`, `CartePremierTournoi`, `TuileCreation`, `ChampJour`, `CarteEquipe`, `BlocScore` et `SaisieScore` (saisie), `ScoreboardEquipe` (un match dans une liste), `CarteMatchsAJouer`, `TableauClassement` (+ `LigneClassement`), `CarteSelection`, `LigneJoueur` (un joueur et son action), `CarteJournal` (une ligne du journal de bord), `GoogleLogo`, `PremiereConnexion`, `PageLegale`, `LiensLegaux`, `ConfettisPodium`. **Audit Nuxt UI obligatoire avant tout nouveau composant maison.**
 
 ### Règles de couleur transverses
 
-- Écart : `success` ou `primary` selon le signe dans les profils ; en noir dans un classement.
+- Écart de points : en noir, avec son signe (`formatPointDifference`).
+- Vainqueur d'un match : bloc orange (saisie du score, page d'une simple partie).
 - Première place du classement : ligne noire, texte blanc.
 - Une seule source par couleur : le rôle sémantique s'il existe ; un `--pk-*` seulement pour une surface ou un texte ; nouveau token seulement après validation.
 

@@ -1,8 +1,8 @@
 <script setup lang="ts">
-// Création d'un match libre (H2.b) : format, joueurs des deux camps, score
+// Noter une simple partie (match libre) : format, joueurs des deux équipes, score
 // final, options (date, visibilité). Objectif produit : noter une partie en
 // moins de 30 secondes — défauts pré-remplis (doublette, aujourd'hui,
-// privé), le créateur déjà placé, le score en gros chiffres.
+// privé), le créateur déjà dans son équipe, le score en gros chiffres.
 //
 // Pattern d'erreurs : les actions du store throw. FreeMatchError typée →
 // message sous le champ concerné (score, date) ou alerte de formulaire ;
@@ -27,7 +27,6 @@ import { FreeMatchError } from "../../types";
 import {
   FREE_MATCH_FORMAT_LABELS,
   emptySlot,
-  moveCreatorToSide,
   playersPerSide,
   resizeSide,
 } from "../../utils/free-match";
@@ -56,9 +55,7 @@ const { showError } = useErrorToast();
 const { set: setHeader } = useAppHeader();
 setHeader({
   mode: "interne",
-  kicker: "Match libre",
-  title: "Nouveau match",
-  subtitle: "Notez la partie en quelques secondes",
+  title: "Simple partie",
   back: { label: "Accueil", to: "/" },
 });
 
@@ -113,19 +110,24 @@ async function retrySetup() {
 
 // --- État du formulaire ---
 
+// Celui qui note la partie joue toujours dans le camp A, « Mon équipe ».
+const CREATOR_SIDE: FreeMatchSide = "A";
 const SIDES: readonly FreeMatchSide[] = ["A", "B"];
+const TEAM_NAME_BY_SIDE: Record<FreeMatchSide, string> = {
+  A: "Mon équipe",
+  B: "Équipe adverse",
+};
 const DEFAULT_FORMAT: FreeMatchFormat = "doublette";
 
 // Date du jour locale, figée au montage (la page vit quelques secondes).
 const todayLocalIso = toLocalIsoDate(new Date());
 
-// sideA / sideB = slots HORS créateur (cf. FreeMatchSidesLayout) : le camp
+// sideA / sideB = slots HORS créateur : le camp
 // du créateur en a un de moins, sa ligne verrouillée complète l'effectif.
 // Scores en string : vide toléré pendant la frappe, converti à la
 // validation (précédent ScoreInputModal).
 const state = reactive<{
   format: FreeMatchFormat;
-  creatorSide: FreeMatchSide;
   sideA: FreeMatchSlot[];
   sideB: FreeMatchSlot[];
   scoreA: string;
@@ -137,7 +139,6 @@ const state = reactive<{
   visibility: FreeMatchVisibility;
 }>({
   format: DEFAULT_FORMAT,
-  creatorSide: "A",
   sideA: [emptySlot()],
   sideB: [emptySlot(), emptySlot()],
   scoreA: "",
@@ -147,30 +148,10 @@ const state = reactive<{
   visibility: "private",
 });
 
-const formatOptions = [
-  {
-    value: "tete_a_tete",
-    label: FREE_MATCH_FORMAT_LABELS.tete_a_tete,
-    description: "1 contre 1",
-    icon: "i-lucide-user",
-  },
-  {
-    value: "doublette",
-    label: FREE_MATCH_FORMAT_LABELS.doublette,
-    description: "2 contre 2",
-    icon: "i-lucide-users",
-  },
-  {
-    value: "triplette",
-    label: FREE_MATCH_FORMAT_LABELS.triplette,
-    description: "3 contre 3",
-    icon: "i-lucide-users-round",
-  },
-];
-
-const creatorSideOptions = [
-  { value: "A", label: "Camp A" },
-  { value: "B", label: "Camp B" },
+const formatOptions: Array<{ value: FreeMatchFormat; label: string }> = [
+  { value: "tete_a_tete", label: FREE_MATCH_FORMAT_LABELS.tete_a_tete },
+  { value: "doublette", label: FREE_MATCH_FORMAT_LABELS.doublette },
+  { value: "triplette", label: FREE_MATCH_FORMAT_LABELS.triplette },
 ];
 
 const visibilityOptions = [
@@ -195,7 +176,7 @@ function slotsOf(side: FreeMatchSide): FreeMatchSlot[] {
 // Taille cible d'un camp hors créateur, pour le format courant.
 function targetSlotCount(side: FreeMatchSide, format: FreeMatchFormat): number {
   const perSide = playersPerSide(format);
-  return side === state.creatorSide ? perSide - 1 : perSide;
+  return side === CREATOR_SIDE ? perSide - 1 : perSide;
 }
 
 // Changement de format : chaque camp garde ses joueurs renseignés dans
@@ -214,27 +195,14 @@ watch(
       resizedA.droppedFilledCount + resizedB.droppedFilledCount;
     droppedPlayersNotice.value =
       droppedCount > 0
-        ? `${droppedCount} joueur${droppedCount > 1 ? "s" : ""} retiré${droppedCount > 1 ? "s" : ""} : en ${FREE_MATCH_FORMAT_LABELS[format].toLowerCase()}, chaque camp compte ${playersPerSide(format)} joueur${playersPerSide(format) > 1 ? "s" : ""}.`
+        ? `${droppedCount} joueur${droppedCount > 1 ? "s" : ""} retiré${droppedCount > 1 ? "s" : ""} : en ${FREE_MATCH_FORMAT_LABELS[format].toLowerCase()}, chaque équipe compte ${playersPerSide(format)} joueur${playersPerSide(format) > 1 ? "s" : ""}.`
         : null;
-  },
-);
-
-// Changement de camp du créateur : échange sans perte (cf. moveCreatorToSide).
-watch(
-  () => state.creatorSide,
-  (newSide, previousSide) => {
-    const moved = moveCreatorToSide(
-      { creatorSide: previousSide, sideA: state.sideA, sideB: state.sideB },
-      newSide,
-    );
-    state.sideA = moved.sideA;
-    state.sideB = moved.sideB;
   },
 );
 
 // Numéro affiché d'un slot : le créateur occupe la place 1 de son camp.
 function slotPlaceholder(side: FreeMatchSide, slotIndex: number): string {
-  const offset = side === state.creatorSide ? 2 : 1;
+  const offset = side === CREATOR_SIDE ? 2 : 1;
   return `Joueur ${slotIndex + offset}`;
 }
 
@@ -283,8 +251,8 @@ const formValues = computed<FreeMatchFormValues>(() => {
   const trimmedSideA = state.sideA.map(trimSlot);
   const trimmedSideB = state.sideB.map(trimSlot);
   return {
-    sideA: state.creatorSide === "A" ? [creatorSlot, ...trimmedSideA] : trimmedSideA,
-    sideB: state.creatorSide === "B" ? [creatorSlot, ...trimmedSideB] : trimmedSideB,
+    sideA: [creatorSlot, ...trimmedSideA],
+    sideB: trimmedSideB,
     scoreA: parseScore(state.scoreA),
     scoreB: parseScore(state.scoreB),
     playedOn: state.playedOn,
@@ -300,6 +268,9 @@ const schema = computed(() =>
 );
 
 const form = useTemplateRef<Form<FreeMatchSchema>>("form");
+
+// Une correction efface les messages : ils sont recalculés à l'enregistrement.
+watch(formValues, () => form.value?.clear());
 
 // Bouton simple, pas un submit : la touche Entrée dans un champ de joueur ne doit
 // pas enregistrer le match.
@@ -377,9 +348,7 @@ async function onSubmit() {
   }
 }
 
-useHead({ title: "Nouveau match — Pétankup" });
-
-// Styles partagés des champs (mêmes valeurs que l'écran Créer un tournoi).
+useHead({ title: "Simple partie — Pétankup" });
 </script>
 
 <template>
@@ -389,7 +358,7 @@ useHead({ title: "Nouveau match — Pétankup" });
       class="flex flex-col items-center gap-3 py-16 text-center"
     >
       <h2 class="text-[22px] tracking-[-0.03em] font-bold text-(--pk-ink)">
-        Impossible de préparer le match
+        Impossible de préparer la partie
       </h2>
       <p class="text-sm text-(--pk-subtle)">
         Vérifiez votre connexion et réessayez.
@@ -419,112 +388,110 @@ useHead({ title: "Nouveau match — Pétankup" });
       :schema="schema"
       :state="formValues"
       :validate-on="[]"
-      class="space-y-5"
+      class="space-y-3"
       @submit="onSubmit"
     >
-      <UFormField
-        label="Format"
-        name="format"
-      >
-        <CarteSelection
+      <UFormField name="format">
+        <FiltrePilules
           v-model="state.format"
           :options="formatOptions"
-          :columns="3"
-          name="format"
+          aria-label="Combien de joueurs"
         />
         <p
           v-if="droppedPlayersNotice"
-          class="mt-2 text-sm text-(--pk-subtle)"
+          class="mt-2 px-1.5 text-[15px] text-(--pk-subtle)"
         >
           {{ droppedPlayersNotice }}
         </p>
       </UFormField>
 
-      <UFormField
-        label="Mon camp"
-        name="creatorSide"
-      >
-        <FiltrePilules
-          v-model="state.creatorSide"
-          :options="creatorSideOptions"
-          aria-label="Mon camp"
-        />
-      </UFormField>
-
-      <UFormField
+      <section
         v-for="side in SIDES"
         :key="side"
-        :label="`Camp ${side}`"
-        :name="`side${side}`"
+        class="rounded-(--pk-r-panel) bg-(--pk-card) p-5"
       >
-        <div class="space-y-2">
-          <FreeMatchPlayerInput
-            v-if="state.creatorSide === side"
-            locked
-            :user-id="creator.userId"
-            :display-name="creator.displayName"
-            placeholder=""
-            :taken-user-ids="[]"
-          />
-          <FreeMatchPlayerInput
-            v-for="(slot, slotIndex) in slotsOf(side)"
-            :key="`${side}-${slotIndex}`"
-            v-model:user-id="slot.userId"
-            v-model:display-name="slot.displayName"
-            :placeholder="slotPlaceholder(side, slotIndex)"
-            :taken-user-ids="takenUserIdsExcluding(side, slotIndex)"
-          />
-        </div>
-      </UFormField>
+        <h2
+          class="text-[23px] leading-tight font-bold tracking-[-0.03em] text-(--pk-ink)"
+        >
+          {{ TEAM_NAME_BY_SIDE[side] }}
+        </h2>
+        <UFormField :name="`side${side}`" class="mt-3">
+          <div class="space-y-2">
+            <FreeMatchPlayerInput
+              v-if="side === CREATOR_SIDE"
+              locked
+              :user-id="creator.userId"
+              :display-name="creator.displayName"
+              placeholder=""
+              :taken-user-ids="[]"
+            />
+            <FreeMatchPlayerInput
+              v-for="(slot, slotIndex) in slotsOf(side)"
+              :key="`${side}-${slotIndex}`"
+              v-model:user-id="slot.userId"
+              v-model:display-name="slot.displayName"
+              :placeholder="slotPlaceholder(side, slotIndex)"
+              :taken-user-ids="takenUserIdsExcluding(side, slotIndex)"
+            />
+          </div>
+        </UFormField>
+      </section>
 
       <div>
-        <p class="mb-2 text-[15px] font-semibold text-(--pk-ink)">Score final</p>
+        <h2
+          class="mt-7 mb-3 px-1.5 text-[23px] leading-tight font-bold tracking-[-0.03em] text-(--pk-ink)"
+        >
+          Le score final
+        </h2>
         <SaisieScore
-          team-a-name="Camp A"
-          team-b-name="Camp B"
+          :team-a-name="TEAM_NAME_BY_SIDE.A"
+          :team-b-name="TEAM_NAME_BY_SIDE.B"
           :score-a="scoreForDisplayA"
           :score-b="scoreForDisplayB"
           @set-score="setScore"
         />
         <p
           v-if="scoreErrorMessage"
-          class="mb-3 text-center text-sm text-error"
+          class="mb-3 text-center text-[15px] text-error"
         >
           {{ scoreErrorMessage }}
         </p>
 
-        <UCollapsible v-model:open="optionsOpen" :unmount-on-hide="false">
+        <UCollapsible
+          v-model:open="optionsOpen"
+          :unmount-on-hide="false"
+          :ui="{ content: 'data-[state=open]:overflow-visible' }"
+        >
           <UButton
             type="button"
             variant="ghost"
             color="neutral"
             block
-            :trailing-icon="
-              optionsOpen ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'
-            "
-            class="text-(--pk-subtle)"
+            trailing-icon="i-lucide-chevron-down"
+            class="group justify-between px-1.5"
+            :ui="{
+              trailingIcon:
+                'transition-transform group-data-[state=open]:rotate-180',
+            }"
           >
-            Plus d'options
+            Date, visibilité
           </UButton>
 
           <template #content>
-            <div class="space-y-4 pt-3">
+            <div class="space-y-4.5 pt-1">
               <UFormField
-                label="Date du match"
+                label="Le jour"
                 name="playedOn"
               >
-                <UInput
+                <ChampJour
                   v-model="state.playedOn"
-                  type="date"
                   :max="todayLocalIso"
-                  icon="i-lucide-calendar"
-                  class="w-full"
                   @update:model-value="markPlayedOnTouched"
                 />
               </UFormField>
 
               <UFormField
-                label="Visibilité"
+                label="Qui peut la voir"
                 name="visibility"
               >
                 <CarteSelection
@@ -554,7 +521,7 @@ useHead({ title: "Nouveau match — Pétankup" });
           :loading="isSubmitting"
           @click="submitForm"
         >
-          Enregistrer le match
+          Enregistrer la partie
         </UButton>
       </div>
     </UForm>

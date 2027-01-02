@@ -1,8 +1,8 @@
 <script setup lang="ts">
-// Écran des amis (A3) : les trois listes (amis, demandes reçues, demandes
-// envoyées) derrière des onglets FiltrePilules, les joueurs bloqués en bas de
-// page quand il y en a, et le champ de recherche
-// par pseudo exact — le SEUL point d'entrée d'une relation.
+// Écran des amis : la recherche par pseudo exact (le SEUL point d'entrée d'une
+// relation), puis les demandes reçues, les amis, les demandes envoyées et les
+// joueurs bloqués. Une liste vide ne s'affiche pas, sauf celle des amis.
+// Retirer un ami ou bloquer quelqu'un se fait depuis son profil.
 //
 // La recherche est une action du store PROFIL (findAccountByDisplayName,
 // précédent FreeMatchPlayerInput) : le store friendship ne porte que les
@@ -16,16 +16,18 @@
 // Erreurs : jamais un code brut à l'écran — tout passe par
 // useFriendshipFeedback ; les codes imputables à la saisie du pseudo
 // (friendshipErrorField) s'affichent inline sous le champ.
+import matchImage from "~/assets/illustrations/partie.webp";
 import type { AccountMatch, FriendshipEntry } from "../types";
 import {
   friendshipErrorField,
   friendshipErrorMessage,
 } from "../utils/friendship-errors";
 import { friendshipSearchOutcome } from "../utils/friendship";
+import type { FriendshipSearchOutcome } from "../utils/friendship";
 
 const friendshipStore = useFriendshipStore();
-const { friendshipBundle, lastLoadFriendshipsError, receivedRequestCount }
-  = storeToRefs(friendshipStore);
+const { friendshipBundle, lastLoadFriendshipsError } =
+  storeToRefs(friendshipStore);
 const { isActionPending } = friendshipStore;
 const profileStore = useProfileStore();
 const identityStore = useIdentityStore();
@@ -35,7 +37,6 @@ const {
   showFriendshipError,
   showFriendshipEstablished,
   showRequestOutcome,
-  showPlayerBlocked,
   showQuietConfirmation,
 } = useFriendshipFeedback();
 
@@ -53,45 +54,11 @@ watch(
 const { set: setHeader } = useAppHeader();
 setHeader({
   mode: "interne",
-  kicker: "Compte",
   title: "Amis",
   back: { label: "Mon compte", to: "/account" },
 });
 
 useHead({ title: "Amis — Pétankup" });
-
-// --- Onglets ---
-
-type FriendshipTab = "friends" | "received" | "sent";
-const activeTab = ref<FriendshipTab>("friends");
-
-// À la première observation d'un bundle sur CETTE visite : ouvrir
-// directement les demandes reçues s'il y en a (on vient souvent ici depuis
-// le compteur du compte). == null (et pas ===) : au déclenchement
-// immediate, previousBundle vaut undefined — le cas « bundle déjà en cache
-// au mount » doit aussi basculer. Les rafraîchissements suivants ne
-// re-basculent pas (l'utilisateur a pu changer d'onglet).
-watch(
-  friendshipBundle,
-  (bundle, previousBundle) => {
-    if (previousBundle == null && bundle !== null && bundle.received.length > 0) {
-      activeTab.value = "received";
-    }
-  },
-  { immediate: true },
-);
-
-const tabOptions = computed(() => [
-  { value: "friends" as const, label: "Amis" },
-  {
-    value: "received" as const,
-    label:
-      receivedRequestCount.value > 0
-        ? `Reçues (${receivedRequestCount.value})`
-        : "Reçues",
-  },
-  { value: "sent" as const, label: "Envoyées" },
-]);
 
 // --- Recherche (état local de page : le store friendship n'en porte pas) ---
 
@@ -102,6 +69,15 @@ const isSearching = ref(false);
 const searchInlineError = ref<string | null>(null);
 
 const canSearch = computed(() => searchInput.value.trim().length > 0);
+
+// Ce qu'on est déjà l'un pour l'autre, dit avant tout appui.
+const MENTION_BY_OUTCOME: Partial<Record<FriendshipSearchOutcome, string>> = {
+  self: "C'est vous",
+  friends: "Vous êtes amis",
+  request_sent: "Demande envoyée",
+  request_received: "Vous a envoyé une demande",
+  blocked: "Vous avez bloqué ce joueur",
+};
 
 const searchOutcome = computed(() =>
   friendshipSearchOutcome(
@@ -150,8 +126,6 @@ async function requestFromSearch(account: AccountMatch) {
     const outcome = await friendshipStore.requestFriendship(account.displayName);
     showRequestOutcome(outcome);
     clearSearch();
-    // Montrer la liste où la relation a atterri, sans tap supplémentaire.
-    activeTab.value = outcome === "accepted" ? "friends" : "sent";
   } catch (error) {
     const code = decodeFriendshipErrorCode(error);
     if (friendshipErrorField(code) === "displayName") {
@@ -193,52 +167,6 @@ async function cancelSentRequest(entry: FriendshipEntry) {
   }
 }
 
-// Retirer un ami : seule action destructrice d'une relation établie —
-// confirmée par modal (moule des confirm-modals du dépôt).
-const friendPendingRemoval = ref<FriendshipEntry | null>(null);
-const isRemovalModalOpen = ref(false);
-
-function askRemoval(entry: FriendshipEntry) {
-  friendPendingRemoval.value = entry;
-  isRemovalModalOpen.value = true;
-}
-
-async function confirmRemoval() {
-  const friend = friendPendingRemoval.value;
-  if (friend === null || isActionPending(friend.userId)) return;
-  try {
-    await friendshipStore.removeFriendship(friend.userId);
-    isRemovalModalOpen.value = false;
-    friendPendingRemoval.value = null;
-    showQuietConfirmation();
-  } catch (error) {
-    showFriendshipError(error, "remove");
-  }
-}
-
-// Bloquer depuis une demande reçue ; débloquer est immédiat, l'inverse se
-// refait en deux appuis.
-const playerPendingBlock = ref<FriendshipEntry | null>(null);
-const isBlockModalOpen = ref(false);
-
-function askBlock(player: FriendshipEntry) {
-  playerPendingBlock.value = player;
-  isBlockModalOpen.value = true;
-}
-
-async function confirmBlock() {
-  const player = playerPendingBlock.value;
-  if (player === null || isActionPending(player.userId)) return;
-  try {
-    await friendshipStore.blockPlayer(player);
-    isBlockModalOpen.value = false;
-    playerPendingBlock.value = null;
-    showPlayerBlocked();
-  } catch (error) {
-    showFriendshipError(error, "block");
-  }
-}
-
 async function unblock(player: FriendshipEntry) {
   try {
     await friendshipStore.unblockPlayer(player.userId);
@@ -259,6 +187,11 @@ function rememberFriendsOrigin(event: MouseEvent, targetUserId: string): void {
   rememberOrigin(`/profile/${targetUserId}`, "/friends");
 }
 
+function rememberResultOrigin(event: MouseEvent): void {
+  const account = searchResult.value;
+  if (account !== null) rememberFriendsOrigin(event, account.userId);
+}
+
 // --- Réessayer (règle : identité d'abord, sinon les listes) ---
 
 const isRetrying = ref(false);
@@ -277,15 +210,14 @@ async function retryLoadFriendships() {
   }
 }
 
-const PERSON_ROW_CLASS =
-  "flex items-center gap-3 rounded-(--pk-r-md) bg-(--pk-card) px-3.5 py-2.75";
-const PERSON_NAME_CLASS =
-  "min-w-0 flex-1 truncate text-[15px] font-semibold text-(--pk-ink)";
-const STATUS_MENTION_CLASS = "text-sm text-(--pk-subtle)";
+const PANEL_CLASS = "rounded-(--pk-r-panel) bg-(--pk-card) px-5 py-4";
+const PANEL_TITLE_CLASS =
+  "text-[23px] leading-tight font-bold tracking-[-0.03em] text-(--pk-ink)";
+const LIST_CLASS = "mt-1 divide-y divide-(--pk-page)";
 </script>
 
 <template>
-  <div class="space-y-5">
+  <div class="space-y-3">
     <!-- Chargement / erreur : uniquement tant qu'aucun bundle n'est en
          place — des listes chargées restent affichées pendant les
          rafraîchissements et les actions (pas de clignotement). -->
@@ -319,320 +251,235 @@ const STATUS_MENTION_CLASS = "text-sm text-(--pk-subtle)";
     </div>
 
     <template v-else>
-      <!-- Recherche par pseudo exact — seul point d'entrée d'une relation. -->
-      <form class="space-y-2.5" @submit.prevent="onSearchSubmit">
-        <UFormField
-          label="Ajouter un joueur"
-          name="displayName"
-          :error="searchInlineError ?? undefined"
-          :ui="{
-            label:
-              'text-[15px] font-semibold text-(--pk-subtle)',
-          }"
-        >
-          <div class="flex gap-2">
-            <UInput
-              v-model="searchInput"
-              placeholder="Pseudo exact"
-              icon="i-lucide-search"
-              class="min-w-0 flex-1"
+      <section v-if="friendshipBundle.received.length > 0" :class="PANEL_CLASS">
+        <h2 :class="PANEL_TITLE_CLASS">
+          {{
+            friendshipBundle.received.length > 1
+              ? "Ils veulent devenir vos amis"
+              : "Une demande d'ami"
+          }}
+        </h2>
+        <ul :class="LIST_CLASS">
+          <li
+            v-for="request in friendshipBundle.received"
+            :key="request.userId"
+            class="pb-3 last:pb-1"
+          >
+            <LigneJoueur
+              :user-id="request.userId"
+              :display-name="request.displayName"
+              @visit="(event) => rememberFriendsOrigin(event, request.userId)"
             />
+            <div class="grid grid-cols-2 gap-2.5">
+              <UButton
+                color="neutral"
+                variant="outline"
+                block
+                size="lg"
+                :loading="isActionPending(request.userId, 'refuse')"
+                :disabled="isActionPending(request.userId)"
+                :aria-label="`Refuser la demande de ${request.displayName}`"
+                class="bg-(--pk-page)"
+                @click="refuseRequest(request)"
+              >
+                Refuser
+              </UButton>
+              <UButton
+                color="primary"
+                block
+                size="lg"
+                :loading="isActionPending(request.userId, 'accept')"
+                :disabled="isActionPending(request.userId)"
+                :aria-label="`Accepter la demande de ${request.displayName}`"
+                @click="acceptRequest(request)"
+              >
+                Accepter
+              </UButton>
+            </div>
+          </li>
+        </ul>
+      </section>
+
+      <section :class="PANEL_CLASS">
+        <h2 :class="PANEL_TITLE_CLASS">Ajouter un ami</h2>
+        <form class="mt-3 mb-1" @submit.prevent="onSearchSubmit">
+          <UFormField
+            name="displayName"
+            :error="searchInlineError ?? undefined"
+          >
+            <div class="flex gap-2">
+              <UInput
+                v-model="searchInput"
+                variant="soft"
+                placeholder="Son pseudo exact"
+                aria-label="Son pseudo exact"
+                autocomplete="off"
+                class="min-w-0 flex-1"
+              />
+              <UButton
+                type="submit"
+                color="neutral"
+                icon="i-lucide-search"
+                aria-label="Rechercher"
+                :loading="isSearching"
+                :disabled="!canSearch"
+                size="xl"
+                square
+                class="w-14 shrink-0 justify-center"
+              />
+            </div>
+          </UFormField>
+
+          <!-- Introuvable est un résultat comme un autre, pas une erreur. -->
+          <p
+            v-if="searchOutcome === 'not_found'"
+            class="mt-3 text-[15px] text-(--pk-subtle)"
+          >
+            Aucun compte ne porte ce pseudo.
+          </p>
+
+          <div
+            v-else-if="searchOutcome !== 'idle' && searchResult !== null"
+            class="mt-2"
+          >
+            <LigneJoueur
+              :user-id="searchResult.userId"
+              :display-name="searchResult.displayName"
+              :mention="MENTION_BY_OUTCOME[searchOutcome]"
+              @visit="(event) => rememberResultOrigin(event)"
+            >
+              <UButton
+                v-if="searchOutcome === 'request_sent'"
+                variant="ghost"
+                color="neutral"
+                :loading="isActionPending(searchResult.userId, 'cancel')"
+                class="shrink-0"
+                @click="cancelSentRequest(searchResult)"
+              >
+                Annuler
+              </UButton>
+              <UButton
+                v-else-if="searchOutcome === 'blocked'"
+                variant="ghost"
+                color="neutral"
+                :loading="isActionPending(searchResult.userId, 'unblock')"
+                class="shrink-0"
+                @click="unblock(searchResult)"
+              >
+                Débloquer
+              </UButton>
+            </LigneJoueur>
             <UButton
-              type="submit"
-              color="neutral"
-              :loading="isSearching"
-              :disabled="!canSearch"
-              size="lg"
-              class="shrink-0 px-4"
-            >
-              Rechercher
-            </UButton>
-          </div>
-        </UFormField>
-
-        <!-- Résultat : l'état est indiqué AVANT d'appuyer, l'action est
-             adaptée. Introuvable = phrase neutre, jamais une erreur. -->
-        <p
-          v-if="searchOutcome === 'not_found'"
-          class="text-sm text-(--pk-subtle)"
-        >
-          Aucun compte ne porte ce pseudo.
-        </p>
-
-        <div
-          v-else-if="searchOutcome !== 'idle' && searchResult !== null"
-          :class="PERSON_ROW_CLASS"
-        >
-          <BouleAvatar tone="steel" :size="40">
-            <span class="text-(--pk-ink)">
-              {{ searchResult.displayName.charAt(0).toUpperCase() }}
-            </span>
-          </BouleAvatar>
-          <div class="min-w-0 flex-1">
-            <NuxtLink
-              :to="`/profile/${searchResult.userId}`"
-              :class="PERSON_NAME_CLASS"
-              class="block"
-              @click="rememberFriendsOrigin($event, searchResult.userId)"
-            >
-              {{ searchResult.displayName }}
-            </NuxtLink>
-            <p v-if="searchOutcome === 'self'" :class="STATUS_MENTION_CLASS">
-              C'est vous
-            </p>
-            <p
-              v-else-if="searchOutcome === 'friends'"
-              :class="STATUS_MENTION_CLASS"
-            >
-              Vous êtes amis
-            </p>
-            <p
-              v-else-if="searchOutcome === 'request_sent'"
-              :class="STATUS_MENTION_CLASS"
-            >
-              Demande envoyée
-            </p>
-            <p
-              v-else-if="searchOutcome === 'request_received'"
-              :class="STATUS_MENTION_CLASS"
-            >
-              Vous a envoyé une demande
-            </p>
-            <p
-              v-else-if="searchOutcome === 'blocked'"
-              :class="STATUS_MENTION_CLASS"
-            >
-              Vous avez bloqué ce joueur
-            </p>
-          </div>
-          <UButton
-            v-if="searchOutcome === 'none'"
-            color="primary"
-            :loading="isSubmittingSearchRequest"
-            class="shrink-0 px-3.5"
-            @click="requestFromSearch(searchResult)"
-          >
-            Envoyer une demande
-          </UButton>
-          <UButton
-            v-else-if="searchOutcome === 'request_received'"
-            color="primary"
-            :loading="isActionPending(searchResult.userId, 'accept')"
-            class="shrink-0 px-3.5"
-            @click="acceptRequest(searchResult)"
-          >
-            Accepter
-          </UButton>
-          <UButton
-            v-else-if="searchOutcome === 'request_sent'"
-            variant="ghost"
-            color="neutral"
-            :loading="isActionPending(searchResult.userId, 'cancel')"
-            class="shrink-0"
-            @click="cancelSentRequest(searchResult)"
-          >
-            Annuler
-          </UButton>
-          <UButton
-            v-else-if="searchOutcome === 'blocked'"
-            variant="ghost"
-            color="neutral"
-            :loading="isActionPending(searchResult.userId, 'unblock')"
-            class="shrink-0"
-            @click="unblock(searchResult)"
-          >
-            Débloquer
-          </UButton>
-        </div>
-      </form>
-
-      <FiltrePilules v-model="activeTab" :options="tabOptions" />
-
-      <!-- Amis -->
-      <ul v-if="activeTab === 'friends' && friendshipBundle.friends.length > 0" class="space-y-2.5">
-        <li
-          v-for="friend in friendshipBundle.friends"
-          :key="friend.userId"
-          :class="PERSON_ROW_CLASS"
-        >
-          <BouleAvatar tone="steel" :size="40">
-            <span class="text-(--pk-ink)">
-              {{ friend.displayName.charAt(0).toUpperCase() }}
-            </span>
-          </BouleAvatar>
-          <NuxtLink
-            :to="`/profile/${friend.userId}`"
-            :class="PERSON_NAME_CLASS"
-            @click="rememberFriendsOrigin($event, friend.userId)"
-          >
-            {{ friend.displayName }}
-          </NuxtLink>
-          <UButton
-            variant="ghost"
-            color="error"
-            :loading="isActionPending(friend.userId, 'remove')"
-            class="shrink-0"
-            @click="askRemoval(friend)"
-          >
-            Retirer
-          </UButton>
-        </li>
-      </ul>
-      <p
-        v-else-if="activeTab === 'friends'"
-        class="py-8 text-center text-sm text-(--pk-subtle)"
-      >
-        Aucun ami pour l'instant. Recherchez un joueur par son pseudo pour
-        envoyer une demande.
-      </p>
-
-      <!-- Demandes reçues -->
-      <ul
-        v-if="activeTab === 'received' && friendshipBundle.received.length > 0"
-        class="space-y-2.5"
-      >
-        <li
-          v-for="request in friendshipBundle.received"
-          :key="request.userId"
-          :class="PERSON_ROW_CLASS"
-          class="flex-wrap"
-        >
-          <BouleAvatar tone="steel" :size="40">
-            <span class="text-(--pk-ink)">
-              {{ request.displayName.charAt(0).toUpperCase() }}
-            </span>
-          </BouleAvatar>
-          <NuxtLink
-            :to="`/profile/${request.userId}`"
-            :class="PERSON_NAME_CLASS"
-            @click="rememberFriendsOrigin($event, request.userId)"
-          >
-            {{ request.displayName }}
-          </NuxtLink>
-          <UButton
-            variant="ghost"
-            color="neutral"
-            :disabled="isActionPending(request.userId)"
-            class="shrink-0"
-            @click="askBlock(request)"
-          >
-            Bloquer
-          </UButton>
-          <div class="grid w-full grid-cols-2 gap-1.5">
-            <UButton
+              v-if="searchOutcome === 'none'"
+              type="button"
               color="primary"
-              :loading="isActionPending(request.userId, 'accept')"
-              :disabled="isActionPending(request.userId)"
-              class="justify-center px-3.5"
-              @click="acceptRequest(request)"
+              block
+              size="lg"
+              :loading="isSubmittingSearchRequest"
+              class="mt-1"
+              @click="requestFromSearch(searchResult)"
+            >
+              Envoyer une demande
+            </UButton>
+            <UButton
+              v-else-if="searchOutcome === 'request_received'"
+              type="button"
+              color="primary"
+              block
+              size="lg"
+              :loading="isActionPending(searchResult.userId, 'accept')"
+              class="mt-1"
+              @click="acceptRequest(searchResult)"
             >
               Accepter
             </UButton>
-            <UButton
-              variant="ghost"
-              color="neutral"
-              :loading="isActionPending(request.userId, 'refuse')"
-              :disabled="isActionPending(request.userId)"
-              class="justify-center"
-              @click="refuseRequest(request)"
-            >
-              Refuser
-            </UButton>
           </div>
-        </li>
-      </ul>
-      <p
-        v-else-if="activeTab === 'received'"
-        class="py-8 text-center text-sm text-(--pk-subtle)"
-      >
-        Aucune demande reçue.
-      </p>
+        </form>
+      </section>
 
-      <!-- Demandes envoyées -->
-      <ul
-        v-if="activeTab === 'sent' && friendshipBundle.sent.length > 0"
-        class="space-y-2.5"
-      >
-        <li
-          v-for="request in friendshipBundle.sent"
-          :key="request.userId"
-          :class="PERSON_ROW_CLASS"
-        >
-          <BouleAvatar tone="steel" :size="40">
-            <span class="text-(--pk-ink)">
-              {{ request.displayName.charAt(0).toUpperCase() }}
-            </span>
-          </BouleAvatar>
-          <NuxtLink
-            :to="`/profile/${request.userId}`"
-            :class="PERSON_NAME_CLASS"
-            @click="rememberFriendsOrigin($event, request.userId)"
-          >
-            {{ request.displayName }}
-          </NuxtLink>
-          <UButton
-            variant="ghost"
-            color="neutral"
-            :loading="isActionPending(request.userId, 'cancel')"
-            class="shrink-0"
-            @click="cancelSentRequest(request)"
-          >
-            Annuler
-          </UButton>
-        </li>
-      </ul>
-      <p
-        v-else-if="activeTab === 'sent'"
-        class="py-8 text-center text-sm text-(--pk-subtle)"
-      >
-        Aucune demande envoyée.
-      </p>
-
-      <section v-if="friendshipBundle.blocked.length > 0" class="space-y-2.5 pt-3">
-        <h2
-          class="text-[15px] font-semibold text-(--pk-subtle)"
-        >
-          Joueurs bloqués
+      <section v-if="friendshipBundle.friends.length > 0" :class="PANEL_CLASS">
+        <h2 :class="PANEL_TITLE_CLASS">
+          {{ friendshipBundle.friends.length }}
+          {{ friendshipBundle.friends.length > 1 ? "amis" : "ami" }}
         </h2>
-        <ul class="space-y-2.5">
-          <li
-            v-for="player in friendshipBundle.blocked"
-            :key="player.userId"
-            :class="PERSON_ROW_CLASS"
-          >
-            <NuxtLink
-              :to="`/profile/${player.userId}`"
-              :class="PERSON_NAME_CLASS"
-              @click="rememberFriendsOrigin($event, player.userId)"
+        <ul :class="LIST_CLASS">
+          <li v-for="friend in friendshipBundle.friends" :key="friend.userId">
+            <LigneJoueur
+              :user-id="friend.userId"
+              :display-name="friend.displayName"
+              @visit="(event) => rememberFriendsOrigin(event, friend.userId)"
             >
-              {{ player.displayName }}
-            </NuxtLink>
-            <UButton
-              variant="ghost"
-              color="neutral"
-              :loading="isActionPending(player.userId, 'unblock')"
-              class="shrink-0"
-              @click="unblock(player)"
+              <UIcon
+                name="i-lucide-chevron-right"
+                class="size-5 shrink-0 text-(--pk-subtle)"
+              />
+            </LigneJoueur>
+          </li>
+        </ul>
+      </section>
+      <section
+        v-else
+        class="flex items-center gap-2 rounded-(--pk-r-panel) bg-(--pk-card) py-3 ps-2 pe-5"
+      >
+        <img
+          :src="matchImage"
+          alt=""
+          width="840"
+          height="720"
+          class="w-28 shrink-0"
+        >
+        <p class="text-base leading-snug text-(--pk-subtle)">
+          Pas encore d'ami. Vos amis voient votre profil, même privé.
+        </p>
+      </section>
+
+      <section v-if="friendshipBundle.sent.length > 0" :class="PANEL_CLASS">
+        <h2 :class="PANEL_TITLE_CLASS">Demandes envoyées</h2>
+        <ul :class="LIST_CLASS">
+          <li v-for="request in friendshipBundle.sent" :key="request.userId">
+            <LigneJoueur
+              :user-id="request.userId"
+              :display-name="request.displayName"
+              @visit="(event) => rememberFriendsOrigin(event, request.userId)"
             >
-              Débloquer
-            </UButton>
+              <UButton
+                variant="ghost"
+                color="neutral"
+                :loading="isActionPending(request.userId, 'cancel')"
+                :aria-label="`Annuler la demande à ${request.displayName}`"
+                class="shrink-0"
+                @click="cancelSentRequest(request)"
+              >
+                Annuler
+              </UButton>
+            </LigneJoueur>
+          </li>
+        </ul>
+      </section>
+
+      <section v-if="friendshipBundle.blocked.length > 0" :class="PANEL_CLASS">
+        <h2 :class="PANEL_TITLE_CLASS">Joueurs bloqués</h2>
+        <ul :class="LIST_CLASS">
+          <li v-for="player in friendshipBundle.blocked" :key="player.userId">
+            <LigneJoueur
+              :user-id="player.userId"
+              :display-name="player.displayName"
+              @visit="(event) => rememberFriendsOrigin(event, player.userId)"
+            >
+              <UButton
+                variant="ghost"
+                color="neutral"
+                :loading="isActionPending(player.userId, 'unblock')"
+                :aria-label="`Débloquer ${player.displayName}`"
+                class="shrink-0"
+                @click="unblock(player)"
+              >
+                Débloquer
+              </UButton>
+            </LigneJoueur>
           </li>
         </ul>
       </section>
     </template>
-
-    <FriendRemoveConfirmModal
-      v-model:open="isRemovalModalOpen"
-      :friend-display-name="friendPendingRemoval?.displayName ?? ''"
-      :is-submitting="friendPendingRemoval !== null && isActionPending(friendPendingRemoval.userId, 'remove')"
-      @confirmed="confirmRemoval"
-    />
-
-    <PlayerBlockConfirmModal
-      v-model:open="isBlockModalOpen"
-      :player-display-name="playerPendingBlock?.displayName ?? ''"
-      :is-submitting="playerPendingBlock !== null && isActionPending(playerPendingBlock.userId, 'block')"
-      @confirmed="confirmBlock"
-    />
   </div>
 </template>

@@ -113,19 +113,15 @@ function cancelInvitation() {
   <div>
     <div
       v-if="userId !== null"
-      class="flex min-h-13 items-center gap-2.5 rounded-(--pk-r-md) bg-(--pk-card) ps-4 pe-1"
+      class="flex min-h-14 items-center gap-2.5 rounded-(--pk-r-md) bg-(--pk-page) ps-4"
+      :class="locked ? 'pe-4' : 'pe-1'"
     >
       <span class="min-w-0 flex-1 truncate text-base text-(--pk-ink)">
-        <span v-if="locked" class="text-(--pk-subtle)">Moi · </span>{{ displayName }}
+        {{ displayName }}
       </span>
-      <UBadge
-        color="neutral"
-        variant="subtle"
-        size="sm"
-        class="shrink-0"
-      >
-        {{ locked ? 'Compte' : 'Sera invité' }}
-      </UBadge>
+      <span class="shrink-0 text-[15px] text-(--pk-subtle)">
+        {{ locked ? 'Vous' : 'Sera invité' }}
+      </span>
       <UButton
         v-if="!locked"
         variant="ghost"
@@ -140,6 +136,7 @@ function cancelInvitation() {
 
     <template v-else>
       <UInput
+        variant="soft"
         :model-value="displayName"
         :placeholder="placeholder"
         :loading="isLookingUp"

@@ -53,11 +53,11 @@ function checkSideSlots(side: FreeMatchSide, slots: FreeMatchSlot[], addIssue: A
   const sideSizeIsOutOfRange
     = slots.length < MIN_PLAYERS_PER_SIDE || slots.length > MAX_PLAYERS_PER_SIDE
   if (sideSizeIsOutOfRange) {
-    addIssue(path, 'Chaque camp compte de 1 à 3 joueurs.')
+    addIssue(path, 'Chaque équipe compte de 1 à 3 joueurs.')
     return
   }
   if (!slots.every(isSlotFilled)) {
-    addIssue(path, `Renseignez tous les joueurs du camp ${side}.`)
+    addIssue(path, 'Écrivez le nom de tous les joueurs.')
     return
   }
   const aNameIsTooLong = slots.some(
@@ -70,7 +70,7 @@ function checkSideSlots(side: FreeMatchSide, slots: FreeMatchSlot[], addIssue: A
 
 function checkSidesAreBalanced(form: FreeMatchFormValues, addIssue: AddIssue) {
   if (form.sideA.length !== form.sideB.length) {
-    addIssue('sideB', 'Les deux camps doivent avoir le même nombre de joueurs.')
+    addIssue('sideB', 'Les deux équipes doivent avoir le même nombre de joueurs.')
   }
 }
 

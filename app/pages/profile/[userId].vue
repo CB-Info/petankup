@@ -13,6 +13,8 @@
 // Header (mode interne) déclaré via useAppHeader, rendu une fois par le layout.
 
 import type { ButtonProps } from "@nuxt/ui";
+import matchImage from "~/assets/illustrations/partie.webp";
+import type { HeaderAction, HeaderMenuItem } from "../../composables/useAppHeader";
 import type {
   ProfileViewpoint,
   Teammate,
@@ -98,7 +100,7 @@ async function refreshProfile(): Promise<void> {
 // bloc n'est rendu que bundle en place : statut inconnu → silence, pas
 // d'écran d'erreur pour un bloc secondaire. Réservé au profil d'autrui,
 // garanti par le `!isSelfProfile` explicite de sa branche : le v-if du hero
-// (« Modifier mes infos ») ne suffit plus depuis l'aperçu extérieur, qui le
+// (« Modifier ») ne suffit plus depuis l'aperçu extérieur, qui le
 // désactive sur son propre profil.
 const friendshipStore = useFriendshipStore();
 const { friendshipBundle } = storeToRefs(friendshipStore);
@@ -310,7 +312,7 @@ const journalFilter = ref<JournalFilter>("all");
 const JOURNAL_FILTER_OPTIONS: Array<{ value: JournalFilter; label: string }> = [
   { value: "all", label: "Tout" },
   { value: "tournaments", label: "Tournois" },
-  { value: "free_matches", label: "Matchs libres" },
+  { value: "free_matches", label: "Parties" },
 ];
 
 const journalEntries = computed(() =>
@@ -321,17 +323,20 @@ const visibleEntries = computed(() =>
   filterJournal(journalEntries.value, journalFilter.value),
 );
 
-// Message de la liste vide : journal entièrement vide, ou filtre sans
-// résultat — jamais une liste vide sans explication.
-const journalEmptyMessage = computed(() => {
-  if (journalEntries.value.length === 0) {
-    return "Aucune partie dans le journal pour l'instant.";
-  }
-  if (journalFilter.value === "tournaments") {
-    return "Aucun tournoi dans le journal.";
-  }
-  return "Aucun match libre dans le journal.";
-});
+// Un filtre sans résultat le dit, plutôt qu'une liste vide.
+const emptyFilterMessage = computed(() =>
+  journalFilter.value === "tournaments"
+    ? "Aucun tournoi dans le journal."
+    : "Aucune simple partie dans le journal.",
+);
+
+// Rien à montrer : une seule phrase remplace les chiffres et le journal.
+const hasPlayedNothing = computed(
+  () =>
+    stats.value === null &&
+    freeMatchStats.value === null &&
+    journalEntries.value.length === 0,
+);
 
 // « Introuvable » recouvre deux causes, distinctes de l'état d'erreur :
 // un id malformé (tranché sans appel), ou un chargement effectif revenu
@@ -410,6 +415,9 @@ onBeforeRouteLeave((to) => {
   }
 });
 
+const RELATION_LINE_CLASS =
+  "flex min-h-16 items-center gap-3 rounded-(--pk-r-card) bg-(--pk-card) ps-5 pe-2 text-base text-(--pk-ink)";
+
 // En aperçu, le header dit qu'on est en aperçu et ramène au compte (d'où
 // l'on est venu) ; le bandeau de la page offre la même sortie.
 const PREVIEW_BACK_LINK = { label: "Compte", to: "/account" };
@@ -418,19 +426,68 @@ const PREVIEW_EXIT_ACTIONS: ButtonProps[] = [
     label: "Quitter l'aperçu",
     to: "/account",
     color: "neutral",
-    variant: "outline",
-    class: "h-11 justify-center text-sm font-bold ",
+    variant: "solid",
+    size: "md",
   },
 ];
 
-// Config header. watchEffect pour suivre le pseudo (arrive après le mount).
+// En-tête : le pseudo, et les gestes rares rangés dans le menu « ⋯ ».
 const { set: setHeader } = useAppHeader();
+
+function buildHeaderActions(): HeaderAction[] {
+  if (!isSelfProfile.value || isPreviewingAsStranger.value) return [];
+  return [
+    {
+      id: "account",
+      icon: "i-lucide-settings",
+      label: "Mon compte",
+      ariaLabel: "Mon compte",
+      onClick: () => void navigateTo("/account"),
+    },
+  ];
+}
+
+function buildMenuItems(displayName: string): HeaderMenuItem[] {
+  if (isSelfProfile.value) return [];
+  const menuItems: HeaderMenuItem[] = [
+    {
+      label: "Signaler",
+      icon: "i-lucide-flag",
+      onSelect: () => reportProfile(displayName),
+    },
+  ];
+  // Sans la liste des relations, on ne sait pas ce qui peut être défait.
+  if (friendshipBundle.value === null) return menuItems;
+  if (friendshipStatus.value === "friends") {
+    menuItems.push({
+      label: "Retirer de mes amis",
+      icon: "i-lucide-user-minus",
+      isDestructive: true,
+      onSelect: () => (isRemovalModalOpen.value = true),
+    });
+  }
+  if (friendshipStatus.value !== "blocked") {
+    menuItems.push({
+      label: "Bloquer",
+      icon: "i-lucide-ban",
+      isDestructive: true,
+      onSelect: () => (isBlockModalOpen.value = true),
+    });
+  }
+  return menuItems;
+}
+
 watchEffect(() => {
+  const displayName = profile.value?.displayName;
+  const isMyFriend =
+    !isSelfProfile.value && friendshipStatus.value === "friends";
   setHeader({
     mode: "interne",
-    kicker: isPreviewingAsStranger.value ? "Aperçu" : "Profil",
-    title: profile.value?.displayName ?? "Profil",
+    title: displayName ?? "Profil",
+    subtitle: isMyFriend ? "Vous êtes amis" : undefined,
     back: isPreviewingAsStranger.value ? PREVIEW_BACK_LINK : headerBackLink.value,
+    actions: displayName === undefined ? [] : buildHeaderActions(),
+    menuItems: displayName === undefined ? [] : buildMenuItems(displayName),
   });
 });
 
@@ -495,12 +552,10 @@ useHead({
       </UButton>
     </div>
 
-    <div v-else-if="profile" class="space-y-6">
+    <div v-else-if="profile" class="space-y-3">
       <!-- Aperçu extérieur (C6) : ce bundle a été composé par la base comme
            pour un tiers. Le bandeau dit qu'on est en aperçu et permet d'en
-           sortir. « Modifier mes infos » est masqué (une affordance de
-           propriétaire n'a pas sa place dans la vue d'un tiers) ; le bloc
-           amitié ne s'applique pas à soi. -->
+           sortir. -->
       <UAlert
         v-if="isPreviewingAsStranger"
         icon="i-lucide-eye"
@@ -510,158 +565,93 @@ useHead({
         description="Ce que voit un joueur qui n'est pas votre ami."
         :actions="PREVIEW_EXIT_ACTIONS"
         :ui="{
-          root: 'rounded-(--pk-r-card) bg-(--pk-card) px-3.5 py-3',
-          icon: 'size-5 text-primary',
-          title: 'text-sm font-bold text-(--pk-ink)',
-          description: 'text-sm text-(--pk-subtle) opacity-100',
+          root: 'rounded-(--pk-r-panel) bg-(--pk-card) p-5',
+          icon: 'size-6 text-(--pk-ink)',
+          title: 'text-lg leading-tight font-semibold text-(--pk-ink)',
+          description: 'text-base text-(--pk-subtle) opacity-100',
         }"
       />
 
-      <!-- Hero : boule + pseudo + (soi uniquement, hors aperçu) bouton
-           Modifier. Rendu tel quel sur un profil masqué : le pseudo et
-           l'avatar restent visibles, et c'est ici qu'on demande la personne
-           en ami. -->
-      <div class="flex flex-col items-center gap-3 pt-2 text-center">
-        <BouleAvatar
-          tone="steel"
-          :size="96"
-          :aria-label="`Profil de ${profile.displayName}`"
-        >
-          <span class="text-(--pk-ink)">
-            {{ profile.displayName.charAt(0).toUpperCase() }}
-          </span>
-        </BouleAvatar>
-        <h2 class="text-[22px] tracking-[-0.03em] font-bold text-(--pk-ink)">
-          {{ profile.displayName }}
-        </h2>
+      <!-- Relation avec ce joueur : rien tant qu'elle n'est pas connue, rien
+           non plus entre amis (c'est dit sous le pseudo). -->
+      <template v-if="!isSelfProfile && friendshipBundle !== null">
         <UButton
-          v-if="isSelfProfile && !isPreviewingAsStranger"
-          to="/account"
+          v-if="friendshipStatus === 'none'"
           color="primary"
-          variant="soft"
-          icon="i-lucide-pencil"
-          class="bg-primary-100 px-4.5"
+          block
+          size="xl"
+          :loading="isSubmittingFriendRequest"
+          @click="requestFromProfile(profile.displayName)"
         >
-          Modifier mes infos
+          Demander en ami
         </UButton>
 
-        <!-- Statut d'amitié + action (A3) — profil d'autrui seulement, et
-             seulement une fois le bundle d'amitié en place (statut inconnu
-             → silence). -->
-        <template v-else-if="!isSelfProfile && friendshipBundle !== null">
-          <div
-            v-if="friendshipStatus === 'friends'"
-            class="flex items-center gap-2.5"
-          >
-            <span
-              class="inline-flex items-center gap-1.5 rounded-full bg-(--pk-card) px-3 py-1.5 text-sm font-bold text-(--pk-subtle)"
-            >
-              <UIcon name="i-lucide-check" class="size-3.5" />
-              Amis
-            </span>
+        <section
+          v-else-if="friendshipStatus === 'request_received'"
+          class="rounded-(--pk-r-panel) bg-(--pk-card) p-5"
+        >
+          <p class="text-lg leading-tight font-semibold text-(--pk-ink)">
+            Ce joueur vous demande en ami
+          </p>
+          <div class="mt-3.5 grid grid-cols-2 gap-2.5">
             <UButton
-              variant="ghost"
-              color="error"
-              :loading="isActionPending(userId, 'remove')"
-              @click="isRemovalModalOpen = true"
-            >
-              Retirer
-            </UButton>
-          </div>
-
-          <div
-            v-else-if="friendshipStatus === 'request_sent'"
-            class="flex items-center gap-2.5"
-          >
-            <span class="text-sm text-(--pk-subtle)">Demande envoyée</span>
-            <UButton
-              variant="ghost"
               color="neutral"
-              :loading="isActionPending(userId, 'cancel')"
-              @click="cancelFromProfile"
+              variant="outline"
+              block
+              size="lg"
+              :loading="isActionPending(userId, 'refuse')"
+              :disabled="isActionPending(userId)"
+              class="bg-(--pk-page)"
+              @click="refuseFromProfile"
             >
-              Annuler la demande
+              Refuser
             </UButton>
-          </div>
-
-          <div
-            v-else-if="friendshipStatus === 'request_received'"
-            class="flex flex-col items-center gap-2"
-          >
-            <span class="text-sm text-(--pk-subtle)">Vous a envoyé une demande</span>
-            <div class="flex gap-1.5">
-              <UButton
-                color="primary"
-                :loading="isActionPending(userId, 'accept')"
-                :disabled="isActionPending(userId)"
-                class="px-4"
-                @click="acceptFromProfile"
-              >
-                Accepter
-              </UButton>
-              <UButton
-                variant="ghost"
-                color="neutral"
-                :loading="isActionPending(userId, 'refuse')"
-                :disabled="isActionPending(userId)"
-                @click="refuseFromProfile"
-              >
-                Refuser
-              </UButton>
-            </div>
-          </div>
-
-          <UButton
-            v-else-if="friendshipStatus === 'none'"
-            color="primary"
-            :loading="isSubmittingFriendRequest"
-            class="px-4.5"
-            @click="requestFromProfile(profile.displayName)"
-          >
-            Envoyer une demande
-          </UButton>
-
-          <div
-            v-else-if="friendshipStatus === 'blocked'"
-            class="flex items-center gap-2.5"
-          >
-            <span class="text-sm text-(--pk-subtle)">Vous avez bloqué ce joueur</span>
             <UButton
-              variant="ghost"
-              color="neutral"
-              :loading="isActionPending(userId, 'unblock')"
-              @click="unblockFromProfile"
+              color="primary"
+              block
+              size="lg"
+              :loading="isActionPending(userId, 'accept')"
+              :disabled="isActionPending(userId)"
+              @click="acceptFromProfile"
             >
-              Débloquer
+              Accepter
             </UButton>
           </div>
+        </section>
 
+        <div
+          v-else-if="friendshipStatus === 'request_sent'"
+          :class="RELATION_LINE_CLASS"
+        >
+          <p class="flex-1 font-semibold">Demande envoyée</p>
           <UButton
-            v-if="friendshipStatus !== 'blocked'"
             variant="ghost"
             color="neutral"
-            icon="i-lucide-ban"
-            :disabled="isActionPending(userId)"
-            @click="isBlockModalOpen = true"
+            :loading="isActionPending(userId, 'cancel')"
+            @click="cancelFromProfile"
           >
-            Bloquer
+            Annuler
           </UButton>
-        </template>
+        </div>
 
-        <UButton
-          v-if="!isSelfProfile"
-          variant="ghost"
-          color="neutral"
-          icon="i-lucide-flag"
-          @click="reportProfile(profile.displayName)"
+        <div
+          v-else-if="friendshipStatus === 'blocked'"
+          :class="RELATION_LINE_CLASS"
         >
-          Signaler
-        </UButton>
-      </div>
+          <p class="flex-1 font-semibold">Vous avez bloqué ce joueur</p>
+          <UButton
+            variant="ghost"
+            color="neutral"
+            :loading="isActionPending(userId, 'unblock')"
+            @click="unblockFromProfile"
+          >
+            Débloquer
+          </UButton>
+        </div>
+      </template>
 
       <!-- Profil masqué (A2/C4) : la base n'a renvoyé que le pseudo. Une
-           explication remplace stats et journal (les deux blocs suivants
-           sont sous v-if="!contentIsRestricted") — page lisible, distincte
+           explication remplace stats et journal — page lisible, distincte
            de « Profil introuvable » (branche séparée : ce profil existe). Le
            mot « privé » est ici voulu par la spec ; la règle des entrées du
            journal (ne pas signaler un objet privé) concerne les objets, pas
@@ -674,98 +664,112 @@ useHead({
         title="Profil privé"
         description="Seuls ses amis voient ses statistiques et son journal."
         :ui="{
-          root: 'rounded-(--pk-r-card) bg-(--pk-card) px-3.5 py-3',
-          icon: 'size-5 text-primary',
-          title: 'text-sm font-bold text-(--pk-ink)',
-          description: 'text-sm text-(--pk-subtle) opacity-100',
+          root: 'rounded-(--pk-r-panel) bg-(--pk-card) p-5',
+          icon: 'size-6 text-(--pk-ink)',
+          title: 'text-lg leading-tight font-semibold text-(--pk-ink)',
+          description: 'text-base text-(--pk-subtle) opacity-100',
         }"
       />
 
-      <ProfileStatsCards
-        v-if="!contentIsRestricted"
-        :stats="stats"
-        :free-match-stats="freeMatchStats"
-      />
-
-      <section v-if="!contentIsRestricted" class="space-y-3">
-        <h2
-          class="text-[15px] font-semibold text-(--pk-subtle)"
+      <section
+        v-else-if="hasPlayedNothing"
+        class="flex items-center gap-2 rounded-(--pk-r-panel) bg-(--pk-card) py-3 ps-2 pe-5"
+      >
+        <img
+          :src="matchImage"
+          alt=""
+          width="840"
+          height="720"
+          class="w-28 shrink-0"
         >
-          Journal de bord
-        </h2>
-        <!-- Filtre par type, toujours visible (S5). -->
-        <FiltrePilules
-          v-model="journalFilter"
-          :options="JOURNAL_FILTER_OPTIONS"
-        />
-        <!-- Une entrée est un lien SSI la base dit que le visiteur courant
-             peut ouvrir ce tournoi ou ce match (viewerCanOpen, dérivé par
-             le RPC via les helpers de visibilité — la base décide,
-             l'interface obéit). Entrée non ouvrable : carte statique, sans
-             aucun indicateur (signaler « privé » confirmerait l'existence
-             d'un contenu inaccessible). Sur son propre profil, tout est
-             ouvrable — aucune régression. -->
-        <ul v-if="visibleEntries.length > 0" class="space-y-2.75">
-          <li v-for="entry in visibleEntries" :key="entry.key">
-            <!-- Pas d'aria-label : le nom accessible dérive du contenu de la
-                 carte (rang, tournoi, date, bilan), comme les cartes-liens
-                 de l'accueil. -->
-            <template v-if="entry.kind === 'tournament'">
-              <NuxtLink
-                v-if="entry.result.viewerCanOpen"
-                :to="`/tournaments/${entry.result.tournamentId}`"
-                class="block rounded-(--pk-r-card) transition-opacity hover:opacity-90 active:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                @click="
-                rememberJournalOrigin(
-                  $event,
-                  `/tournaments/${entry.result.tournamentId}`,
-                )
-              "
-              >
-                <ProfileJournalEntry
-                  :result="entry.result"
-                  :teammate-names="teammateNamesFor(entry.result)"
-                  interactive
-                />
-              </NuxtLink>
-              <ProfileJournalEntry
-                v-else
-                :result="entry.result"
-                :teammate-names="teammateNamesFor(entry.result)"
-              />
-            </template>
-            <template v-else>
-              <NuxtLink
-                v-if="entry.freeMatch.viewerCanOpen"
-                :to="`/free-matches/${entry.freeMatch.matchId}`"
-                class="block rounded-(--pk-r-card) transition-opacity hover:opacity-90 active:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                @click="
+        <p class="text-base leading-snug text-(--pk-subtle)">
+          Aucune partie pour l'instant. Les tournois terminés et les simples
+          parties s'afficheront ici.
+        </p>
+      </section>
+
+      <template v-else>
+        <ProfileStatsCards :stats="stats" :free-match-stats="freeMatchStats" />
+
+        <section class="space-y-3 pt-4">
+          <h2
+            class="px-1.5 text-[23px] leading-tight font-bold tracking-[-0.03em] text-(--pk-ink)"
+          >
+            Journal de bord
+          </h2>
+          <FiltrePilules
+            v-model="journalFilter"
+            :options="JOURNAL_FILTER_OPTIONS"
+          />
+          <!-- Une entrée est un lien SSI la base dit que le visiteur courant
+               peut ouvrir ce tournoi ou ce match (viewerCanOpen, dérivé par
+               le RPC via les helpers de visibilité — la base décide,
+               l'interface obéit). Entrée non ouvrable : carte statique, sans
+               aucun indicateur (signaler « privé » confirmerait l'existence
+               d'un contenu inaccessible). Sur son propre profil, tout est
+               ouvrable — aucune régression. -->
+          <ul v-if="visibleEntries.length > 0" class="space-y-2.5">
+            <li v-for="entry in visibleEntries" :key="entry.key">
+              <!-- Pas d'aria-label : le nom accessible dérive du contenu de la
+                   carte (rang, tournoi, date, bilan), comme les cartes-liens
+                   de l'accueil. -->
+              <template v-if="entry.kind === 'tournament'">
+                <NuxtLink
+                  v-if="entry.result.viewerCanOpen"
+                  :to="`/tournaments/${entry.result.tournamentId}`"
+                  class="block rounded-(--pk-r-card) transition-opacity hover:opacity-90 active:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                  @click="
                   rememberJournalOrigin(
                     $event,
-                    `/free-matches/${entry.freeMatch.matchId}`,
+                    `/tournaments/${entry.result.tournamentId}`,
                   )
                 "
-              >
+                >
+                  <ProfileJournalEntry
+                    :result="entry.result"
+                    :teammate-names="teammateNamesFor(entry.result)"
+                    interactive
+                  />
+                </NuxtLink>
+                <ProfileJournalEntry
+                  v-else
+                  :result="entry.result"
+                  :teammate-names="teammateNamesFor(entry.result)"
+                />
+              </template>
+              <template v-else>
+                <NuxtLink
+                  v-if="entry.freeMatch.viewerCanOpen"
+                  :to="`/free-matches/${entry.freeMatch.matchId}`"
+                  class="block rounded-(--pk-r-card) transition-opacity hover:opacity-90 active:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                  @click="
+                    rememberJournalOrigin(
+                      $event,
+                      `/free-matches/${entry.freeMatch.matchId}`,
+                    )
+                  "
+                >
+                  <ProfileFreeMatchEntry
+                    :free-match="entry.freeMatch"
+                    :teammate-names="playerNamesFor(entry.freeMatch.teammates)"
+                    :opponent-names="playerNamesFor(entry.freeMatch.opponents)"
+                    interactive
+                  />
+                </NuxtLink>
                 <ProfileFreeMatchEntry
+                  v-else
                   :free-match="entry.freeMatch"
                   :teammate-names="playerNamesFor(entry.freeMatch.teammates)"
                   :opponent-names="playerNamesFor(entry.freeMatch.opponents)"
-                  interactive
                 />
-              </NuxtLink>
-              <ProfileFreeMatchEntry
-                v-else
-                :free-match="entry.freeMatch"
-                :teammate-names="playerNamesFor(entry.freeMatch.teammates)"
-                :opponent-names="playerNamesFor(entry.freeMatch.opponents)"
-              />
-            </template>
-          </li>
-        </ul>
-        <p v-else class="text-sm text-(--pk-subtle)">
-          {{ journalEmptyMessage }}
-        </p>
-      </section>
+              </template>
+            </li>
+          </ul>
+          <p v-else class="px-1.5 py-3 text-base text-(--pk-subtle)">
+            {{ emptyFilterMessage }}
+          </p>
+        </section>
+      </template>
 
       <FriendRemoveConfirmModal
         v-model:open="isRemovalModalOpen"
