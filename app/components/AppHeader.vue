@@ -1,16 +1,6 @@
 <script lang="ts">
 // Types publics du composant, importables par les écrans via
-// `import type { HeaderTournoi } from './AppHeader.vue'`.
-export interface HeaderTournoi {
-  /** Titre du tournoi, multi-ligne via \n (rendu whitespace-pre-line). */
-  titre: string;
-  matchsJoues: number;
-  matchsTotal: number;
-  equipes: number;
-  /** Label du CTA, ex. « Reprendre le tournoi ». */
-  ctaLabel: string;
-}
-
+// `import type { HeaderOnglet } from './AppHeader.vue'`.
 export type HeaderMode = "interne" | "accueil";
 
 export type HeaderOnglet = {
@@ -21,10 +11,9 @@ export type HeaderOnglet = {
 
 <script setup lang="ts">
 // En-tête de presque tous les écrans, posé sur le fond de page, en deux
-// variantes : `interne` (retour, actions, titre, onglets) et `accueil` (nom de
-// l'application, compte, tournoi en cours). Purement présentationnel :
-// navigation, onglet actif et initiale du profil appartiennent au parent ; le
-// bouton du tournoi émet `reprendre` sans câbler de navigation.
+// variantes : `interne` (retour, actions, titre, onglets) et `accueil` (titre et
+// bouton du compte). Purement présentationnel : navigation, onglet actif et
+// initiale du profil appartiennent au parent.
 //
 // Les boutons ronds et les onglets sont natifs : ce sont des contrôles de
 // navigation à forme fixe, pas des actions (`UButton`).
@@ -32,7 +21,6 @@ export type HeaderOnglet = {
 const props = withDefaults(
   defineProps<{
     mode?: HeaderMode;
-    /** Requis en mode interne ; en mode accueil le titre vit dans `tournoi`. */
     title?: string;
     /** Courte ligne au-dessus du titre. */
     kicker?: string;
@@ -43,8 +31,6 @@ const props = withDefaults(
     activeTab?: string;
     /** Initiale du bouton de compte (mode accueil). */
     profileInitial?: string;
-    /** Tournoi en cours (mode accueil). Absent = état vide. */
-    tournoi?: HeaderTournoi;
   }>(),
   {
     mode: "interne",
@@ -56,7 +42,6 @@ const props = withDefaults(
     tabs: undefined,
     activeTab: undefined,
     profileInitial: undefined,
-    tournoi: undefined,
   },
 );
 
@@ -64,7 +49,6 @@ const emit = defineEmits<{
   close: [];
   "tab-change": [tabId: string];
   profile: [];
-  reprendre: [];
 }>();
 
 const slots = useSlots();
@@ -84,47 +68,21 @@ const ROUND_BUTTON_CLASS =
 <template>
   <header class="px-4 pt-[calc(env(safe-area-inset-top)+0.75rem)]">
     <template v-if="isAccueil">
-      <div class="flex items-center justify-between ps-1.5">
-        <span class="text-[28px] font-bold tracking-[-0.03em] text-(--pk-ink)">
-          Pétankup
-        </span>
+      <div class="flex items-center justify-between gap-3 ps-1.5">
+        <h1
+          class="min-w-0 text-[32px] leading-[1.05] font-bold tracking-[-0.03em] text-(--pk-ink) wrap-anywhere"
+        >
+          {{ title }}
+        </h1>
         <button
           type="button"
           aria-label="Mon compte"
-          class="inline-flex size-12 items-center justify-center rounded-full bg-(--pk-ink) text-lg font-bold text-white"
+          class="inline-flex size-12 shrink-0 items-center justify-center rounded-full bg-(--pk-ink) text-lg font-bold text-white"
           @click="emit('profile')"
         >
           {{ profileInitial }}
         </button>
       </div>
-
-      <section
-        v-if="tournoi"
-        class="mt-4 rounded-(--pk-r-panel) bg-(--pk-card) p-5"
-      >
-        <StatutBadge statut="in_progress" live />
-        <h1
-          class="mt-1.5 text-[32px] leading-[1.05] font-bold tracking-[-0.03em] whitespace-pre-line text-(--pk-ink) wrap-anywhere"
-        >
-          {{ tournoi.titre }}
-        </h1>
-        <p class="mt-2.5 text-[15px] text-(--pk-subtle) tabular-nums">
-          {{ tournoi.matchsJoues }}/{{ tournoi.matchsTotal }} matchs joués ·
-          {{ tournoi.equipes }} équipes
-        </p>
-        <!-- ms-0 : `block` pousserait la flèche au bord droit. -->
-        <UButton
-          color="primary"
-          size="xl"
-          block
-          trailing-icon="i-lucide-arrow-right"
-          class="mt-4.5"
-          :ui="{ trailingIcon: 'ms-0 size-5' }"
-          @click="emit('reprendre')"
-        >
-          {{ tournoi.ctaLabel }}
-        </UButton>
-      </section>
     </template>
 
     <template v-else>

@@ -75,9 +75,15 @@ export default defineAppConfig({
       ],
     },
     input: {
-      variants: { variant: { outline: FIELD_BASE_CLASS } },
+      // `soft` : champ gris, posé dans un bloc blanc.
+      variants: {
+        variant: {
+          outline: FIELD_BASE_CLASS,
+          soft: `${FIELD_BASE_CLASS} min-h-14 bg-(--pk-page)`,
+        },
+      },
       compoundVariants: [
-        { variant: 'outline', class: 'px-4 md:text-base' },
+        { variant: ['outline', 'soft'], class: 'px-4 md:text-base' },
         { leading: true, variant: 'outline', class: 'ps-11' },
         { trailing: true, variant: 'outline', class: 'pe-11' },
       ],

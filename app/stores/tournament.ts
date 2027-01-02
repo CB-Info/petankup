@@ -26,6 +26,8 @@ import { buildFinalRanking, generateFirstRoundMatches } from '../utils/final-pha
 import { listQualifiedTeams } from '../utils/pool-phase'
 import { drawPools, generatePoolMatches } from '../utils/pools'
 import { validateMatchScore } from '../utils/score'
+import { countMatchProgress, pickTournamentInProgress } from '../utils/home-display'
+import type { MatchProgress } from '../utils/home-display'
 import { keepDisplayedOrder } from '../utils/displayed-order'
 import { useIdentityStore } from './identity'
 import { useProfileStore } from './profile'
@@ -143,6 +145,14 @@ export const useTournamentStore = defineStore('tournament', () => {
         && !memberTournamentIds.has(tournament.id),
     )
   })
+
+  const tournamentInProgress = computed(() =>
+    pickTournamentInProgress(myTournaments.value, sharedTournaments.value),
+  )
+
+  // Avancement du tournoi en cours, pour l'accueil. null : pas encore lu, ou
+  // lecture en échec.
+  const matchProgress = ref<MatchProgress | null>(null)
 
   // Sélecteur dérivé pour les pages qui conditionnent des actions admin
   // sur la propriété du tournoi courant. Encapsule la comparaison ici
@@ -278,6 +288,22 @@ export const useTournamentStore = defineStore('tournament', () => {
         throw error
       }
     })
+  }
+
+  // L'accueil reste utilisable sans l'avancement : un échec n'y est pas annoncé.
+  // Une réponse arrivée après un changement de tournoi est ignorée.
+  async function loadProgressOfTournamentInProgress(): Promise<void> {
+    const tournamentId = tournamentInProgress.value?.id
+    matchProgress.value = null
+    if (tournamentId === undefined) return
+    try {
+      const loadedMatches = await repository.getMatchesByTournament(tournamentId)
+      if (tournamentInProgress.value?.id !== tournamentId) return
+      matchProgress.value = countMatchProgress(loadedMatches)
+    }
+    catch (error) {
+      console.warn('[tournament] avancement du tournoi en cours non lu', error)
+    }
   }
 
   async function createTournament(data: CreateTournamentInput): Promise<Tournament> {
@@ -918,6 +944,7 @@ export const useTournamentStore = defineStore('tournament', () => {
       if (currentSession === null) {
         tournaments.value = []
         myMemberships.value = []
+        matchProgress.value = null
         clearTournamentPeople()
         hasFetchedTournaments.value = false
         lastLoadTournamentsError.value = null
@@ -936,6 +963,8 @@ export const useTournamentStore = defineStore('tournament', () => {
     isLoading,
     myTournaments,
     sharedTournaments,
+    tournamentInProgress,
+    matchProgress,
     publicTournaments,
     isOwnerOfCurrentTournament,
     hasFetchedTournaments,
@@ -944,6 +973,7 @@ export const useTournamentStore = defineStore('tournament', () => {
     currentTournamentMembers,
     currentTournamentInvitations,
     loadTournaments,
+    loadProgressOfTournamentInProgress,
     loadTournamentsForCurrentSession,
     createTournament,
     loadTournament,

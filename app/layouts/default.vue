@@ -41,7 +41,6 @@ const headerProps = computed(() => {
     onProfile,
     onClose,
     onTabChange,
-    onReprendre,
     actions,
     menuItems,
     ...props
@@ -78,9 +77,6 @@ function handleClose() {
 function handleTabChange(tabId: string) {
   header.value?.onTabChange?.(tabId);
 }
-function handleReprendre() {
-  header.value?.onReprendre?.();
-}
 </script>
 
 <template>
@@ -97,7 +93,6 @@ function handleReprendre() {
           @profile="handleProfile"
           @close="handleClose"
           @tab-change="handleTabChange"
-          @reprendre="handleReprendre"
         >
           <template v-if="headerActions.length || dropdownItems.length" #actions>
             <button

@@ -1235,6 +1235,40 @@ describe('useTournamentStore — tournament_members partitioning', () => {
     expect(store.sharedTournaments[0]!.id).toBe(sharedTournament.id)
   })
 
+  it('matchProgress — compte les matchs du tournoi en cours', async () => {
+    const tournament = makeTournament({ ownerId: STUB_USER_ID, status: 'in_progress' })
+    await mockRepositoryRef.current!.createTournament(tournament)
+    const readMatches = vi
+      .spyOn(mockRepositoryRef.current!, 'getMatchesByTournament')
+      .mockResolvedValue([
+        { status: 'completed' },
+        { status: 'pending' },
+      ] as TournamentMatch[])
+
+    const store = useTournamentStore()
+    await store.loadTournamentsForCurrentSession()
+    await store.loadProgressOfTournamentInProgress()
+
+    expect(readMatches).toHaveBeenCalledWith(tournament.id)
+    expect(store.matchProgress).toEqual({ playedMatchCount: 1, matchCount: 2 })
+  })
+
+  it('matchProgress — reste vide, sans lever, si la lecture échoue', async () => {
+    await mockRepositoryRef.current!.createTournament(
+      makeTournament({ ownerId: STUB_USER_ID, status: 'in_progress' }),
+    )
+    vi.spyOn(mockRepositoryRef.current!, 'getMatchesByTournament')
+      .mockRejectedValue(new Error('réseau coupé'))
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+    const store = useTournamentStore()
+    await store.loadTournamentsForCurrentSession()
+    await store.loadProgressOfTournamentInProgress()
+
+    expect(store.matchProgress).toBeNull()
+    warn.mockRestore()
+  })
+
   it('sharedTournaments — empty when no memberships', async () => {
     await mockRepositoryRef.current!.createTournament(
       makeTournament({ ownerId: OTHER_USER_ID, visibility: 'public' }),

@@ -125,9 +125,13 @@ Contrôles à forme fixe (boutons ronds blancs et onglets de l'en-tête, boutons
 
 Choix sélectionné (`CarteSelection`) : contour intérieur noir de 3 px et coche. Onglets (`AppHeader`, `FiltrePilules`) : rail gris, onglet actif blanc.
 
+### Illustrations
+
+Images 3D sur fond transparent dans `app/assets/illustrations/`, une par type de tournoi (`useTournamentIllustration`). Elles sont décoratives (`alt` vide) et ne viennent jamais des utilisateurs.
+
 ### Composants maison
 
-`AppHeader`, `BouleAvatar` (+ util `medalTone`), `StatutBadge`, `CarteTournoi`, `CarteEquipe`, `ScoreboardEquipe`, `LigneClassement` (+ `LigneClassementEntete`), `CarteSelection`, `GoogleLogo`, `PremiereConnexion`, `PageLegale`, `LiensLegaux`, `ConfettisPodium`. **Audit Nuxt UI obligatoire avant tout nouveau composant maison.**
+`AppHeader`, `BouleAvatar` (+ util `medalTone`), `StatutBadge`, `CarteTournoi`, `CarteTournoiEnCours`, `CartePremierTournoi`, `TuileCreation`, `CarteEquipe`, `ScoreboardEquipe`, `LigneClassement` (+ `LigneClassementEntete`), `CarteSelection`, `GoogleLogo`, `PremiereConnexion`, `PageLegale`, `LiensLegaux`, `ConfettisPodium`. **Audit Nuxt UI obligatoire avant tout nouveau composant maison.**
 
 ### Règles de couleur transverses
 

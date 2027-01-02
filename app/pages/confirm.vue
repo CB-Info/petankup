@@ -68,28 +68,24 @@ useHead({ title: "Connexion en cours — Pétankup" });
 </script>
 
 <template>
-  <div
-    class="flex min-h-screen items-center justify-center bg-default p-4 text-default"
-  >
-    <p v-if="pageState === 'loading'" class="text-toned">
+  <div class="mx-auto flex min-h-svh max-w-lg items-center justify-center p-4">
+    <p v-if="pageState === 'loading'" class="text-base text-(--pk-subtle)">
       Connexion en cours…
     </p>
 
-    <UCard v-else class="w-full max-w-md">
-      <template #header>
-        <h1 class="text-xl font-semibold text-(--pk-ink)">Lien invalide</h1>
-      </template>
-
-      <div class="space-y-4">
-        <p class="text-sm text-toned">
-          Ce lien de connexion a expiré ou a déjà été utilisé. Demande un
-          nouveau lien pour te connecter.
-        </p>
-
-        <UButton to="/login" color="primary" size="lg" block>
-          Recevoir un nouveau lien
-        </UButton>
-      </div>
-    </UCard>
+    <main v-else class="w-full rounded-(--pk-r-panel) bg-(--pk-card) p-5">
+      <h1
+        class="text-[31px] leading-[1.02] font-bold tracking-[-0.03em] text-(--pk-ink)"
+      >
+        Ce lien ne marche plus
+      </h1>
+      <p class="mt-2.5 mb-4.5 text-base leading-snug text-(--pk-subtle)">
+        Il a expiré ou a déjà été utilisé. Demandez un nouveau lien pour vous
+        connecter.
+      </p>
+      <UButton to="/login" color="primary" size="xl" block>
+        Recevoir un nouveau lien
+      </UButton>
+    </main>
   </div>
 </template>
