@@ -103,7 +103,6 @@ useHead({ title: "Modifier le tournoi — Pétankup" });
       :initial-values="editableTournament"
       submit-label="Enregistrer"
       :is-submitting="isSubmitting"
-      :shows-visibility="false"
       :shows-format="editableTournament.status === 'draft'"
       @submit="(values) => saveDetails(editableTournament!, values)"
     />

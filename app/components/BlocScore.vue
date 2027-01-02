@@ -10,6 +10,8 @@ const props = defineProps<{
   /** null : champ vidé au clavier. */
   score: number | null;
   isWinner: boolean;
+  /** Bloc bas, sans les treize points. */
+  isCompact?: boolean;
 }>();
 
 // Toujours en texte : la saisie au clavier peut être vide.
@@ -32,17 +34,47 @@ function dotClass(dotNumber: number): string {
 }
 
 const ROUND_BUTTON_CLASS =
-  "flex size-18 shrink-0 items-center justify-center rounded-full max-[340px]:size-14 [@media(max-height:620px)]:size-14";
+  "flex shrink-0 items-center justify-center rounded-full";
+
+type BlocClasses = {
+  block: string;
+  name: string;
+  roundButton: string;
+  buttonIcon: string;
+  score: string;
+};
+
+const LARGE_CLASSES: BlocClasses = {
+  block:
+    "min-h-48 gap-2 rounded-(--pk-r-panel) p-5 [@media(max-height:620px)]:min-h-38 [@media(max-height:620px)]:gap-1 [@media(max-height:620px)]:py-3.5",
+  name: "text-[27px] leading-[1.05]",
+  roundButton: "size-18 max-[340px]:size-14 [@media(max-height:620px)]:size-14",
+  buttonIcon: "size-8",
+  score: "text-[clamp(80px,32vw,130px)] [@media(max-height:620px)]:text-[80px]",
+};
+
+const COMPACT_CLASSES: BlocClasses = {
+  block: "gap-1 rounded-(--pk-r-card) px-4.5 pt-3.5 pb-4",
+  name: "text-lg leading-tight",
+  roundButton: "size-13.5",
+  buttonIcon: "size-6",
+  score: "text-[64px]",
+};
+
+const classes = computed(() =>
+  props.isCompact ? COMPACT_CLASSES : LARGE_CLASSES,
+);
 </script>
 
 <template>
   <section
-    class="flex min-h-48 flex-col justify-between gap-2 rounded-(--pk-r-panel) p-5 [@media(max-height:620px)]:min-h-38 [@media(max-height:620px)]:gap-1 [@media(max-height:620px)]:py-3.5 text-(--pk-ink) transition-colors duration-150"
-    :class="isWinner ? 'bg-primary-500' : 'bg-(--pk-card)'"
+    class="flex flex-col justify-between text-(--pk-ink) transition-colors duration-150"
+    :class="[classes.block, isWinner ? 'bg-primary-500' : 'bg-(--pk-card)']"
   >
     <div class="flex items-baseline justify-between gap-3">
       <h2
-        class="line-clamp-2 min-w-0 text-[27px] leading-[1.05] font-bold tracking-[-0.03em] wrap-anywhere"
+        class="line-clamp-2 min-w-0 font-bold tracking-[-0.03em] wrap-anywhere"
+        :class="classes.name"
       >
         {{ name }}
       </h2>
@@ -56,12 +88,13 @@ const ROUND_BUTTON_CLASS =
         type="button"
         :class="[
           ROUND_BUTTON_CLASS,
+          classes.roundButton,
           isWinner ? 'bg-primary-400' : 'bg-(--pk-page)',
         ]"
         :aria-label="`Retirer un point à ${name}`"
         @click="addPoints(-1)"
       >
-        <UIcon name="i-lucide-minus" class="size-8" />
+        <UIcon name="i-lucide-minus" :class="classes.buttonIcon" />
       </button>
       <input
         type="text"
@@ -71,20 +104,25 @@ const ROUND_BUTTON_CLASS =
         placeholder="0"
         :value="score ?? ''"
         :aria-label="`Points de ${name}`"
-        class="h-[0.9em] w-full min-w-0 bg-transparent text-center text-[clamp(80px,32vw,130px)] [@media(max-height:620px)]:text-[80px] leading-[0.85] font-bold tracking-[-0.035em] tabular-nums focus-visible:outline-none focus-visible:underline focus-visible:decoration-4 focus-visible:underline-offset-8"
+        class="h-[0.9em] w-full min-w-0 bg-transparent text-center leading-[0.85] font-bold tracking-[-0.035em] tabular-nums focus-visible:outline-none focus-visible:underline focus-visible:decoration-4 focus-visible:underline-offset-8"
+        :class="classes.score"
         @input="keepDigitsOnly"
       >
       <button
         type="button"
-        :class="[ROUND_BUTTON_CLASS, 'bg-(--pk-ink) text-white']"
+        :class="[
+          ROUND_BUTTON_CLASS,
+          classes.roundButton,
+          'bg-(--pk-ink) text-white',
+        ]"
         :aria-label="`Ajouter un point à ${name}`"
         @click="addPoints(1)"
       >
-        <UIcon name="i-lucide-plus" class="size-8" />
+        <UIcon name="i-lucide-plus" :class="classes.buttonIcon" />
       </button>
     </div>
 
-    <div aria-hidden="true" class="flex justify-between">
+    <div v-if="!isCompact" aria-hidden="true" class="flex justify-between">
       <span
         v-for="dotNumber in WINNING_SCORE"
         :key="dotNumber"
