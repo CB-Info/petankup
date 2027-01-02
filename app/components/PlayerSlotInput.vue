@@ -127,14 +127,14 @@ function discardTypedName() {
     label-key="label"
     :placeholder="placeholder"
     :create-item="true"
-    :search-input="{ placeholder: 'Rechercher ou saisir un nom…' }"
+    :search-input="{ placeholder: 'Tapez un prénom ou un pseudo' }"
     :content="{ onEscapeKeyDown: discardTypedName }"
     @update:open="onMenuOpenChange"
     @update:model-value="onSelect"
     @create="onCreate"
   >
     <template #create-item-label="{ item }">
-      Garder « {{ item }} » comme nom libre
+      Ajouter « {{ item }} »
     </template>
   </USelectMenu>
 </template>

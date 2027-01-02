@@ -119,7 +119,7 @@ Leur forme est donnée **une seule fois**, dans `app/app.config.ts`. Un écran c
 - `color="neutral"` — bouton noir, pour l'autre action importante (« Terminer le tournoi », « Valider le score »).
 - `variant="ghost"` — annuler, action discrète. `variant="dashed"` — ajouter (« Ajouter une équipe »).
 - `color="light"` — bouton blanc, sur l'écran de nuit.
-- `size="xl"` (56 px) pour l'action principale, `lg` (52 px) dans une fenêtre, `md` (44 px) ailleurs.
+- `size="xl"` (56 px, boutons et champs d’un écran de création) pour l'action principale, `lg` (52 px) dans une fenêtre, `md` (44 px) ailleurs.
 
 Contrôles à forme fixe (boutons ronds blancs et onglets de l'en-tête, boutons +/− du score) = `<button>` natifs.
 
@@ -131,7 +131,7 @@ Images 3D sur fond transparent dans `app/assets/illustrations/`, une par type de
 
 ### Composants maison
 
-`AppHeader`, `BouleAvatar` (+ util `medalTone`), `StatutBadge`, `CarteTournoi`, `CarteTournoiEnCours`, `CartePremierTournoi`, `TuileCreation`, `CarteEquipe`, `ScoreboardEquipe`, `LigneClassement` (+ `LigneClassementEntete`), `CarteSelection`, `GoogleLogo`, `PremiereConnexion`, `PageLegale`, `LiensLegaux`, `ConfettisPodium`. **Audit Nuxt UI obligatoire avant tout nouveau composant maison.**
+`AppHeader`, `BouleAvatar` (+ util `medalTone`), `StatutBadge`, `CarteTournoi`, `CarteTournoiEnCours`, `CartePremierTournoi`, `TuileCreation`, `ChampJour`, `CarteEquipe`, `ScoreboardEquipe`, `LigneClassement` (+ `LigneClassementEntete`), `CarteSelection`, `GoogleLogo`, `PremiereConnexion`, `PageLegale`, `LiensLegaux`, `ConfettisPodium`. **Audit Nuxt UI obligatoire avant tout nouveau composant maison.**
 
 ### Règles de couleur transverses
 

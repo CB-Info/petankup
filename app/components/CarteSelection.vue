@@ -17,6 +17,8 @@ type CarteSelectionOption = {
   label: string;
   description?: string;
   icon?: string;
+  /** Illustration à gauche, à la place de l'icône (cartes pleine largeur). */
+  image?: string;
 };
 
 const props = withDefaults(
@@ -48,8 +50,13 @@ const radioItems = computed(() =>
     value: option.value,
     label: option.label,
     badgeIcon: option.icon,
+    image: option.image,
     subtext: option.description,
   })),
+);
+
+const hasImages = computed(() =>
+  props.options.some((option) => option.image !== undefined),
 );
 
 const FIELDSET_CLASS_BY_COLUMNS: Record<1 | 2 | 3, string> = {
@@ -60,9 +67,10 @@ const FIELDSET_CLASS_BY_COLUMNS: Record<1 | 2 | 3, string> = {
 
 const fieldsetClass = computed(() => FIELDSET_CLASS_BY_COLUMNS[props.columns]);
 
-const labelSizeClass = computed(() =>
-  props.columns === 3 ? "text-[15px]" : "text-[17px]",
-);
+const labelSizeClass = computed(() => {
+  if (hasImages.value) return "text-[22px] tracking-[-0.03em]";
+  return props.columns === 3 ? "text-[15px]" : "text-[17px]";
+});
 </script>
 
 <template>
@@ -74,7 +82,10 @@ const labelSizeClass = computed(() =>
     indicator="hidden"
     :ui="{
       fieldset: fieldsetClass,
-      item: 'relative w-full rounded-(--pk-r-card) border-0 bg-(--pk-card) p-4 has-data-[state=checked]:bg-(--pk-card) has-data-[state=checked]:inset-ring-3 has-data-[state=checked]:inset-ring-(--pk-ink)',
+      item: [
+        hasImages ? 'py-2.5 ps-2 pe-4' : 'p-4',
+        'relative w-full rounded-(--pk-r-card) border-0 bg-(--pk-card) has-data-[state=checked]:bg-(--pk-card) has-data-[state=checked]:inset-ring-3 has-data-[state=checked]:inset-ring-(--pk-ink)',
+      ],
       // text-left : neutralise le `text-center` que la variante
       // indicator=hidden du thème pose sur le wrapper.
       wrapper: 'w-full text-left',
@@ -86,6 +97,14 @@ const labelSizeClass = computed(() =>
         class="flex w-full text-left"
         :class="isHorizontal ? 'items-center gap-2.5' : 'flex-col items-start'"
       >
+        <img
+          v-if="item.image"
+          :src="item.image"
+          alt=""
+          width="840"
+          height="720"
+          class="w-31.5 shrink-0"
+        >
         <span
           v-if="item.badgeIcon"
           class="flex size-9 shrink-0 items-center justify-center rounded-(--pk-r-sm)"
@@ -108,17 +127,19 @@ const labelSizeClass = computed(() =>
           </span>
           <span
             v-if="item.subtext"
-            class="mt-1 block text-sm text-(--pk-subtle)"
+            class="mt-1 block text-(--pk-subtle)"
+            :class="hasImages ? 'text-[15px] leading-snug' : 'text-sm'"
           >
             {{ item.subtext }}
           </span>
         </span>
 
         <!-- Coche : uniquement sur l'option active (le point radio
-             natif est masqué, ceci est l'indicateur de sélection).
+             natif est masqué, ceci est l'indicateur de sélection). Une carte
+             illustrée s'en passe : le contour suffit.
              Verticale : absolue haut-droite ; horizontale : fin de ligne. -->
         <span
-          v-if="item.value === modelValue"
+          v-if="item.value === modelValue && !hasImages"
           class="flex size-6 shrink-0 items-center justify-center rounded-full bg-(--pk-ink)"
           :class="isHorizontal ? '' : 'absolute top-3 right-3'"
         >

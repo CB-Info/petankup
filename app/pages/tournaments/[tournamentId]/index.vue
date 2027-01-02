@@ -5,6 +5,7 @@
 // Header (mode interne, onglets + menu owner) déclaré via useAppHeader et
 // rendu une fois par le layout. L'onglet actif reste piloté par la page :
 // activeTab est un ref local, le header le met à jour via onTabChange.
+import matchImage from "~/assets/illustrations/partie.webp";
 import type {
   Team,
   TournamentMatch,
@@ -367,6 +368,10 @@ const lockedTeamsNotice = computed(() => {
 
 const minimumTeamCount = computed(() =>
   tournamentHasPools.value ? MIN_TEAMS_FOR_POOLS : 2,
+);
+
+const missingTeamsLabel = computed(() =>
+  describeMissingTeams(teams.value.length, minimumTeamCount.value),
 );
 
 const hasEnoughTeamsToStart = computed(
@@ -869,27 +874,45 @@ useHead(() => ({
     <template v-else>
       <!-- ───── Onglet Équipes ───── -->
       <div v-if="activeTab === '0'" class="space-y-4">
-        <div class="flex items-center justify-between">
-          <h2
-            class="text-[15px] font-semibold text-(--pk-subtle)"
-          >
-            {{ teams.length }} équipes inscrites
-          </h2>
-        </div>
-
         <div
           v-if="teams.length === 0"
-          class="space-y-1 rounded-(--pk-r-card) bg-(--pk-card) p-6 text-center"
+          class="rounded-(--pk-r-panel) bg-(--pk-card) px-5 pb-5"
         >
-          <h3 class="text-[17px] font-bold text-(--pk-ink)">
-            Aucune équipe pour l'instant
-          </h3>
-          <p class="text-sm text-(--pk-subtle)">
-            Ajoutez les équipes participantes au tournoi
+          <img
+            :src="matchImage"
+            alt=""
+            width="840"
+            height="720"
+            class="mx-auto w-full max-w-60"
+          >
+          <h2
+            class="text-[31px] leading-[1.02] font-bold tracking-[-0.03em] text-(--pk-ink)"
+          >
+            {{ canEditTeams ? "Qui joue ?" : "Aucune équipe" }}
+          </h2>
+          <template v-if="canEditTeams">
+            <p class="mt-2.5 mb-4.5 text-base leading-snug text-(--pk-subtle)">
+              Ajoutez les équipes une par une. {{ missingTeamsLabel }}
+            </p>
+            <UButton
+              color="primary"
+              block
+              size="xl"
+              @click="openCreateForm"
+            >
+              Ajouter une équipe
+            </UButton>
+          </template>
+          <p v-else class="mt-2.5 text-base leading-snug text-(--pk-subtle)">
+            L’organisateur n’a pas encore ajouté les équipes.
           </p>
         </div>
 
-        <ul v-else class="space-y-2.75">
+        <h2 v-else class="px-1.5 text-[17px] font-semibold text-(--pk-ink)">
+          {{ describeTeamCount(teams.length) }}
+        </h2>
+
+        <ul v-if="teams.length > 0" class="space-y-2.5">
           <li v-for="team in teams" :key="team.id">
             <CarteEquipe
               :name="team.name"
@@ -910,7 +933,7 @@ useHead(() => ({
         </p>
 
         <UButton
-          v-if="canEditTeams"
+          v-if="canEditTeams && teams.length > 0"
           color="primary"
           variant="dashed"
           icon="i-lucide-plus"
@@ -955,12 +978,11 @@ useHead(() => ({
 
         <p
           v-else-if="
-            tournamentStatus === 'draft' && isOwner && tournamentHasPools
+            tournamentStatus === 'draft' && isOwner && teams.length > 0
           "
-          class="text-center text-sm text-(--pk-subtle)"
+          class="text-center text-[15px] text-(--pk-subtle)"
         >
-          Un tournoi en poules se lance à partir de
-          {{ minimumTeamCount }} équipes.
+          {{ missingTeamsLabel }}
         </p>
       </div>
 

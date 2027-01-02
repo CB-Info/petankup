@@ -61,6 +61,17 @@ const topRowVisible = computed(
   () => !!props.back || props.closable || !!slots.actions,
 );
 
+// Un écran simple (retour et titre seuls) tient sur une ligne.
+const titleIsBesideBack = computed(
+  () =>
+    !!props.back &&
+    !props.closable &&
+    !props.kicker &&
+    !props.subtitle &&
+    !hasTabs.value &&
+    !slots.actions,
+);
+
 const ROUND_BUTTON_CLASS =
   "inline-flex size-12 shrink-0 items-center justify-center rounded-full bg-(--pk-card) text-(--pk-ink)";
 </script>
@@ -95,6 +106,12 @@ const ROUND_BUTTON_CLASS =
         >
           <UIcon name="i-lucide-chevron-left" class="size-6" />
         </NuxtLink>
+        <h1
+          v-if="titleIsBesideBack"
+          class="min-w-0 ps-1 text-[29px] leading-[1.05] font-bold tracking-[-0.03em] text-(--pk-ink) wrap-anywhere"
+        >
+          {{ title }}
+        </h1>
         <div class="ml-auto flex items-center gap-2.5">
           <slot name="actions" />
           <button
@@ -109,7 +126,10 @@ const ROUND_BUTTON_CLASS =
         </div>
       </div>
 
-      <div class="px-1.5" :class="topRowVisible ? 'mt-4' : ''">
+      <div
+        v-if="!titleIsBesideBack"
+        class="px-1.5"
+        :class="topRowVisible ? 'mt-4' : ''">
         <p v-if="kicker" class="mb-1 text-[15px] text-(--pk-subtle)">
           {{ kicker }}
         </p>

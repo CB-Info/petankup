@@ -34,6 +34,8 @@ const { showError } = useErrorToast()
 const { announceTeamRefusal } = useTeamFeedback()
 
 const MAX_PLAYERS_PER_TEAM = 3
+// Une doublette, la formation la plus courante. Un emplacement vide est ignoré.
+const DEFAULT_PLAYER_SLOT_COUNT = 2
 
 const openModel = computed({
   get: () => props.open,
@@ -52,9 +54,16 @@ const submitLabel = computed(() => (isEditMode.value ? 'Modifier' : 'Ajouter'))
 // null, nom saisi). PlayerSlotInput maintient ce couple via deux v-model.
 type PlayerSlot = { userId: string | null, displayName: string }
 
+function createEmptyPlayerSlots(): PlayerSlot[] {
+  return Array.from({ length: DEFAULT_PLAYER_SLOT_COUNT }, () => ({
+    userId: null,
+    displayName: '',
+  }))
+}
+
 const state = reactive<{ name: string, players: PlayerSlot[] }>({
   name: '',
-  players: [{ userId: null, displayName: '' }],
+  players: createEmptyPlayerSlots(),
 })
 
 // Un invité en attente garde son compte dans le slot : sans lui, corriger
@@ -76,7 +85,7 @@ function resetStateFromProps() {
   }
   else {
     state.name = computeNextTeamNameDefault(teams.value.map(team => team.name))
-    state.players = [{ userId: null, displayName: '' }]
+    state.players = createEmptyPlayerSlots()
   }
 }
 
@@ -136,6 +145,11 @@ function optionsForSlot(slotIndex: number) {
       ? 'déjà sélectionné'
       : option.disabledReason,
   }))
+}
+
+function slotPlaceholder(slotIndex: number): string {
+  const playerLabel = `Joueur ${slotIndex + 1}`
+  return slotIndex === 0 ? playerLabel : `${playerLabel} (facultatif)`
 }
 
 function addPlayerSlot() {
@@ -234,7 +248,6 @@ function close() {
         <UFormField
           label="Nom de l'équipe"
           name="name"
-          required
         >
           <UInput
             v-model="state.name"
@@ -246,7 +259,7 @@ function close() {
         <UFormField
           label="Joueurs"
           name="players"
-          required
+          help="Un prénom suffit, sans compte."
         >
           <div class="space-y-2">
             <div
@@ -258,7 +271,7 @@ function close() {
                 v-model:user-id="slot.userId"
                 v-model:display-name="slot.displayName"
                 :options="optionsForSlot(slotIndex)"
-                :placeholder="`Joueur ${slotIndex + 1}`"
+                :placeholder="slotPlaceholder(slotIndex)"
                 class="flex-1"
               />
               <UButton
