@@ -100,7 +100,7 @@ Décision de Clément du 2026-12-26 : ouvrir à tout le monde dès avril, sans p
 | 5 | **Protéger les joueurs** : accord avant d'être inscrit à une partie, blocage, revue de ce que montre un profil public, choix du pseudo à la première connexion | Livré le 27/12/2026 | Les points R3 à R6 et les statistiques auto-déclarées sont tranchés, et les remèdes retenus sont livrés |
 | 6 | **Être en règle** : conditions d'utilisation, page sur les données personnelles, suppression de son compte, signalement d'un contenu | Livré le 27/12/2026 | L'écran de connexion mène à de vraies conditions, et un compte se supprime depuis l'application |
 | 7 | **Donner envie de jouer** : un podium animé en fin de tournoi, dont chacun peut partager l'image | Livré le 27/12/2026 | Le podium s'anime à la fin du tournoi et son image s'envoie depuis un téléphone |
-| 8 | **Accueillir un nouveau venu** : premier écran, premiers pas, et passe de design sur les écrans du parcours principal | Mars | Une personne qui découvre l'application crée un tournoi sans aide, et Clément valide ces écrans sur son téléphone |
+| 8 | **Refaire le design et accueillir un nouveau venu** : direction choisie sur quatre écrans (connexion, accueil, tournoi, score) avant de coder, puis appliquée à toute l'application, avec des premiers pas plus simples | Direction avant fin janvier, écrans d'ici mi-mars | Tous les écrans suivent le nouveau design, une personne qui découvre l'application crée un tournoi sans aide, et Clément valide ces écrans sur son téléphone |
 | 9 | **Répéter en conditions réelles** : un vrai tournoi, dehors, sur plusieurs téléphones | Fin mars | Le tournoi va jusqu'au podium sans intervention en base |
 
 **Avant d'annoncer l'ouverture**, faire relire les conditions et la page des données personnelles, par Clément puis par un juriste. Vérifier aussi les quotas et le coût de l'hébergement : sur l'offre gratuite, Supabase met en pause un projet peu actif pendant 7 jours.
@@ -121,7 +121,7 @@ Décision de Clément du 2026-12-26 : ouvrir à tout le monde dès avril, sans p
 
 **Reporté, sans date** (Clément, 2026-12-26) : la connexion par email ouverte à toutes les adresses. Elle demande un nom de domaine, et la connexion Google suffit pour l'instant. Le champ email reste affiché, par choix, en attendant ; le lien ne part aujourd'hui que vers l'adresse vérifiée.
 
-**Reporté après la saison** : internationalisation · notifications · recherche ouverte de joueurs (O1 : aujourd'hui un tournoi, un match ou le pseudo exact) · surveillance en production et tests de bout en bout · suite de la gamification · refonte complète du design · petites dettes, à traiter quand on touche au code concerné.
+**Reporté après la saison** : internationalisation · notifications · recherche ouverte de joueurs (O1 : aujourd'hui un tournoi, un match ou le pseudo exact) · surveillance en production et tests de bout en bout · suite de la gamification · petites dettes, à traiter quand on touche au code concerné.
 
 ### Horizon 4 — Clubs & associations
 
@@ -137,7 +137,7 @@ Entité organisation (membres, rôles), tournois rattachés à un club, multi-or
 
 **Qualité et outillage** — l'intégration continue est en place. Restent les tests de bout en bout et la surveillance en production, jamais abordés à ce jour. Les contrôles SQL (`supabase/tests`) se lancent encore à la main.
 
-**Refonte du design** — quand l'application sera complète, décision de Clément.
+**Refonte du design** — avancée avant l'ouverture, au chantier 8 (Clément, 2027-01-02), pour ne pas adapter la suite à un aspect qui va changer. Pas de nouvelle fonctionnalité pendant ce temps.
 
 ---
 
