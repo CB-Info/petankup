@@ -60,21 +60,21 @@ const firstRoundPairings = computed(() => {
 
 <template>
   <section
-    class="space-y-3 rounded-(--pk-r-card) bg-(--pk-card) p-4"
+    class="space-y-3 rounded-(--pk-r-panel) bg-(--pk-card) p-5"
   >
-    <h2 class="text-[17px] font-bold text-(--pk-ink)">
+    <h2 class="text-[23px] leading-tight font-bold tracking-[-0.03em] text-(--pk-ink)">
       Phase finale
     </h2>
 
     <p
       v-if="remainingMatchCount > 0"
-      class="text-sm text-(--pk-subtle)"
+      class="text-[15px] text-(--pk-subtle)"
     >
       {{ remainingMatchesMessage }}
     </p>
 
     <template v-else>
-      <p class="text-sm text-(--pk-subtle)">
+      <p class="text-[15px] text-(--pk-subtle)">
         Les poules sont terminées. Voici les {{ firstRoundName }} :
       </p>
       <ul class="space-y-2.75">
@@ -87,7 +87,7 @@ const firstRoundPairings = computed(() => {
           <p
             v-for="side in pairing.sides"
             :key="side.teamId"
-            class="text-sm text-(--pk-ink)"
+            class="text-base text-(--pk-ink) wrap-anywhere"
           >
             <strong>{{ side.teamName }}</strong>
             <span class="text-(--pk-subtle)"> · {{ side.qualification }}</span>
@@ -105,11 +105,11 @@ const firstRoundPairings = computed(() => {
         >
           Lancer les {{ firstRoundName }}
         </UButton>
-        <p class="text-center text-sm text-(--pk-subtle)">
+        <p class="text-center text-[15px] text-(--pk-subtle)">
           Vérifiez les scores : ceux des poules ne seront plus modifiables.
         </p>
       </template>
-      <p v-else class="text-sm text-(--pk-subtle)">
+      <p v-else class="text-[15px] text-(--pk-subtle)">
         L'organisateur va bientôt lancer la phase finale.
       </p>
     </template>

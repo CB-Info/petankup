@@ -18,22 +18,20 @@ export type CarteEquipePlayer = {
 // liste (« N équipes inscrites ») et le bouton « Ajouter une équipe » vivent
 // dans l'écran, pas ici.
 //
-// Deux états d'actions DISTINCTS (ne pas fusionner) :
-// - `showActions: false` → boutons masqués (l'utilisateur n'a pas le droit,
-//   ex. non-owner) ;
-// - `deleteDisabled: true` → suppression visible mais désactivée (tournoi
-//   lancé : une équipe se corrige encore, elle ne se supprime plus).
+// - `showActions: false` : aucun bouton (l'utilisateur n'a pas le droit) ;
+// - `canDelete: false` : sans la suppression (tournoi lancé : une équipe se
+//   corrige encore, elle ne se supprime plus).
 
 withDefaults(
   defineProps<{
     name: string;
     players: CarteEquipePlayer[];
     showActions?: boolean;
-    deleteDisabled?: boolean;
+    canDelete?: boolean;
   }>(),
   {
     showActions: true,
-    deleteDisabled: false,
+    canDelete: true,
   },
 );
 
@@ -87,11 +85,11 @@ const emit = defineEmits<{
           @click="emit('edit')"
         />
         <UButton
+          v-if="canDelete"
           icon="i-lucide-trash-2"
           color="error"
           variant="soft"
           square
-          :disabled="deleteDisabled"
           :aria-label="`Supprimer l'équipe ${name}`"
           class="size-11 justify-center rounded-full"
           @click="emit('delete')"

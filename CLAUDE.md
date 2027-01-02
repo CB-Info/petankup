@@ -125,17 +125,21 @@ Contrôles à forme fixe (boutons ronds blancs et onglets de l'en-tête, boutons
 
 Choix sélectionné (`CarteSelection`) : contour intérieur noir de 3 px et coche. Onglets (`AppHeader`, `FiltrePilules`) : rail gris, onglet actif blanc.
 
+### Page d'un tournoi
+
+Un brouillon n'a pas d'onglets, seulement ses équipes. Ensuite : « En jeu » (la manche à jouer, `listMatchesToPlayNow`, puis le classement ; l'onglet s'appelle « Classement » une fois terminé), « Matchs », « Équipes ».
+
 ### Illustrations
 
 Images 3D sur fond transparent dans `app/assets/illustrations/`, une par type de tournoi (`useTournamentIllustration`). Elles sont décoratives (`alt` vide) et ne viennent jamais des utilisateurs.
 
 ### Composants maison
 
-`AppHeader`, `BouleAvatar` (+ util `medalTone`), `StatutBadge`, `CarteTournoi`, `CarteTournoiEnCours`, `CartePremierTournoi`, `TuileCreation`, `ChampJour`, `CarteEquipe`, `ScoreboardEquipe`, `LigneClassement` (+ `LigneClassementEntete`), `CarteSelection`, `GoogleLogo`, `PremiereConnexion`, `PageLegale`, `LiensLegaux`, `ConfettisPodium`. **Audit Nuxt UI obligatoire avant tout nouveau composant maison.**
+`AppHeader`, `BouleAvatar` (+ util `medalTone`), `StatutBadge`, `CarteTournoi`, `CarteTournoiEnCours`, `CartePremierTournoi`, `TuileCreation`, `ChampJour`, `CarteEquipe`, `BlocScore` et `SaisieScore` (saisie), `ScoreboardEquipe` (un match dans une liste), `CarteMatchsAJouer`, `TableauClassement` (+ `LigneClassement`), `CarteSelection`, `GoogleLogo`, `PremiereConnexion`, `PageLegale`, `LiensLegaux`, `ConfettisPodium`. **Audit Nuxt UI obligatoire avant tout nouveau composant maison.**
 
 ### Règles de couleur transverses
 
-- Écart positif → `success` ; écart négatif → `primary`, pas de token dédié.
+- Écart : `success` ou `primary` selon le signe dans les profils ; en noir dans un classement.
 - Première place du classement : ligne noire, texte blanc.
 - Une seule source par couleur : le rôle sémantique s'il existe ; un `--pk-*` seulement pour une surface ou un texte ; nouveau token seulement après validation.
 
@@ -328,7 +332,7 @@ base restent le filet, jamais la première ligne :
   le perdant de 0 à 12
 - `scoreA !== scoreB` (pas de match nul à la pétanque)
 - Les steppers de saisie sont bornés [0, 13] nativement par
-  `ScoreboardEquipe` (jamais les props d'affichage) ; la saisie clavier
+  `BlocScore` (jamais les props d'affichage) ; la saisie clavier
   est validée à la soumission
 
 ### Équipe

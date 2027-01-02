@@ -9,10 +9,10 @@ import matchImage from "~/assets/illustrations/partie.webp";
 import type {
   Team,
   TournamentMatch,
-  TournamentStatus,
   TournamentVisibility,
 } from "../../../types";
 import type { HeaderAction, HeaderMenuItem } from "~/composables/useAppHeader";
+import type { RankedTeam } from "~/components/TableauClassement.vue";
 import type { CarteEquipePlayer } from "~/components/CarteEquipe.vue";
 import { describeTournamentLeave } from "../../../utils/leave-description";
 import { startTournamentErrorMeansStaleScreen } from "../../../utils/start-tournament-errors";
@@ -34,6 +34,7 @@ const { showError } = useErrorToast();
 const { announceWriteRefusal } = useWriteRefusedFeedback();
 const { announceInvitationRefusal } = useInvitationFeedback();
 const toast = useToast();
+const { illustrationUrl } = useTournamentIllustration();
 const { announceStartRefusal } = useStartTournamentFeedback();
 
 // Alias local lisible : tout l'ownership conditionne des actions admin
@@ -169,19 +170,9 @@ const canAddOrDeleteTeams = computed(
   () => isOwner.value && tournamentIsDraft.value,
 );
 
-const STATUS_LABELS: Record<TournamentStatus, string> = {
-  draft: "Brouillon",
-  in_progress: "En cours",
-  completed: "Terminé",
-};
-
-const statusLabel = computed(() =>
-  currentTournament.value ? STATUS_LABELS[currentTournament.value.status] : "",
-);
-
-// Sous-titre du header (présentation pure) : « lieu · date », complété de
-// l'organisateur pour les non-owners quand son profil est résolu.
-const headerSubtitle = computed(() => {
+// Où et quand, en tête des équipes, avec l'organisateur pour les autres joueurs
+// quand son profil est résolu.
+const tournamentDetails = computed(() => {
   const tournament = currentTournament.value;
   if (!tournament) return "";
   const parts: string[] = [];
@@ -194,47 +185,36 @@ const headerSubtitle = computed(() => {
   return parts.join(" · ");
 });
 
-const tabItems = [
-  { label: "Équipes", slot: "teams" as const },
-  { label: "Matchs", slot: "matches" as const },
-  { label: "Classement", slot: "ranking" as const },
-];
+type TabId = "play" | "matches" | "teams";
 
-// Onglets du header : AppHeader attend { id, label } ; les ids
-// reprennent les indices string de l'activeTab existant (manipulé par
-// startTournament pour basculer vers Matchs au lancement).
-const headerTabs = tabItems.map((tab, index) => ({
-  id: String(index),
-  label: tab.label,
-}));
+// Un brouillon n'a que ses équipes : pas d'onglets. Terminé, plus rien n'est en
+// jeu, le premier onglet garde le classement.
+const headerTabs = computed(() => {
+  if (tournamentIsDraft.value) return undefined;
+  return [
+    { id: "play", label: tournamentIsCompleted.value ? "Classement" : "En jeu" },
+    { id: "matches", label: "Matchs" },
+    { id: "teams", label: "Équipes" },
+  ];
+});
 
-// Onglet initial : param de query optionnel `?tab=` (nom FR → slot
-// existant), pour ouvrir directement un onglet depuis un lien (ex. le
-// bouton « Revoir le classement » du podium). Lecture one-shot au setup
-// (chaque navigation vers cette page remonte le composant) ; param
-// absent ou invalide → onglet par défaut, comportement inchangé.
-const TAB_QUERY_PARAM_TO_SLOT: Record<
-  string,
-  (typeof tabItems)[number]["slot"]
-> = {
-  equipes: "teams",
+// Onglet demandé par un lien (`?tab=`), lu une fois à l'ouverture.
+const TAB_BY_QUERY_PARAM: Record<string, TabId> = {
+  classement: "play",
   matchs: "matches",
-  classement: "ranking",
+  equipes: "teams",
 };
 
-function initialTabIndex(): string {
-  const tabQueryParam = route.query.tab;
-  const requestedSlot =
-    typeof tabQueryParam === "string"
-      ? TAB_QUERY_PARAM_TO_SLOT[tabQueryParam]
-      : undefined;
-  const tabIndex = requestedSlot
-    ? tabItems.findIndex((tab) => tab.slot === requestedSlot)
-    : -1;
-  return tabIndex >= 0 ? String(tabIndex) : "0";
-}
+const requestedTab =
+  typeof route.query.tab === "string"
+    ? TAB_BY_QUERY_PARAM[route.query.tab]
+    : undefined;
 
-const activeTab = ref(initialTabIndex());
+const chosenTab = ref<TabId>(requestedTab ?? "play");
+
+const activeTab = computed<TabId>(() =>
+  tournamentIsDraft.value ? "teams" : chosenTab.value,
+);
 
 const formModalOpen = ref(false);
 const editingTeam = ref<Team | null>(null);
@@ -332,15 +312,25 @@ const {
   handleFinalPhaseRefusal,
 } = useFinalPhaseActions(reloadAfterRefusal);
 
-// Lancée depuis l'onglet Classement, la phase finale se joue dans Matchs.
-async function launchFinalPhaseThenShowMatches() {
-  await launchFinalPhase();
-  if (finalPhaseIsLaunched.value) showMatchesTab();
-}
+// Ce qui se joue maintenant, affiché en premier après un lancement.
+const matchesToPlayNow = computed(() => listMatchesToPlayNow(matches.value));
 
-function showMatchesTab() {
-  activeTab.value = String(tabItems.findIndex((tab) => tab.slot === "matches"));
-}
+const matchProgressLabel = computed(() =>
+  describeMatchProgress(
+    currentTournament.value?.format ?? "round_robin",
+    countMatchProgress(matches.value),
+  ),
+);
+
+const rankedTeams = computed<RankedTeam[]>(() =>
+  ranking.value.map((entry) => ({
+    teamId: entry.teamId,
+    teamName: getTeamById(entry.teamId)?.name ?? "—",
+    rank: entry.rank,
+    wins: entry.wins,
+    pointDifference: entry.pointDifference,
+  })),
+);
 
 const tournamentStatus = computed(() => currentTournament.value?.status);
 
@@ -410,7 +400,7 @@ async function startTournament() {
     } else {
       await tournamentStore.startTournament();
     }
-    showMatchesTab();
+    chosenTab.value = "play";
   } catch (error) {
     if (announceStartRefusal(error, tournament.format)) {
       if (startTournamentErrorMeansStaleScreen(error.code)) {
@@ -449,12 +439,6 @@ const pendingMatchCount = computed(
 
 const hasAnyCompletedMatch = computed(() =>
   matches.value.some((match) => match.status === "completed"),
-);
-
-// En poules, le classement s'affiche dès le tirage : il en montre d'abord la
-// composition.
-const showsRanking = computed(
-  () => hasAnyCompletedMatch.value || pools.value.length > 0,
 );
 
 const allMatchesAreCompleted = computed(
@@ -516,7 +500,7 @@ async function confirmReopenTournament() {
   isReopeningTournament.value = true;
   try {
     await tournamentStore.reopenTournament();
-    showMatchesTab();
+    chosenTab.value = "matches";
   } catch (error) {
     if (announceWriteRefusal(error)) await reloadAfterRefusal();
     else showError(error);
@@ -765,8 +749,7 @@ function buildHeaderMenuItems(): HeaderMenuItem[] {
 
 const shareHeaderAction: HeaderAction = {
   id: "share",
-  icon: "i-lucide-share-2",
-  label: "Partager",
+  icon: "i-lucide-share",
   ariaLabel: "Partager le tournoi",
   onClick: () => {
     shareIsRequested.value = true;
@@ -807,13 +790,12 @@ watchEffect(() => {
     mode: "interne",
     back: isVisitorWithoutAccount.value ? undefined : headerBackLink.value,
     actions: buildHeaderActions(),
-    kicker: statusLabel.value,
     title: tournament.name,
-    subtitle: headerSubtitle.value,
-    tabs: headerTabs,
+    illustration: illustrationUrl(tournament),
+    tabs: headerTabs.value,
     activeTab: activeTab.value,
     onTabChange: (tabId) => {
-      activeTab.value = tabId;
+      chosenTab.value = tabId as TabId;
     },
     menuItems: buildHeaderMenuItems(),
   });
@@ -873,7 +855,11 @@ useHead(() => ({
 
     <template v-else>
       <!-- ───── Onglet Équipes ───── -->
-      <div v-if="activeTab === '0'" class="space-y-4">
+      <div v-if="activeTab === 'teams'" class="space-y-4">
+        <p class="px-1.5 text-[15px] text-(--pk-subtle) wrap-anywhere">
+          {{ tournamentDetails }}
+        </p>
+
         <div
           v-if="teams.length === 0"
           class="rounded-(--pk-r-panel) bg-(--pk-card) px-5 pb-5"
@@ -918,7 +904,7 @@ useHead(() => ({
               :name="team.name"
               :players="teamCardPlayers(team)"
               :show-actions="canEditTeams"
-              :delete-disabled="!canAddOrDeleteTeams"
+              :can-delete="canAddOrDeleteTeams"
               @edit="openEditForm(team)"
               @delete="askDeleteConfirmation(team)"
             />
@@ -933,12 +919,11 @@ useHead(() => ({
         </p>
 
         <UButton
-          v-if="canEditTeams && teams.length > 0"
+          v-if="canAddOrDeleteTeams && teams.length > 0"
           color="primary"
           variant="dashed"
           icon="i-lucide-plus"
           block
-          :disabled="!canAddOrDeleteTeams"
           size="xl"
           @click="openCreateForm"
         >
@@ -987,44 +972,16 @@ useHead(() => ({
       </div>
 
       <!-- ───── Onglet Matchs ───── -->
-      <div v-else-if="activeTab === '1'" class="space-y-4">
-        <!-- En brouillon, le CTA « Lancer le tournoi » vit dans l'onglet
-             Équipes — ici, uniquement les messages informatifs. -->
-        <div
-          v-if="
-            tournamentStatus === 'draft' && isOwner && !hasEnoughTeamsToStart
-          "
-          class="rounded-(--pk-r-card) bg-(--pk-card) p-6 text-center"
-        >
-          <p class="text-sm text-(--pk-subtle)">
-            Ajoutez au moins {{ minimumTeamCount }} équipes pour lancer le tournoi.
-          </p>
-        </div>
+      <div v-else-if="activeTab === 'matches'" class="space-y-6">
+        <BoutonTerminerTournoi
+          v-if="canCompleteTournament && isOwner"
+          @complete="askCompleteConfirmation"
+        />
+        <p class="px-1.5 text-[15px] text-(--pk-subtle)">
+          {{ matchProgressLabel }}
+        </p>
 
-        <div
-          v-else-if="tournamentStatus === 'draft'"
-          class="rounded-(--pk-r-card) bg-(--pk-card) p-6 text-center"
-        >
-          <p class="text-sm text-(--pk-subtle)">
-            Le tournoi n'a pas encore démarré.
-          </p>
-        </div>
-
-        <div v-else-if="tournamentHasPools" class="space-y-8">
-          <BoutonTerminerTournoi
-            v-if="canCompleteTournament && isOwner"
-            @complete="askCompleteConfirmation"
-          />
-          <AnnoncePhaseFinale
-            v-if="announcesFinalPhase"
-            :pools="pools"
-            :teams="teams"
-            :matches="matches"
-            :bracket-size="currentTournament.finalBracketSize ?? 0"
-            :is-owner="isOwner"
-            :is-launching="isLaunchingFinalPhase"
-            @launch="launchFinalPhaseThenShowMatches"
-          />
+        <template v-if="tournamentHasPools">
           <PhaseFinale
             v-if="finalPhaseIsLaunched"
             :matches="matches"
@@ -1047,7 +1004,9 @@ useHead(() => ({
             :key="sheet.poolNumber"
             class="space-y-3"
           >
-            <h2 class="text-[17px] font-bold text-(--pk-ink)">
+            <h2
+              class="px-1.5 text-[23px] font-bold tracking-[-0.03em] text-(--pk-ink)"
+            >
               {{ formatPoolName(sheet.poolNumber) }}
             </h2>
             <ManchesMatchs
@@ -1058,7 +1017,7 @@ useHead(() => ({
               @score="openScoreModal"
             />
           </section>
-        </div>
+        </template>
 
         <ManchesMatchs
           v-else
@@ -1069,108 +1028,86 @@ useHead(() => ({
         />
       </div>
 
-      <!-- ───── Onglet Classement ───── -->
-      <div v-else-if="activeTab === '2'" class="space-y-4">
-        <div
-          v-if="!showsRanking"
-          class="rounded-(--pk-r-card) bg-(--pk-card) p-6 text-center"
+      <!-- ───── Onglet En jeu (Classement une fois terminé) ───── -->
+      <div v-else class="space-y-3">
+        <UButton
+          v-if="tournamentIsCompleted"
+          :to="`/tournaments/${tournamentId}/results`"
+          color="primary"
+          block
+          size="xl"
         >
-          <p class="text-sm text-(--pk-subtle)">
-            Le classement apparaîtra après le premier match.
-          </p>
-        </div>
+          Voir le podium
+        </UButton>
 
-        <div v-else class="space-y-4">
-          <div v-if="tournamentHasPools" class="space-y-6">
-            <AnnoncePhaseFinale
-              v-if="announcesFinalPhase"
-              :pools="pools"
-              :teams="teams"
-              :matches="matches"
-              :bracket-size="currentTournament.finalBracketSize ?? 0"
-              :is-owner="isOwner"
-              :is-launching="isLaunchingFinalPhase"
-              @launch="launchFinalPhaseThenShowMatches"
-            />
-            <section v-else-if="ranking.length > 0" class="space-y-2">
-              <h2 class="text-[17px] font-bold text-(--pk-ink)">
-                Classement final
-              </h2>
-              <LigneClassementEntete />
-              <LigneClassement
-                v-for="entry in ranking"
-                :key="entry.teamId"
-                :rank="entry.rank"
-                :team-name="getTeamById(entry.teamId)?.name ?? '—'"
-                :wins="entry.wins"
-                :losses="entry.losses"
-                :diff="entry.pointDifference"
-              />
-            </section>
-            <p v-else class="text-sm text-(--pk-subtle)">
-              La phase finale se joue dans l'onglet Matchs. Le classement final
-              apparaîtra après la finale et la petite finale.
-            </p>
-            <ClassementPoule
-              v-for="sheet in poolSheets"
-              :key="sheet.poolNumber"
-              :sheet="sheet"
-              :teams="teams"
-              :qualified-team-ids="qualifiedTeamIds"
-            />
-          </div>
-
-          <div v-else class="space-y-2">
-            <LigneClassementEntete />
-            <LigneClassement
-              v-for="entry in ranking"
-              :key="entry.teamId"
-              :rank="entry.rank"
-              :team-name="getTeamById(entry.teamId)?.name ?? '—'"
-              :wins="entry.wins"
-              :losses="entry.losses"
-              :diff="entry.pointDifference"
-            />
-          </div>
-
-          <div v-if="tournamentStatus === 'in_progress'" class="space-y-2 pt-2">
-            <BoutonTerminerTournoi
-              v-if="canCompleteTournament && isOwner"
-              @complete="askCompleteConfirmation"
-            />
-            <p
-              v-else-if="pendingMatchCount > 0 && !tournamentHasPools"
-              class="text-center text-sm text-(--pk-subtle)"
-            >
-              {{ pendingMatchCount }}
-              {{
-                pendingMatchCount > 1
-                  ? "matchs restants à jouer"
-                  : "match restant à jouer"
-              }}
-            </p>
-          </div>
-
-          <div
-            v-else-if="tournamentIsCompleted"
-            class="space-y-3 rounded-(--pk-r-card) bg-(--pk-card) p-4 text-center"
+        <section
+          v-if="canCompleteTournament"
+          class="rounded-(--pk-r-panel) bg-(--pk-card) p-5"
+        >
+          <h2
+            class="text-[29px] leading-[1.1] font-bold tracking-[-0.03em] text-(--pk-ink)"
           >
-            <p class="text-sm text-(--pk-subtle)">
-              Tournoi terminé le
-              {{ formatDate(currentTournament.updatedAt) }}
-            </p>
-            <UButton
-              :to="`/tournaments/${tournamentId}/results`"
-              variant="soft"
-              color="primary"
-              icon="i-lucide-trophy"
-              block
-              size="lg"
-            >
-              Voir les résultats
-            </UButton>
-          </div>
-        </div>
+            Tous les matchs sont joués
+          </h2>
+          <p class="mt-2 text-base leading-snug text-(--pk-subtle)">
+            {{
+              isOwner
+                ? "Vérifiez les scores, puis découvrez le podium."
+                : "L’organisateur va bientôt terminer le tournoi."
+            }}
+          </p>
+          <BoutonTerminerTournoi
+            v-if="isOwner"
+            class="mt-4.5"
+            @complete="askCompleteConfirmation"
+          />
+        </section>
+
+        <CarteMatchsAJouer
+          v-for="group in matchesToPlayNow"
+          :key="group.title"
+          :group="group"
+          :teams="teams"
+          :can-score="canScore"
+          @score="openScoreModal"
+        />
+
+        <AnnoncePhaseFinale
+          v-if="announcesFinalPhase"
+          :pools="pools"
+          :teams="teams"
+          :matches="matches"
+          :bracket-size="currentTournament.finalBracketSize ?? 0"
+          :is-owner="isOwner"
+          :is-launching="isLaunchingFinalPhase"
+          @launch="launchFinalPhase"
+        />
+
+        <TableauClassement
+          v-if="rankedTeams.length > 0 && hasAnyCompletedMatch"
+          :title="tournamentHasPools ? 'Classement final' : 'Classement'"
+          :teams="rankedTeams"
+        />
+        <ClassementPoule
+          v-for="sheet in poolSheets"
+          :key="sheet.poolNumber"
+          :sheet="sheet"
+          :teams="teams"
+          :qualified-team-ids="qualifiedTeamIds"
+        />
+        <p
+          v-if="!hasAnyCompletedMatch && !tournamentHasPools"
+          class="px-1.5 pt-1 text-center text-[15px] text-(--pk-subtle)"
+        >
+          Le classement apparaîtra après le premier match.
+        </p>
+
+        <p
+          v-if="tournamentIsCompleted"
+          class="pt-1 text-center text-[15px] text-(--pk-subtle)"
+        >
+          Tournoi terminé le {{ formatDate(currentTournament.updatedAt) }}
+        </p>
       </div>
 
       <LiensLegaux v-if="isVisitorWithoutAccount" class="mt-8" />

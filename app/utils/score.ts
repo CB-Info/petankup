@@ -42,3 +42,29 @@ export function validateMatchScore(
 export function clampScoreToInputBounds(score: number): number {
   return Math.min(WINNING_SCORE, Math.max(0, score))
 }
+
+export type ScoreSide = 'A' | 'B'
+
+// Le camp qui a gagné, null tant que la saisie n'est pas un score final.
+export function findWinningSide(scoreA: number, scoreB: number): ScoreSide | null {
+  if (!validateMatchScore(scoreA, scoreB).valid) return null
+  return scoreA > scoreB ? 'A' : 'B'
+}
+
+// Ce que dit l'écran de saisie sous les deux scores.
+export function describeScoreEntry(
+  scoreA: number,
+  scoreB: number,
+  teamAName: string,
+  teamBName: string,
+): string {
+  const winningSide = findWinningSide(scoreA, scoreB)
+  if (winningSide !== null) {
+    return `Vainqueur : ${winningSide === 'A' ? teamAName : teamBName}.`
+  }
+  const bothReachedWinningScore
+    = scoreA === WINNING_SCORE && scoreB === WINNING_SCORE
+  return bothReachedWinningScore
+    ? `Une seule équipe peut avoir ${WINNING_SCORE} points.`
+    : `Le premier à ${WINNING_SCORE} points gagne.`
+}

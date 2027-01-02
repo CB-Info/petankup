@@ -5,8 +5,8 @@
 // d'égalité — utils/score) reste affichée inline via errorMessage : c'est
 // une erreur utilisateur, pas système.
 import type { TournamentMatch, ScoreValidationResult, Team } from "../types";
-
-type TeamSide = "A" | "B";
+import { findWinningSide } from "../utils/score";
+import type { ScoreSide } from "../utils/score";
 
 const props = defineProps<{
   open: boolean;
@@ -73,7 +73,7 @@ function normalizedScoreInput(raw: string): string {
 }
 
 // ── Adaptateurs de PRÉSENTATION entre l'état string (champ vide permis)
-// et les props numériques de ScoreboardEquipe. Aucune règle métier ici :
+// et les props numériques de SaisieScore. Aucune règle métier ici :
 // la validation reste dans onSubmit (déléguée au store).
 
 function displayScore(rawScore: string): number | null {
@@ -84,16 +84,17 @@ function displayScore(rawScore: string): number | null {
 const scoreADisplay = computed(() => displayScore(scoreAInput.value));
 const scoreBDisplay = computed(() => displayScore(scoreBInput.value));
 
-// Badge MÈNE : présentation dérivée des deux saisies en cours (null si
-// vide ou égalité) — pas une règle métier.
-const leadingSide = computed<TeamSide | null>(() => {
-  const scoreA = scoreADisplay.value;
-  const scoreB = scoreBDisplay.value;
-  if (scoreA === null || scoreB === null || scoreA === scoreB) return null;
-  return scoreA > scoreB ? "A" : "B";
-});
+// « Valider » s'allume quand la saisie est un score final.
+const scoreIsFinal = computed(
+  () =>
+    findWinningSide(scoreADisplay.value ?? 0, scoreBDisplay.value ?? 0) !== null,
+);
 
-function setScoreInput(side: TeamSide, value: string) {
+const title = computed(() =>
+  props.match ? `Score · ${formatMatchContext(props.match)}` : "Score",
+);
+
+function setScoreInput(side: ScoreSide, value: string) {
   if (side === "A") scoreAInput.value = value;
   else scoreBInput.value = value;
 }
@@ -159,89 +160,69 @@ function close() {
 </script>
 
 <template>
-  <UModal v-model:open="openModel" fullscreen>
+  <UModal v-model:open="openModel" fullscreen :title="title">
     <template #content>
-      <div class="flex h-full flex-col overflow-y-auto bg-default">
-        <!-- TODO: compléter le kicker en « MANCHE N · MATCH N » quand le
-             numéro de match dans la manche sera ajouté au modèle TournamentMatch
-             (chantier séparé). Omission volontaire : donnée indisponible. -->
-        <AppHeader
-          :kicker="match ? formatMatchContext(match) : ''"
-          title="Saisie du score"
-          closable
-          class="shrink-0"
-          @close="close"
-        />
-
-        <form
-          class="flex-1 space-y-4 px-4.5 pt-5.5 pb-10"
-          @submit.prevent="onSubmit"
-        >
-          <ScoreboardEquipe
-            mode="saisie"
-            editable
-            :team-a-name="teamA?.name ?? 'Équipe A'"
-            :team-b-name="teamB?.name ?? 'Équipe B'"
-            :score-a="scoreADisplay"
-            :score-b="scoreBDisplay"
-            :leading-side="leadingSide"
-            :validate-loading="isSubmitting"
-            @set-score="setScoreInput"
-            @validate="onSubmit"
+      <form
+        class="mx-auto flex h-full w-full max-w-lg flex-col gap-2.5 overflow-y-auto px-4 pt-[calc(env(safe-area-inset-top)+0.75rem)] pb-[calc(env(safe-area-inset-bottom)+1rem)]"
+        @submit.prevent="onSubmit"
+      >
+        <div class="flex shrink-0 items-center justify-between gap-3 ps-1.5">
+          <h1
+            class="text-[25px] leading-[1.05] font-bold tracking-[-0.03em] text-(--pk-ink)"
           >
-            <template #before-validate>
-              <UAlert
-                icon="i-lucide-target"
-                color="neutral"
-                variant="soft"
-                :ui="{
-                  root: 'items-center rounded-(--pk-r-md) bg-(--pk-card) px-3.5 py-2.75',
-                  icon: 'size-4 text-primary',
-                  description: 'text-sm text-(--pk-ink) opacity-100',
-                }"
-              >
-                <template #description>
-                  Le premier à <strong>13 points</strong> gagne la partie.
-                </template>
-              </UAlert>
-            </template>
-          </ScoreboardEquipe>
-
-          <p
-            v-if="errorMessage"
-            class="rounded-(--pk-r-md) bg-error/10 px-3.5 py-2.75 text-sm text-error"
-            role="alert"
-          >
-            {{ errorMessage }}
-          </p>
-
-          <UButton
-            v-if="matchHasScore"
+            {{ title }}
+          </h1>
+          <button
             type="button"
-            variant="ghost"
-            color="error"
-            icon="i-lucide-eraser"
-            block
-            :loading="isErasing"
-            size="lg"
-            @click="eraseScore"
-          >
-            Effacer le score
-          </UButton>
-
-          <UButton
-            type="button"
-            variant="ghost"
-            color="neutral"
-            block
-            size="lg"
-            class="text-(--pk-subtle)"
+            aria-label="Fermer sans enregistrer"
+            class="flex size-12 shrink-0 items-center justify-center rounded-full bg-(--pk-card) text-(--pk-ink)"
             @click="close"
           >
-            Annuler
-          </UButton>
-        </form>
-      </div>
+            <UIcon name="i-lucide-x" class="size-6" />
+          </button>
+        </div>
+
+        <SaisieScore
+          class="flex-1"
+          :team-a-name="teamA?.name ?? 'Équipe A'"
+          :team-b-name="teamB?.name ?? 'Équipe B'"
+          :score-a="scoreADisplay"
+          :score-b="scoreBDisplay"
+          @set-score="setScoreInput"
+        />
+
+        <p
+          v-if="errorMessage"
+          class="rounded-(--pk-r-md) bg-error/10 px-3.5 py-2.75 text-sm text-error"
+          role="alert"
+        >
+          {{ errorMessage }}
+        </p>
+
+        <UButton
+          type="submit"
+          color="neutral"
+          block
+          size="xl"
+          class="shrink-0"
+          :disabled="!scoreIsFinal"
+          :loading="isSubmitting"
+        >
+          Valider le score
+        </UButton>
+        <UButton
+          v-if="matchHasScore"
+          type="button"
+          variant="ghost"
+          color="error"
+          block
+          class="shrink-0"
+          :loading="isErasing"
+          @click="eraseScore"
+        >
+          Effacer le score
+        </UButton>
+      </form>
     </template>
   </UModal>
 </template>
