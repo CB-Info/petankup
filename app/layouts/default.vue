@@ -28,6 +28,18 @@ watch(
   { immediate: true },
 );
 
+// Barre du bas : sur l'accueil et sur son propre profil seulement.
+const route = useRoute();
+const activeMainTab = computed(() =>
+  mainTabOf(
+    {
+      path: route.path,
+      isProfilePreview: route.query.preview === "stranger",
+    },
+    currentUserId.value,
+  ),
+);
+
 // On retire les callbacks (on*), `actions` et `menuItems` avant de v-bind : les
 // on* deviendraient des listeners en double avec les @… ci-dessous, et les deux
 // autres passent par le slot, pas par une prop d'AppHeader.
@@ -38,7 +50,6 @@ watch(
 const headerProps = computed(() => {
   if (!header.value) return null;
   const {
-    onProfile,
     onClose,
     onTabChange,
     actions,
@@ -63,14 +74,12 @@ const dropdownItems = computed(() =>
   (header.value?.menuItems ?? []).map(toDropdownItem),
 );
 
+const hasHeaderButtons = computed(
+  () => headerActions.value.length > 0 || dropdownItems.value.length > 0,
+);
+
 // Relais des emits vers les callbacks de l'état (fonctions nommées plutôt
 // qu'expressions inline : lisibilité + narrowing TS propre).
-function handleProfile() {
-  const onProfile = header.value?.onProfile;
-  // Défaut raisonnable si la page n'en fournit pas : aller au compte.
-  if (onProfile) onProfile();
-  else void navigateTo("/account");
-}
 function handleClose() {
   header.value?.onClose?.();
 }
@@ -90,11 +99,11 @@ function handleTabChange(tabId: string) {
         <AppHeader
           v-if="headerProps"
           v-bind="headerProps"
-          @profile="handleProfile"
+          :has-actions="hasHeaderButtons"
           @close="handleClose"
           @tab-change="handleTabChange"
         >
-          <template v-if="headerActions.length || dropdownItems.length" #actions>
+          <template #actions>
             <button
               v-for="action in headerActions"
               :key="action.id"
@@ -130,9 +139,16 @@ function handleTabChange(tabId: string) {
           </template>
         </AppHeader>
 
-        <main class="px-4 pt-4.5 pb-10">
+        <!-- La place de la barre du bas : elle flotte au-dessus de la page. -->
+        <main class="px-4 pt-4.5" :class="activeMainTab ? 'pb-32' : 'pb-10'">
           <slot />
         </main>
+
+        <BarreOnglets
+          v-if="activeMainTab && currentUserId"
+          :active-tab="activeMainTab"
+          :profile-path="profilePathOf(currentUserId)"
+        />
       </template>
     </div>
   </div>

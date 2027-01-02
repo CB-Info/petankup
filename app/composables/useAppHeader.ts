@@ -1,6 +1,5 @@
 import type {
   HeaderBack,
-  HeaderMode,
   HeaderOnglet,
 } from "~/components/AppHeader.vue";
 import type { StepProgress } from "~/utils/step-by-step";
@@ -30,7 +29,6 @@ export interface HeaderMenuItem {
 }
 
 export interface AppHeaderState {
-  mode: HeaderMode;
   title?: string;
   kicker?: string;
   subtitle?: string;
@@ -40,12 +38,10 @@ export interface AppHeaderState {
   tabs?: HeaderOnglet[];
   activeTab?: string;
   illustration?: string;
-  profileInitial?: string;
   actions?: HeaderAction[];
   menuItems?: HeaderMenuItem[];
   // Callbacks des emits. Stockés dans le state : acceptable UNIQUEMENT parce
   // que l'app est en ssr:false (pas de sérialisation du state côté serveur).
-  onProfile?: () => void;
   onClose?: () => void;
   onTabChange?: (tabId: string) => void;
 }

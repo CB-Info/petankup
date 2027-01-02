@@ -15,7 +15,6 @@ defineProps<{
   <div class="min-h-screen bg-default text-default">
     <div class="mx-auto max-w-2xl">
       <AppHeader
-        mode="interne"
         :title="title"
         :back="{ label: 'Accueil', to: '/' }"
       />

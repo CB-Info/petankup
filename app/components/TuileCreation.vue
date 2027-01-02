@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Entrée de création de l'accueil : une image et un nom, toute la tuile se touche.
+// Entrée de création, ouverte par le « + » de la barre du bas : une image et un nom, toute la tuile se touche.
 defineProps<{
   label: string;
   to: string;

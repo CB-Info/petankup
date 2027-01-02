@@ -2,7 +2,7 @@
 // Pattern d'erreurs : les actions du store throw ; on attrape ici et on
 // affiche un toast via useErrorToast (voir composables/useErrorToast).
 //
-// Header (mode interne, onglets + menu owner) déclaré via useAppHeader et
+// Header (onglets + menu owner) déclaré via useAppHeader et
 // rendu une fois par le layout. L'onglet actif reste piloté par la page :
 // activeTab est un ref local, le header le met à jour via onTabChange.
 import matchImage from "~/assets/illustrations/partie.webp";
@@ -787,7 +787,6 @@ watchEffect(() => {
     return;
   }
   setHeader({
-    mode: "interne",
     back: isVisitorWithoutAccount.value ? undefined : headerBackLink.value,
     actions: buildHeaderActions(),
     title: tournament.name,

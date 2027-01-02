@@ -10,7 +10,7 @@
 // l'identité soit connue), flag local isLoadingDetail + token de course,
 // convergence sans identité via identityUnavailable.
 //
-// Header (mode interne) déclaré via useAppHeader, rendu une fois par le layout.
+// Header déclaré via useAppHeader, rendu une fois par le layout.
 import matchImage from "~/assets/illustrations/partie.webp";
 import type { HeaderAction } from "../../composables/useAppHeader";
 import type { FreeMatch, FreeMatchSide, FreeMatchVisibility } from "../../types";
@@ -346,7 +346,6 @@ watchEffect(() => {
     return;
   }
   setHeader({
-    mode: "interne",
     back: headerBackLink.value,
     title: "Match libre",
     illustration: matchImage,
