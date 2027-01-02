@@ -84,6 +84,12 @@ export default defineAppConfig({
       },
       compoundVariants: [
         { variant: ['outline', 'soft'], class: 'px-4 md:text-base' },
+        // `xl` : champ d'un écran de création, où la saisie est l'essentiel.
+        {
+          size: 'xl',
+          variant: 'outline',
+          class: 'min-h-14.5 px-4.5 text-[17px] font-semibold md:text-[17px]',
+        },
         { leading: true, variant: 'outline', class: 'ps-11' },
         { trailing: true, variant: 'outline', class: 'pe-11' },
       ],

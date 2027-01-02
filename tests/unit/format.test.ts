@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatDate, formatShortDate, toLocalIsoDate } from '../../app/utils/format'
+import { formatDate, formatChosenDay, formatShortDate, toLocalIsoDate } from '../../app/utils/format'
 
 describe('formatDate', () => {
   it('formats an ISO date in French by default (jour mois année)', () => {
@@ -34,5 +34,12 @@ describe('formatShortDate', () => {
   it('tait l’année en cours et garde les autres', () => {
     expect(formatShortDate('2027-03-20', '2027-01-02')).toBe('20 mars')
     expect(formatShortDate('2026-12-28', '2027-01-02')).toBe('28 décembre 2026')
+  })
+})
+
+describe('formatChosenDay', () => {
+  it('écrit le jour en toutes lettres', () => {
+    expect(formatChosenDay('2027-03-20', '2027-01-02')).toBe('Samedi 20 mars')
+    expect(formatChosenDay('2028-01-01', '2027-01-02')).toBe('Samedi 1 janvier 2028')
   })
 })

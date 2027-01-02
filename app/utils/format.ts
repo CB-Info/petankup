@@ -23,6 +23,25 @@ export function formatShortDate(
   )
 }
 
+// Jour choisi dans un formulaire : « Samedi 20 mars », avec l'année si ce n'est
+// pas celle en cours. `isoDate` est un jour sans heure (YYYY-MM-DD) : il se lit en
+// UTC, sinon il reculerait d'un jour à l'ouest de Greenwich.
+export function formatChosenDay(
+  isoDate: string,
+  todayIsoDate: string,
+  locale: string = 'fr-FR',
+): string {
+  const isCurrentYear = isoDate.slice(0, 4) === todayIsoDate.slice(0, 4)
+  const formattedDay = new Intl.DateTimeFormat(locale, {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: isCurrentYear ? undefined : 'numeric',
+    timeZone: 'UTC',
+  }).format(new Date(isoDate))
+  return formattedDay.charAt(0).toUpperCase() + formattedDay.slice(1)
+}
+
 // Date locale d'un instant au format ISO (YYYY-MM-DD), dans la timezone du
 // navigateur. `toLocaleDateString('en-CA')` renvoie exactement ce format —
 // évite le piège de `toISOString()`, qui passe en UTC et peut renvoyer la

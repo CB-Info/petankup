@@ -20,7 +20,6 @@ const props = withDefaults(
   defineProps<{
     initialValues: TournamentFormValues;
     submitLabel: string;
-    submitIcon: string;
     isSubmitting?: boolean;
     showsVisibility?: boolean;
     showsFormat?: boolean;
@@ -39,13 +38,11 @@ const state = reactive({
   format: props.initialValues.format,
 });
 
-// TODO: les options de visibilité et de format seront à terme chargées
-// depuis une table BDD — listes en dur temporaires.
 const visibilityOptions = [
   {
     value: "private",
     label: "Privé",
-    description: "Visible par vous",
+    description: "Visible par vous et vos invités",
     icon: "i-lucide-lock",
   },
   {
@@ -56,20 +53,28 @@ const visibilityOptions = [
   },
 ];
 
+const { illustrationUrl } = useTournamentIllustration();
+
 const formatOptions = [
   {
     value: "round_robin",
     label: "Championnat",
-    description: "Toutes les équipes se rencontrent",
-    icon: "i-lucide-target",
+    description: "Chaque équipe rencontre toutes les autres.",
+    image: illustrationUrl({ format: "round_robin", status: "draft" }),
   },
   {
     value: "pools",
-    label: "Poules puis phase finale",
-    description: `De petits groupes, puis des matchs à élimination jusqu'à la finale. À partir de ${MIN_TEAMS_FOR_POOLS} équipes`,
-    icon: "i-lucide-trophy",
+    label: "Poules",
+    description: "Des petits groupes, puis des matchs jusqu’à la finale.",
+    image: illustrationUrl({ format: "pools", status: "draft" }),
   },
 ];
+
+const ADVICE_BY_FORMAT: Record<TournamentFormat, string> = {
+  round_robin:
+    "Bien pour un petit groupe : à 6 équipes, chacune joue 5 matchs.",
+  pools: `Bien pour finir dans la journée quand les équipes sont nombreuses. Il en faut au moins ${MIN_TEAMS_FOR_POOLS}.`,
+};
 
 function trimmedOrUndefined(text: string): string | undefined {
   const trimmedText = text.trim();
@@ -86,102 +91,105 @@ function onSubmit() {
     format: state.format,
   });
 }
-
-// Styles partagés des champs (valeurs maquette : h 51, fond card, bordure
-// 1.5px line, radius 12, texte 15.5, placeholder muted).
 </script>
 
 <template>
   <UForm
     :schema="tournamentSchema"
     :state="state"
-    class="space-y-4"
+    class="space-y-4.5"
     @submit="onSubmit"
   >
-    <UFormField
-      label="Nom du tournoi"
-      name="name"
-      required
-    >
+    <UFormField label="Son nom" name="name">
       <UInput
         v-model="state.name"
-        placeholder="Ex : Tournoi de l'été"
+        size="xl"
+        placeholder="Tournoi des Platanes"
+        :maxlength="100"
         class="w-full"
       />
     </UFormField>
 
-    <div class="grid grid-cols-2 gap-2.75">
-      <UFormField
-        label="Date"
-        name="date"
-        required
-      >
-        <UInput
-          v-model="state.date"
-          type="date"
-          icon="i-lucide-calendar"
-          class="w-full"
-        />
-      </UFormField>
+    <UFormField label="Le jour" name="date">
+      <ChampJour v-model="state.date" />
+    </UFormField>
 
-      <UFormField
-        label="Lieu"
-        name="location"
-      >
-        <UInput
-          v-model="state.location"
-          placeholder="Parc Bordelais"
-          icon="i-lucide-map-pin"
-          class="w-full"
+    <div v-if="showsFormat">
+      <UFormField label="Comment on joue" name="format">
+        <CarteSelection
+          v-model="state.format"
+          :options="formatOptions"
+          :columns="1"
+          name="format"
         />
       </UFormField>
+      <p class="mt-3.5 px-1.5 text-[15px] leading-snug text-(--pk-subtle)">
+        {{ ADVICE_BY_FORMAT[state.format] }}
+      </p>
     </div>
 
-    <UFormField
-      label="Description"
-      name="description"
+    <!-- À la création, le reste est facultatif : replié, avec ses valeurs par
+         défaut. À la modification, tout est montré. -->
+    <UCollapsible
+      :default-open="!showsVisibility"
+      :ui="{ content: 'space-y-4.5 data-[state=open]:overflow-visible' }"
     >
-      <UTextarea
-        v-model="state.description"
-        placeholder="Notes, règles spéciales…"
-        :maxlength="500"
-        :rows="4"
-        class="w-full"
-      />
-    </UFormField>
+      <UButton
+        v-if="showsVisibility"
+        type="button"
+        variant="ghost"
+        color="neutral"
+        block
+        trailing-icon="i-lucide-chevron-down"
+        class="group mb-1 justify-between px-1.5"
+        :ui="{
+          trailingIcon:
+            'transition-transform group-data-[state=open]:rotate-180',
+        }"
+      >
+        Lieu, notes, visibilité
+      </UButton>
 
-    <UFormField
-      v-if="showsVisibility"
-      label="Visibilité"
-      name="visibility"
-      required
-    >
-      <CarteSelection
-        v-model="state.visibility"
-        :options="visibilityOptions"
-        :columns="2"
-        name="visibility"
-      />
-    </UFormField>
+      <template #content>
+        <UFormField label="Le lieu (facultatif)" name="location">
+          <UInput
+            v-model="state.location"
+            size="xl"
+            placeholder="Parc Bordelais"
+            :maxlength="100"
+            class="w-full"
+          />
+        </UFormField>
 
-    <UFormField
-      v-if="showsFormat"
-      label="Format"
-      name="format"
-    >
-      <CarteSelection
-        v-model="state.format"
-        :options="formatOptions"
-        :columns="1"
-        name="format"
-      />
-    </UFormField>
+        <UFormField label="Des notes (facultatif)" name="description">
+          <UTextarea
+            v-model="state.description"
+            placeholder="Règles, horaires, buvette…"
+            :maxlength="500"
+            :rows="3"
+            class="w-full"
+          />
+        </UFormField>
+
+        <UFormField
+          v-if="showsVisibility"
+          label="Qui peut le voir"
+          name="visibility"
+        >
+          <CarteSelection
+            v-model="state.visibility"
+            :options="visibilityOptions"
+            :columns="2"
+            name="visibility"
+          />
+        </UFormField>
+      </template>
+    </UCollapsible>
 
     <UButton
       type="submit"
       color="primary"
       block
-      :icon="submitIcon"
       :loading="isSubmitting"
       size="xl"
     >

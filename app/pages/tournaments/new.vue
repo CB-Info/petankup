@@ -12,22 +12,13 @@ const { showError } = useErrorToast();
 const { set: setHeader } = useAppHeader();
 setHeader({
   mode: "interne",
-  kicker: "Étape 1 / 1",
   title: "Nouveau tournoi",
-  subtitle: "Quelques infos et c'est parti",
   back: { label: "Accueil", to: "/" },
 });
 
-// `toLocaleDateString('en-CA')` renvoie le format ISO (YYYY-MM-DD) dans
-// la timezone locale — évite le piège de `toISOString()`, qui passe en
-// UTC et peut renvoyer la date du lendemain en fin de soirée locale.
-function todayLocalIso(): string {
-  return new Date().toLocaleDateString("en-CA");
-}
-
 const initialValues: TournamentFormValues = {
   name: "",
-  date: todayLocalIso(),
+  date: toLocalIsoDate(new Date()),
   visibility: "private",
   format: "round_robin",
 };
@@ -53,8 +44,7 @@ useHead({ title: "Nouveau tournoi — Pétankup" });
 <template>
   <TournamentForm
     :initial-values="initialValues"
-    submit-label="Créer le tournoi"
-    submit-icon="i-lucide-plus"
+    submit-label="Ajouter les équipes"
     :is-submitting="isSubmitting"
     @submit="createTournament"
   />

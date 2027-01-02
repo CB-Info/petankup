@@ -50,13 +50,13 @@ const emit = defineEmits<{
     <div class="flex min-h-19 items-center gap-3 py-3 ps-4.5 pe-3">
       <div class="min-w-0 flex-1">
         <h3
-          class="truncate text-lg leading-tight font-semibold text-(--pk-ink)"
+          class="text-lg leading-tight font-semibold text-(--pk-ink) wrap-anywhere"
         >
           {{ name }}
         </h3>
         <!-- Rendu au repos identique à l'ancienne string jointe par « · » ;
              seule l'interactivité s'ajoute sur les joueurs à compte. -->
-        <p class="mt-0.5 truncate text-[15px] text-(--pk-subtle)">
+        <p class="mt-0.5 text-[15px] leading-snug wrap-anywhere text-(--pk-subtle)">
           <template
             v-for="(player, playerIndex) in players"
             :key="playerIndex"
