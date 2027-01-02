@@ -18,7 +18,6 @@ const tournamentPath = computed(() => `/tournaments/${tournamentId.value}`);
 const { set: setHeader } = useAppHeader();
 watchEffect(() => {
   setHeader({
-    mode: "interne",
     title: "Modifier les infos",
     back: { label: "Tournoi", to: tournamentPath.value },
   });

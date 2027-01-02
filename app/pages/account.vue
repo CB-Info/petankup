@@ -20,7 +20,7 @@
 // l'utilisateur corriger sans recharger. Même pattern que les codes
 // d'erreur typés des invitations (InviteMemberError).
 //
-// Header (mode interne) déclaré via useAppHeader, rendu une fois par le
+// Header déclaré via useAppHeader, rendu une fois par le
 // layout. La déconnexion vit ici (bouton « Se déconnecter ») : le layout n'a
 // plus de header legacy ni d'icône logout, donc /account en est l'unique point.
 import { ProfileError, type ProfileVisibility } from "../types";
@@ -63,7 +63,6 @@ const profileBackTo = computed(() =>
 const { set: setHeader } = useAppHeader();
 watchEffect(() => {
   setHeader({
-    mode: "interne",
     title: "Mon compte",
     back: { label: "Profil", to: profileBackTo.value },
   });

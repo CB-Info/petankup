@@ -7,10 +7,8 @@
 // l'identité est connue (watcher ci-dessous), puis observe
 // hasFetchedTournaments / l'erreur affichée et fournit un retry manuel.
 //
-// Header (mode accueil) déclaré via useAppHeader et rendu une fois par le
-// layout. La déconnexion reste accessible via /account (pastille profil).
-import matchImage from "~/assets/illustrations/partie.webp";
-import podiumImage from "~/assets/illustrations/podium.webp";
+// Créer et ouvrir son profil passent par la barre du bas (BarreOnglets), posée par
+// le layout.
 import type { Tournament, TournamentStatus } from "../types";
 import { formatShortDate } from "../utils/format";
 
@@ -33,7 +31,7 @@ const { hasInvitations } = storeToRefs(useInvitationStore());
 const { showError } = useErrorToast();
 
 // Chargement gaté sur l'identité : liste des tournois + profil courant
-// (pastille du header). Les deux actions sont idempotentes et dédupliquent
+// (salutation). Les deux actions sont idempotentes et dédupliquent
 // leurs requêtes en vol ; `void` : fire-and-forget, elles ne throw pas.
 // immediate : couvre le boot (identité déjà connue ou non) et le changement
 // de compte.
@@ -55,20 +53,6 @@ const homeError = computed(
     lastLoadTournamentsError.value ??
     (identityUnavailable.value ? lastResolveError.value : null),
 );
-
-// Initiale de la pastille profil du header. Pastille vide (valeur neutre)
-// le temps du chargement du profil courant.
-const profileInitial = computed(() =>
-  (currentProfile.value?.displayName ?? "").charAt(0).toUpperCase(),
-);
-
-// Pastille profil → MON profil public (sens de navigation inversé : le
-// compte s'atteint depuis le profil). Identité canonique du store identity ;
-// dernier recours : /account.
-function goToMyProfile() {
-  const myUserId = currentUserId.value;
-  void navigateTo(myUserId ? `/profile/${myUserId}` : "/account");
-}
 
 // Sans aucun tournoi à lui ni partie en cours, un joueur voit d'abord comment
 // créer le premier, même si des tournois publics existent.
@@ -101,17 +85,9 @@ const isOrganizerOfTournamentInProgress = computed(
   () => tournamentInProgress.value?.ownerId === currentUserId.value,
 );
 
-// Config header (mode accueil). watchEffect pour que le titre et l'initiale se
-// mettent à jour quand le profil s'hydrate.
 const { set: setHeader } = useAppHeader();
-watchEffect(() => {
-  setHeader({
-    mode: "accueil",
-    title: greeting.value,
-    profileInitial: profileInitial.value,
-    onProfile: goToMyProfile,
-  });
-});
+watchEffect(() => setHeader({ title: greeting.value }));
+
 // Un tournoi accepté rejoint la liste. En échec, homeError prend le relais.
 async function reloadTournamentsAfterAcceptance() {
   try {
@@ -306,31 +282,6 @@ useHead({ title: "Pétankup — Gestion de tournois" });
       <template v-if="showsFirstTournamentGuide">
         <CartePremierTournoi />
 
-        <NuxtLink
-          to="/free-matches/new"
-          class="flex min-h-24 items-center gap-2 overflow-hidden rounded-(--pk-r-card) bg-(--pk-card) ps-1.5 pe-4.5 text-(--pk-ink)"
-        >
-          <img
-            :src="matchImage"
-            alt=""
-            width="840"
-            height="720"
-            class="w-26 shrink-0"
-          >
-          <span class="min-w-0 flex-1">
-            <span class="block text-lg leading-tight font-bold">
-              Noter un match libre
-            </span>
-            <span class="mt-0.5 block text-[15px] text-(--pk-subtle)">
-              Deux équipes, un score
-            </span>
-          </span>
-          <UIcon
-            name="i-lucide-chevron-right"
-            class="size-6 shrink-0 text-primary"
-          />
-        </NuxtLink>
-
         <p
           v-if="!hasInvitations"
           class="px-3 pt-1 text-center text-[15px] leading-snug text-balance text-(--pk-subtle)"
@@ -339,27 +290,12 @@ useHead({ title: "Pétankup — Gestion de tournois" });
         </p>
       </template>
 
-      <template v-else>
-        <CarteTournoiEnCours
-          v-if="tournamentInProgress"
-          :tournament="tournamentInProgress"
-          :progress="matchProgress"
-          :is-organizer="isOrganizerOfTournamentInProgress"
-        />
-
-        <div class="grid grid-cols-2 gap-3">
-          <TuileCreation
-            label="Nouveau tournoi"
-            to="/tournaments/new"
-            :image="podiumImage"
-          />
-          <TuileCreation
-            label="Match libre"
-            to="/free-matches/new"
-            :image="matchImage"
-          />
-        </div>
-      </template>
+      <CarteTournoiEnCours
+        v-else-if="tournamentInProgress"
+        :tournament="tournamentInProgress"
+        :progress="matchProgress"
+        :is-organizer="isOrganizerOfTournamentInProgress"
+      />
 
       <section
         v-for="section in tournamentSections"

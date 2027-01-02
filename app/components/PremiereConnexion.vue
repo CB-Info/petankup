@@ -57,7 +57,7 @@ async function onSubmit() {
     <!-- Validation à l'envoi seulement : pendant la saisie, l'erreur qui
          disparaît déplacerait « Continuer » sous le doigt et le clic se
          perdrait. -->
-    <AppHeader mode="interne" kicker="Bienvenue" title="Votre profil" />
+    <AppHeader kicker="Bienvenue" title="Votre profil" />
 
     <main class="px-4 pt-4.5 pb-10">
       <UForm

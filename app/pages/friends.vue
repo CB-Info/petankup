@@ -53,7 +53,6 @@ watch(
 
 const { set: setHeader } = useAppHeader();
 setHeader({
-  mode: "interne",
   title: "Amis",
   back: { label: "Mon compte", to: "/account" },
 });

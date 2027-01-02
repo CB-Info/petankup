@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // Accueil d'un joueur qui n'a encore aucun tournoi : ce qui l'attend, en trois
-// étapes, et un seul bouton.
+// étapes, et un seul bouton. L'image est petite pour que ce bouton reste au-dessus
+// de la barre du bas.
 import podiumImage from "~/assets/illustrations/podium.webp";
 
 const STEPS = [
@@ -25,7 +26,7 @@ const STEPS = [
       alt=""
       width="840"
       height="720"
-      class="mx-auto -mt-3.5 -mb-5.5 w-full max-w-72.5"
+      class="mx-auto -mt-2 -mb-3.5 w-full max-w-50"
     >
     <h2
       class="text-[31px] leading-[1.02] font-bold tracking-[-0.03em] text-(--pk-ink)"

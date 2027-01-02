@@ -10,8 +10,9 @@
 // départ tout en laissant hasFetchedProfileBundle à true entre deux profils
 // — sans flag local, une navigation profil→profil rendrait un bundle null.
 //
-// Header (mode interne) déclaré via useAppHeader, rendu une fois par le layout.
+// Header déclaré via useAppHeader, rendu une fois par le layout.
 
+import type { BackOrigin } from "~/composables/useBackOrigin";
 import type { ButtonProps } from "@nuxt/ui";
 import matchImage from "~/assets/illustrations/partie.webp";
 import type { HeaderAction, HeaderMenuItem } from "../../composables/useAppHeader";
@@ -397,13 +398,21 @@ function rememberJournalOrigin(event: MouseEvent, contextBasePath: string): void
 // — la flèche ne ment jamais, quitte à retomber sur Accueil après un
 // détour profil → tournoi → retour.
 const DEFAULT_BACK_LINK = { label: "Accueil", to: "/" };
-const headerBackLink = ref(DEFAULT_BACK_LINK);
+const originBackLink = ref<BackOrigin | null>(null);
+
+// Son propre profil est un onglet : pas de retour, sauf si on l'a ouvert depuis
+// un autre écran.
+const headerBackLink = computed(() => {
+  if (isPreviewingAsStranger.value) return PREVIEW_BACK_LINK;
+  if (originBackLink.value !== null) return originBackLink.value;
+  return isSelfProfile.value ? undefined : DEFAULT_BACK_LINK;
+});
 
 watch(
   userId,
   (id, previousId) => {
     if (previousId !== undefined) clearOrigin(`/profile/${previousId}`);
-    headerBackLink.value = readOrigin(`/profile/${id}`) ?? DEFAULT_BACK_LINK;
+    originBackLink.value = readOrigin(`/profile/${id}`);
   },
   { immediate: true },
 );
@@ -482,10 +491,9 @@ watchEffect(() => {
   const isMyFriend =
     !isSelfProfile.value && friendshipStatus.value === "friends";
   setHeader({
-    mode: "interne",
     title: displayName ?? "Profil",
     subtitle: isMyFriend ? "Vous êtes amis" : undefined,
-    back: isPreviewingAsStranger.value ? PREVIEW_BACK_LINK : headerBackLink.value,
+    back: headerBackLink.value,
     actions: displayName === undefined ? [] : buildHeaderActions(),
     menuItems: displayName === undefined ? [] : buildMenuItems(displayName),
   });

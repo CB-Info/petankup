@@ -72,7 +72,6 @@ export function useStepByStep<Step extends string>(
     currentStep,
     (step) => {
       setHeader({
-        mode: 'interne',
         title: options.title,
         back:
           step === options.firstStep

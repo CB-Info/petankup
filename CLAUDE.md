@@ -132,6 +132,11 @@ Choix sélectionné (`CarteSelection`) : contour intérieur noir de 3 px et coch
 - La question ouverte est dans l'adresse (`?etape=`, `useStepByStep`), pour que le geste de retour du téléphone fonctionne. Les réponses restent en mémoire : une page rechargée reprend au début. On ne saute pas une question sans réponse (`app/utils/step-by-step.ts`).
 - Les équipes s'ajoutent ensuite, sur la page du tournoi. La modification d'un tournoi reste un formulaire complet (`TournamentForm`).
 
+### Navigation : la barre du bas
+
+- `BarreOnglets` : Accueil, « + », Profil. Le « + » ouvre « Créer » (tournoi ou match libre) ; l'accueil ne porte donc pas de bouton de création, sauf celui du premier tournoi (`CartePremierTournoi`).
+- Elle n'est montrée que sur l'accueil et sur son propre profil (`mainTabOf`, `app/utils/main-navigation.ts`). Les autres écrans ont la flèche de retour.
+
 ### Page d'un tournoi
 
 Un brouillon n'a pas d'onglets, seulement ses équipes. Ensuite : « En jeu » (la manche à jouer, `listMatchesToPlayNow`, puis le classement ; l'onglet s'appelle « Classement » une fois terminé), « Matchs », « Équipes ».
@@ -148,7 +153,7 @@ Images 3D sur fond transparent dans `app/assets/illustrations/`, une par type de
 
 ### Composants maison
 
-`AppHeader`, `StatutBadge`, `CarteTournoi`, `CarteTournoiEnCours`, `CartePremierTournoi`, `TuileCreation`, `EtapeParcours` (une question du parcours), `ReponsesAuChoix`, `ReponseModifiable`, `ChoixJour`, `ChampJour`, `CarteEquipe`, `BlocScore` et `SaisieScore` (saisie ; `is-compact` dans un match libre), `ScoreboardEquipe` (un match dans une liste), `CarteMatchsAJouer`, `TableauClassement` (+ `LigneClassement`), `CarteSelection`, `LigneJoueur` (un joueur et son action), `CarteJournal` (une ligne du journal de bord), `GoogleLogo`, `PremiereConnexion`, `PageLegale`, `LiensLegaux`, `ConfettisPodium`. **Audit Nuxt UI obligatoire avant tout nouveau composant maison.**
+`AppHeader`, `BarreOnglets`, `StatutBadge`, `CarteTournoi`, `CarteTournoiEnCours`, `CartePremierTournoi`, `TuileCreation`, `EtapeParcours` (une question du parcours), `ReponsesAuChoix`, `ReponseModifiable`, `ChoixJour`, `ChampJour`, `CarteEquipe`, `BlocScore` et `SaisieScore` (saisie ; `is-compact` dans un match libre), `ScoreboardEquipe` (un match dans une liste), `CarteMatchsAJouer`, `TableauClassement` (+ `LigneClassement`), `CarteSelection`, `LigneJoueur` (un joueur et son action), `CarteJournal` (une ligne du journal de bord), `GoogleLogo`, `PremiereConnexion`, `PageLegale`, `LiensLegaux`, `ConfettisPodium`. **Audit Nuxt UI obligatoire avant tout nouveau composant maison.**
 
 ### Règles de couleur transverses
 
