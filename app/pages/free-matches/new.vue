@@ -1,8 +1,8 @@
 <script setup lang="ts">
-// Noter un match libre en trois questions : le format, les joueurs, le score.
-// Chaque réponse se replie en une ligne modifiable. Le jour (aujourd'hui) et la
-// visibilité (les joueurs) sont remplis d'avance : leurs lignes se touchent pour
-// les changer. Objectif produit : noter un match en moins de 30 secondes.
+// Noter un match libre, une question par écran : le format, les joueurs, le
+// score. Le jour (aujourd'hui) et la visibilité (les joueurs) sont remplis
+// d'avance, et se changent depuis l'écran du score. Objectif produit : noter un
+// match en moins de 30 secondes.
 //
 // Pattern d'erreurs : les actions du store throw. FreeMatchError typée →
 // message sous le champ concerné (score, date) ou alerte de formulaire ;
@@ -12,8 +12,6 @@
 // (store profil, loadCurrentProfile) est nécessaire — la base exige un nom
 // pour chaque joueur, lié ou non — d'où « Chargement… » avant, et la branche
 // d'erreur + Réessayer si le profil ou l'identité manquent.
-//
-// Header (mode interne) déclaré via useAppHeader, rendu une fois par le layout.
 import type { Form } from "@nuxt/ui";
 import type FreeMatchPlayerInput from "../../components/FreeMatchPlayerInput.vue";
 import type {
@@ -52,14 +50,6 @@ const { currentProfile, lastLoadCurrentProfileError } =
   storeToRefs(profileStore);
 const freeMatchStore = useFreeMatchStore();
 const { showError } = useErrorToast();
-
-// Config header : statique, posée une fois au montage.
-const { set: setHeader } = useAppHeader();
-setHeader({
-  mode: "interne",
-  title: "Match libre",
-  back: { label: "Accueil", to: "/" },
-});
 
 // Pseudo du créateur : demandé dès que l'identité est connue (idempotent,
 // dédupliqué en vol — venir de l'accueil ne coûte aucune requête).
@@ -184,7 +174,7 @@ function targetSlotCount(side: FreeMatchSide, format: FreeMatchFormat): number {
 
 // Changement de format : chaque camp garde ses joueurs renseignés dans
 // l'ordre (cf. resizeSide) ; un rétrécissement qui écarte des joueurs
-// renseignés est signalé sous le format.
+// renseignés est signalé sur la question des joueurs.
 const droppedPlayersNotice = ref<string | null>(null);
 
 function describeDroppedPlayers(
@@ -210,7 +200,7 @@ function chooseFormat(format: FreeMatchFormat) {
     resizedA.droppedFilledCount + resizedB.droppedFilledCount;
   droppedPlayersNotice.value =
     droppedCount > 0 ? describeDroppedPlayers(droppedCount, format) : null;
-  markAnswered("format");
+  void goToNext();
 }
 
 // Numéro affiché d'un slot : le créateur occupe la place 1 de son camp.
@@ -282,12 +272,10 @@ const schema = computed(() =>
 
 const form = useTemplateRef<Form<FreeMatchSchema>>("form");
 
-// --- Une question à la fois ---
+// --- Une question par écran ---
 
-type FreeMatchStep = "format" | "players" | "playedOn" | "visibility" | "score";
+type FreeMatchStep = "format" | "players" | "score" | "playedOn" | "visibility";
 
-// Les joueurs sont à redemander quand un nom manque : effacé, ou ajouté par un
-// passage à un format plus grand.
 function playersAreValid(): boolean {
   const validation = schema.value.safeParse(formValues.value);
   const issues = validation.error?.issues ?? [];
@@ -296,21 +284,20 @@ function playersAreValid(): boolean {
   );
 }
 
-const { displayOf, markAnswered, edit } = useStepByStep<FreeMatchStep>({
-  steps: ["format", "players", "playedOn", "visibility", "score"],
-  prefilledSteps: ["playedOn", "visibility"],
-  answerIsStillValid: (step) => step !== "players" || playersAreValid(),
+function answerIsValid(step: FreeMatchStep): boolean {
+  if (step === "format") return state.format !== null;
+  if (step === "players") return playersAreValid();
+  return true;
+}
+
+const { currentStep, goTo, goToNext, goBack } = useStepByStep<FreeMatchStep>({
+  title: "Match libre",
+  steps: ["format", "players", "score"],
+  sideSteps: { playedOn: "score", visibility: "score" },
+  firstStep: "format",
+  answerIsValid,
 });
 
-const chosenFormatLabel = computed(() =>
-  state.format === null ? "" : FREE_MATCH_FORMAT_LABELS[state.format],
-);
-const playerNames = computed(() =>
-  [
-    "Vous",
-    ...[...state.sideA, ...state.sideB].map((slot) => slot.displayName.trim()),
-  ].join(", "),
-);
 const chosenDayLabel = computed(() =>
   state.playedOn === todayLocalIso
     ? "Aujourd’hui"
@@ -361,7 +348,7 @@ async function confirmPlayers() {
     });
     if (!validPlayers || (await remindAccountsToInvite())) return;
     droppedPlayersNotice.value = null;
-    markAnswered("players");
+    await goToNext();
   } finally {
     isCheckingPlayers.value = false;
   }
@@ -369,12 +356,12 @@ async function confirmPlayers() {
 
 function choosePlayedOn(isoDate: string) {
   state.playedOn = isoDate;
-  markAnswered("playedOn");
+  goBack();
 }
 
 function chooseVisibility(visibility: FreeMatchVisibility) {
   state.visibility = visibility;
-  markAnswered("visibility");
+  goBack();
 }
 
 // Une correction efface les messages : ils sont recalculés à l'enregistrement.
@@ -431,7 +418,7 @@ function showServerError(code: FreeMatchErrorCode) {
     formError.value = message;
     return;
   }
-  if (field === "playedOn") edit("playedOn");
+  if (field === "playedOn") void goTo("playedOn");
   form.value?.setErrors([{ name: field, message }]);
 }
 
@@ -493,15 +480,11 @@ useHead({ title: "Match libre — Pétankup" });
       :schema="schema"
       :state="formValues"
       :validate-on="[]"
-      class="space-y-2.5"
       @submit="onSubmit"
     >
       <EtapeParcours
-        :display="displayOf('format')"
+        :is-open="currentStep === 'format'"
         question="Vous étiez combien&nbsp;?"
-        label="Format"
-        :answer="chosenFormatLabel"
-        @edit="edit('format')"
       >
         <ReponsesAuChoix
           :answers="formatOptions"
@@ -510,21 +493,17 @@ useHead({ title: "Match libre — Pétankup" });
         />
       </EtapeParcours>
 
-      <p
-        v-if="droppedPlayersNotice"
-        role="status"
-        class="px-1.5 py-1 text-[15px] text-(--pk-subtle)"
-      >
-        {{ droppedPlayersNotice }}
-      </p>
-
       <EtapeParcours
-        :display="displayOf('players')"
+        :is-open="currentStep === 'players'"
         question="Qui jouait&nbsp;?"
-        label="Joueurs"
-        :answer="playerNames"
-        @edit="edit('players')"
       >
+        <p
+          v-if="droppedPlayersNotice"
+          role="status"
+          class="mb-4 px-1.5 text-[15px] leading-snug text-(--pk-subtle)"
+        >
+          {{ droppedPlayersNotice }}
+        </p>
         <div class="space-y-2.5">
           <section
             v-for="side in SIDES"
@@ -581,11 +560,8 @@ useHead({ title: "Match libre — Pétankup" });
       </EtapeParcours>
 
       <EtapeParcours
-        :display="displayOf('playedOn')"
+        :is-open="currentStep === 'playedOn'"
         question="C’était quel jour&nbsp;?"
-        label="Jour"
-        :answer="chosenDayLabel"
-        @edit="edit('playedOn')"
       >
         <UFormField name="playedOn">
           <ChoixJour
@@ -597,11 +573,8 @@ useHead({ title: "Match libre — Pétankup" });
       </EtapeParcours>
 
       <EtapeParcours
-        :display="displayOf('visibility')"
+        :is-open="currentStep === 'visibility'"
         question="Qui peut le voir&nbsp;?"
-        label="Visible par"
-        :answer="chosenVisibilityLabel"
-        @edit="edit('visibility')"
       >
         <ReponsesAuChoix
           :answers="visibilityOptions"
@@ -611,11 +584,8 @@ useHead({ title: "Match libre — Pétankup" });
       </EtapeParcours>
 
       <EtapeParcours
-        :display="displayOf('score')"
+        :is-open="currentStep === 'score'"
         question="Quel score&nbsp;?"
-        label="Score"
-        answer=""
-        @edit="edit('score')"
       >
         <SaisieScore
           is-compact
@@ -625,10 +595,22 @@ useHead({ title: "Match libre — Pétankup" });
           :score-b="scoreForDisplayB"
           @set-score="setScore"
         />
+        <div class="mt-2.5 grid grid-cols-2 gap-2.5">
+          <ReponseModifiable
+            label="Jour"
+            :answer="chosenDayLabel"
+            @edit="goTo('playedOn')"
+          />
+          <ReponseModifiable
+            label="Visible par"
+            :answer="chosenVisibilityLabel"
+            @edit="goTo('visibility')"
+          />
+        </div>
         <p
           v-if="scoreErrorMessage"
           role="alert"
-          class="mb-3 text-center text-[15px] text-error"
+          class="mt-3 text-center text-[15px] text-error"
         >
           {{ scoreErrorMessage }}
         </p>

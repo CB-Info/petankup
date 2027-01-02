@@ -34,7 +34,7 @@ const emit = defineEmits<{ choose: [value: Value] }>();
           alt=""
           width="840"
           height="720"
-          class="w-31.5 shrink-0"
+          class="w-31.5 shrink-0 max-[340px]:w-25"
         >
         <span class="min-w-0 flex-1">
           <span

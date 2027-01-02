@@ -54,11 +54,11 @@ const LARGE_CLASSES: BlocClasses = {
 };
 
 const COMPACT_CLASSES: BlocClasses = {
-  block: "gap-1 rounded-(--pk-r-card) px-4.5 pt-3.5 pb-4",
-  name: "text-lg leading-tight",
-  roundButton: "size-13.5",
-  buttonIcon: "size-6",
-  score: "text-[64px]",
+  block: "gap-1 rounded-(--pk-r-card) px-5 pt-4 pb-5",
+  name: "text-[22px] leading-tight",
+  roundButton: "size-16",
+  buttonIcon: "size-7",
+  score: "text-[88px] [@media(max-height:620px)]:text-[64px]",
 };
 
 const classes = computed(() =>
