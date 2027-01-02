@@ -11,8 +11,7 @@
   /* Dévoilement du podium. `backwards` cache l'élément jusqu'à son tour ; le
      délai est posé en ligne (cf. usePodiumReveal). */
   --animate-podium-rise: podium-rise 600ms ease-out backwards;
-  --animate-podium-pop: podium-pop 700ms cubic-bezier(0.34, 1.56, 0.64, 1)
-    backwards;
+  --animate-podium-light: podium-light 900ms ease-out backwards;
   --animate-confetti-fall: confetti-fall 1600ms ease-in both;
 
   @keyframes podium-rise {
@@ -22,9 +21,10 @@
     }
   }
 
-  @keyframes podium-pop {
+  /* Le podium attend dans la pénombre, puis s'allume avec les champions. */
+  @keyframes podium-light {
     from {
-      transform: scale(0.3);
+      opacity: 0.15;
     }
   }
 
@@ -128,9 +128,6 @@
   --pk-night-card: #15191C;
   --pk-on-night: #FFFFFF;
   --pk-on-night-subtle: #A5ADB4;
-
-  /* Canaux du doré (#E2B45A), pour les halos translucides du podium. */
-  --pk-gold-rgb: 226 180 90;
 
   /* Rayons : grand bloc, carte ou ligne, bouton ou champ, petit élément. */
   --pk-r-panel: 32px;

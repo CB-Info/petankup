@@ -1,55 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { Profile, Team, TeamPlayer } from '../../app/types'
-import { listBouleGradientStops } from '../../app/utils/boule-gradients'
-import {
-  buildPodiumImageContent,
-  fitTextOnOneLine,
-} from '../../app/utils/podium-image'
-
-const TIMESTAMP = '2027-06-14T10:00:00Z'
-
-function makePlayer(displayNameSnapshot: string, userId: string | null): TeamPlayer {
-  return { id: displayNameSnapshot, userId, displayNameSnapshot } as TeamPlayer
-}
-
-function makeTeam(name: string, players: TeamPlayer[]): Team {
-  return { id: name, name, players } as Team
-}
-
-describe('buildPodiumImageContent', () => {
-  const profile: Profile = {
-    id: 'user-lea',
-    displayName: 'Léa 13',
-    createdAt: TIMESTAMP,
-    updatedAt: TIMESTAMP,
-  }
-  const content = buildPodiumImageContent({
-    tournament: { name: 'Tournoi du 14 juin', date: '2027-06-14' },
-    podium: [
-      {
-        rank: 1,
-        team: makeTeam('Les Bouchons', [
-          makePlayer('Léa', 'user-lea'),
-          makePlayer('Thomas', null),
-        ]),
-      },
-      { rank: 2, team: makeTeam('Équipe 7', [makePlayer('Sophie', 'user-sophie')]) },
-    ],
-    teamCount: 12,
-    profileById: { 'user-lea': profile },
-  })
-
-  it('écrit le pseudo actuel, sinon le nom enregistré', () => {
-    expect(content.teams).toEqual([
-      { rank: 1, teamName: 'Les Bouchons', playerNames: 'Léa 13 · Thomas' },
-      { rank: 2, teamName: 'Équipe 7', playerNames: 'Sophie' },
-    ])
-  })
-
-  it('résume le tournoi en bas de l\'image', () => {
-    expect(content.footer).toBe('12 équipes · 14 juin 2027')
-  })
-})
+import { fitTextOnOneLine } from '../../app/utils/podium-image'
 
 describe('fitTextOnOneLine', () => {
   // Une lettre est aussi large que la moitié de sa taille.
@@ -80,16 +30,5 @@ describe('fitTextOnOneLine', () => {
 
   it('ne coupe pas un emoji en deux', () => {
     expect(fit('🏆'.repeat(30)).text).toBe(`${'🏆'.repeat(19)}…`)
-  })
-})
-
-describe('listBouleGradientStops', () => {
-  it('lit les couleurs et leurs positions', () => {
-    expect(listBouleGradientStops('gold')).toEqual([
-      { color: '#FBEFC0', offset: 0 },
-      { color: '#E6C45C', offset: 0.3 },
-      { color: '#C29A2E', offset: 0.64 },
-      { color: '#806012', offset: 1 },
-    ])
   })
 })

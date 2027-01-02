@@ -2,11 +2,11 @@
 // Partager l'image du podium : aperçu, puis menu d'envoi du téléphone ou
 // téléchargement. L'image est dessinée dès l'ouverture : le navigateur n'accepte
 // d'ouvrir le menu d'envoi que juste après un appui, sans travail entre les deux.
-import type { PodiumImageContent } from "../utils/podium-image";
+import type { PodiumContent } from "../utils/podium-content";
 
 const props = defineProps<{
   open: boolean;
-  content: PodiumImageContent;
+  content: PodiumContent;
   // Adresse du tournoi à joindre à l'image ; null s'il est privé.
   publicLink: string | null;
 }>();

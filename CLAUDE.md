@@ -93,7 +93,7 @@ Une seule famille, **Bricolage Grotesque** (`--font-sans`, utilisée par défaut
 Mappées sur les rôles sémantiques dans `app/app.config.ts` (ne pas les redéfinir ailleurs), avec leur rampe complète (50→950) dans `main.css` :
 
 - **primary = flame (orange)** — deux usages à ne pas mélanger. Aplat : `bg-primary-500` (`#FF5A1F`), toujours avec un texte `primary-950` ou `--pk-ink`, jamais blanc. Texte et icône sur fond clair : `text-primary`, qui vaut le 700 (`#B93A08`), seul lisible.
-- **secondary = gold (doré) `#E2B45A`** — première place du podium, rien d'autre.
+- **secondary = gold (doré) `#E2B45A`** — première place (pastille du journal de bord) et confettis du podium, rien d'autre.
 - **success = green** — écarts positifs, victoires.
 - **error = danger `#B23B45`** — erreurs, suppression.
 
@@ -105,7 +105,7 @@ Mappées sur les rôles sémantiques dans `app/app.config.ts` (ne pas les redéf
 
 - `--pk-page: #E9ECEB` (fond) · `--pk-card: #FFFFFF` (cartes, champs) · `--pk-track: #D8DDDB` (rail des onglets, élément éteint)
 - `--pk-ink: #171A1C` (texte, et fond de ce qui est choisi ou en tête) · `--pk-subtle: #5A6167` (texte secondaire)
-- Podium de nuit seulement : `--pk-night` · `--pk-night-card` · `--pk-on-night` · `--pk-on-night-subtle` · `--pk-gold-rgb` (halos)
+- Podium de nuit seulement : `--pk-night` · `--pk-night-card` · `--pk-on-night` · `--pk-on-night-subtle`
 
 ### Rayons (tokens)
 
@@ -131,7 +131,7 @@ Un brouillon n'a pas d'onglets, seulement ses équipes. Ensuite : « En jeu » (
 
 ### Illustrations
 
-Images 3D sur fond transparent dans `app/assets/illustrations/`, une par type de tournoi (`useTournamentIllustration`). Elles sont décoratives (`alt` vide) et ne viennent jamais des utilisateurs.
+Images 3D sur fond transparent dans `app/assets/illustrations/`, une par type de tournoi (`useTournamentIllustration`). `podium-nuit.webp` a son propre fond noir : elle ne sert qu'au podium de nuit et à l'image partagée. Elles sont décoratives (`alt` vide) et ne viennent jamais des utilisateurs.
 
 ### Composants maison
 
@@ -425,8 +425,8 @@ base restent le filet, jamais la première ligne :
   téléphone demande de réduire les animations. L'organisateur qui termine y est
   amené ; ceux qui suivent en direct reçoivent une annonce
   (`usePodiumAnnouncement`), leur écran ne change pas seul.
-- **Image du podium** : dessinée sur le téléphone (`usePodiumImage`), jamais
-  envoyée ni gardée par Pétankup. Elle porte les noms des équipes et des
+- **Image du podium** : même texte que l'écran (`buildPodiumContent`), dessinée
+  sur le téléphone (`usePodiumImage`), jamais envoyée ni gardée par Pétankup. Elle porte les noms des équipes et des
   joueurs. L'adresse du tournoi ne l'accompagne que s'il est public.
 - Deux visibilités : `private` (par défaut : owner + membres invités)
   ou `public` (visible de tous les utilisateurs authentifiés, et d'un
