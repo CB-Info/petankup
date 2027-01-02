@@ -3,6 +3,7 @@
 // côté Supabase, rate limit). On attrape ici et on affiche un toast via
 // useErrorToast. Voir app/composables/useErrorToast.ts.
 import { z } from "zod";
+import loginImage from "~/assets/illustrations/connexion.webp";
 
 definePageMeta({ layout: false });
 
@@ -16,7 +17,7 @@ const session = useSupabaseSession();
 const { showError } = useErrorToast();
 
 const loginSchema = z.object({
-  email: z.string().email("Adresse email invalide"),
+  email: z.string().email("Adresse e-mail invalide"),
 });
 
 const state = reactive({ email: "" });
@@ -84,21 +85,37 @@ useHead({ title: "Connexion — Pétankup" });
 
 <template>
   <div
-    class="flex min-h-screen items-center justify-center px-5 py-10"
+    class="mx-auto flex min-h-svh max-w-lg flex-col overflow-x-clip pt-[calc(env(safe-area-inset-top)+2rem)]"
   >
-    <div class="w-full max-w-84.5 text-center">
-      <template v-if="!linkSent">
-        <div class="flex justify-center">
-          <BouleAvatar tone="steel" :size="68" />
-        </div>
+    <p
+      class="relative z-10 px-6 text-2xl font-bold tracking-[-0.03em] text-(--pk-ink)"
+    >
+      Pétankup
+    </p>
 
+    <!-- L'image prend la place que le bloc blanc laisse : tout tient sans
+         défiler, même sur un petit téléphone. Son haut, vide, passe sous le nom ;
+         ses bords sont fondus, car elle peut être plus étroite que l'écran. -->
+    <div class="relative -mb-9 flex min-h-36 flex-1 items-end justify-center">
+      <img
+        :src="loginImage"
+        alt=""
+        class="absolute -bottom-5 h-[calc(100%+3.75rem)] w-auto max-w-[107%] object-contain object-bottom mask-x-from-88% mask-x-to-100%"
+      >
+    </div>
+
+    <main
+      class="relative rounded-t-[36px] bg-(--pk-card) px-5 pt-6.5 pb-[calc(env(safe-area-inset-bottom)+1.5rem)]"
+    >
+      <template v-if="!linkSent">
         <h1
-          class="mt-3.5 text-[28px] font-bold text-(--pk-ink)"
+          class="text-[38px] leading-[0.98] font-bold tracking-[-0.035em] text-balance text-(--pk-ink)"
         >
-          Pétankup
+          Du premier lancer au podium
         </h1>
-        <p class="mt-1.5 text-sm text-(--pk-subtle)">
-          Vos tournois entre amis, sans prise de tête.
+        <p class="mt-2.5 text-base leading-snug text-(--pk-subtle)">
+          Ajoutez les équipes, Pétankup prépare les matchs et tient le
+          classement.
         </p>
 
         <UButton
@@ -106,57 +123,51 @@ useHead({ title: "Connexion — Pétankup" });
           block
           :loading="isSubmitting"
           size="xl"
-          class="mt-7"
+          class="mt-4.5"
           @click="onGoogleLogin"
         >
-          <GoogleLogo class="h-4.5 w-auto shrink-0" />
+          <span
+            class="flex size-7 shrink-0 items-center justify-center rounded-full bg-white"
+          >
+            <GoogleLogo class="h-4.5 w-auto" />
+          </span>
           Continuer avec Google
         </UButton>
 
-        <div class="my-4.5 flex items-center gap-3.5">
-          <div class="h-px flex-1 bg-(--ui-border-accented)" />
-          <span
-            class="text-sm font-bold text-(--pk-subtle)"
-          >
-            OU
-          </span>
-          <div class="h-px flex-1 bg-(--ui-border-accented)" />
-        </div>
-
+        <p class="mt-4 mb-2 text-[15px] text-(--pk-subtle)">
+          Ou recevez un lien de connexion par e-mail
+        </p>
         <UForm
           :schema="loginSchema"
           :state="state"
-          class="space-y-4 text-left"
+          class="flex items-start gap-2"
           @submit="onSubmit"
         >
-          <UFormField
-            label="Email"
-            name="email"
-            required
-          >
+          <UFormField name="email" class="min-w-0 flex-1">
             <UInput
               v-model="state.email"
               type="email"
               autocomplete="email"
-              placeholder="ton.email@exemple.com"
+              aria-label="Adresse e-mail"
+              placeholder="votre.email@exemple.com"
+              variant="soft"
               class="w-full"
             />
           </UFormField>
-
           <UButton
             type="submit"
             color="primary"
-            block
+            square
             :loading="isSubmitting"
             icon="i-lucide-arrow-right"
             size="xl"
-          >
-            Recevoir le lien magique
-          </UButton>
+            class="w-14 shrink-0 justify-center"
+            aria-label="Recevoir le lien de connexion"
+          />
         </UForm>
 
         <!-- Nouvel onglet : la page demandée avant la connexion reste retenue. -->
-        <p class="mt-5.5 text-sm leading-[1.6] text-(--pk-subtle)">
+        <p class="mt-3.5 text-sm leading-normal text-(--pk-subtle)">
           En continuant, vous acceptez nos
           <NuxtLink to="/conditions" target="_blank" class="underline"
             >conditions d’utilisation</NuxtLink
@@ -167,17 +178,30 @@ useHead({ title: "Connexion — Pétankup" });
         </p>
       </template>
 
-      <div v-else class="space-y-3">
-        <UIcon name="i-lucide-mail-check" class="mx-auto size-10 text-primary" />
-        <h2 class="text-[22px] tracking-[-0.03em] font-bold text-(--pk-ink)">
-          Vérifie ta boîte mail
-        </h2>
-        <p class="text-sm text-(--pk-subtle)">
+      <template v-else>
+        <h1
+          class="text-[38px] leading-[0.98] font-bold tracking-[-0.035em] text-balance text-(--pk-ink)"
+        >
+          Consultez vos e-mails
+        </h1>
+        <p class="mt-2.5 text-base leading-snug text-(--pk-subtle)">
           Un lien de connexion a été envoyé à
-          <span class="font-bold text-(--pk-ink)">{{ state.email }}</span
-          >. Le lien expire après quelques minutes.
+          <span class="font-semibold text-(--pk-ink) wrap-anywhere">{{
+            state.email
+          }}</span
+          >. Il expire après quelques minutes.
         </p>
-      </div>
-    </div>
+        <UButton
+          variant="ghost"
+          color="neutral"
+          size="xl"
+          block
+          class="mt-4.5"
+          @click="linkSent = false"
+        >
+          Changer d’adresse
+        </UButton>
+      </template>
+    </main>
   </div>
 </template>

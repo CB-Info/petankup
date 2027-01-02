@@ -9,13 +9,18 @@
 //
 // Header (mode accueil) déclaré via useAppHeader et rendu une fois par le
 // layout. La déconnexion reste accessible via /account (pastille profil).
-import type { TournamentStatus } from "../types";
+import matchImage from "~/assets/illustrations/partie.webp";
+import podiumImage from "~/assets/illustrations/podium.webp";
+import type { Tournament, TournamentStatus } from "../types";
+import { formatShortDate } from "../utils/format";
 
 const tournamentStore = useTournamentStore();
 const {
   myTournaments,
   sharedTournaments,
   publicTournaments,
+  tournamentInProgress,
+  matchProgress,
   hasFetchedTournaments,
   lastLoadTournamentsError,
 } = storeToRefs(tournamentStore);
@@ -24,6 +29,7 @@ const { profileById, currentProfile } = storeToRefs(profileStore);
 const identityStore = useIdentityStore();
 const { currentUserId, identityUnavailable, lastResolveError } =
   storeToRefs(identityStore);
+const { hasInvitations } = storeToRefs(useInvitationStore());
 const { showError } = useErrorToast();
 
 // Chargement gaté sur l'identité : liste des tournois + profil courant
@@ -64,20 +70,48 @@ function goToMyProfile() {
   void navigateTo(myUserId ? `/profile/${myUserId}` : "/account");
 }
 
-// Config header (mode accueil). watchEffect pour que l'initiale se mette à
-// jour quand le profil s'hydrate.
+// Sans aucun tournoi à lui ni partie en cours, un joueur voit d'abord comment
+// créer le premier, même si des tournois publics existent.
+const showsFirstTournamentGuide = computed(
+  () =>
+    hasFetchedTournaments.value &&
+    myTournaments.value.length === 0 &&
+    tournamentInProgress.value === null,
+);
+
+// Titre vide le temps de tout connaître : il ne change pas sous les yeux.
+const greeting = computed(() => {
+  const displayName = currentProfile.value?.displayName;
+  if (homeError.value) return "Pétankup";
+  if (!displayName || !hasFetchedTournaments.value) return "";
+  return showsFirstTournamentGuide.value
+    ? `Bienvenue ${displayName}`
+    : `Salut ${displayName}`;
+});
+
+// L'avancement est relu à chaque ouverture de l'accueil : des matchs ont pu être
+// joués depuis.
+watch(
+  () => tournamentInProgress.value?.id,
+  () => void tournamentStore.loadProgressOfTournamentInProgress(),
+  { immediate: true },
+);
+
+const isOrganizerOfTournamentInProgress = computed(
+  () => tournamentInProgress.value?.ownerId === currentUserId.value,
+);
+
+// Config header (mode accueil). watchEffect pour que le titre et l'initiale se
+// mettent à jour quand le profil s'hydrate.
 const { set: setHeader } = useAppHeader();
 watchEffect(() => {
   setHeader({
     mode: "accueil",
+    title: greeting.value,
     profileInitial: profileInitial.value,
     onProfile: goToMyProfile,
   });
 });
-// TODO bloc tournoi-en-cours : à brancher quand le store exposera
-// matchsJoues/matchsTotal/equipes du tournoi in_progress (prop `tournoi`
-// d'AppHeader, cf. HeaderTournoi) — l'ajouter à la config ci-dessus.
-
 // Un tournoi accepté rejoint la liste. En échec, homeError prend le relais.
 async function reloadTournamentsAfterAcceptance() {
   try {
@@ -117,8 +151,15 @@ const STATUS_DISPLAY_ORDER: Record<TournamentStatus, number> = {
   completed: 2,
 };
 
+// Le tournoi en cours a déjà sa grande carte : il n'est pas répété dessous.
+function withoutTournamentInProgress(tournaments: Tournament[]): Tournament[] {
+  return tournaments.filter(
+    (tournament) => tournament.id !== tournamentInProgress.value?.id,
+  );
+}
+
 const sortedMyTournaments = computed(() => {
-  return [...myTournaments.value].sort((firstTournament, secondTournament) => {
+  return withoutTournamentInProgress(myTournaments.value).sort((firstTournament, secondTournament) => {
     const statusDiff =
       STATUS_DISPLAY_ORDER[firstTournament.status] -
       STATUS_DISPLAY_ORDER[secondTournament.status];
@@ -132,7 +173,7 @@ const sortedMyTournaments = computed(() => {
 // (le membre est spectateur, pas admin — la notion de progression
 // d'organisateur n'a pas de sens ici), juste date desc.
 const sortedSharedTournaments = computed(() => {
-  return [...sharedTournaments.value].sort(
+  return withoutTournamentInProgress(sharedTournaments.value).sort(
     (firstTournament, secondTournament) =>
       secondTournament.date.localeCompare(firstTournament.date),
   );
@@ -180,26 +221,44 @@ function organizerName(ownerId: string | null): string | null {
   return profileById.value[ownerId]?.displayName ?? null;
 }
 
-const mineEmpty = computed(() => sortedMyTournaments.value.length === 0);
-const sharedEmpty = computed(() => sortedSharedTournaments.value.length === 0);
-const publicEmpty = computed(() => sortedPublicTournaments.value.length === 0);
-const allEmpty = computed(
-  () => mineEmpty.value && sharedEmpty.value && publicEmpty.value,
+type TournamentSection = {
+  title: string;
+  tournaments: Tournament[];
+  showsOrganizer: boolean;
+};
+
+const tournamentSections = computed<TournamentSection[]>(() =>
+  [
+    {
+      title: "Mes tournois",
+      tournaments: sortedMyTournaments.value,
+      showsOrganizer: false,
+    },
+    {
+      title: "Partagés avec moi",
+      tournaments: sortedSharedTournaments.value,
+      showsOrganizer: true,
+    },
+    {
+      title: "Tournois publics",
+      tournaments: sortedPublicTournaments.value,
+      showsOrganizer: true,
+    },
+  ].filter((section) => section.tournaments.length > 0),
 );
 
-// Sous-info d'une CarteTournoi : « date · lieu », complétée du nom de
-// l'organisateur pour les tournois partagés/publics quand son profil est
-// résolu. Le statut n'y figure pas (porté par le label de la carte).
+const todayIsoDate = toLocalIsoDate(new Date());
+
+// Sous-info d'une ligne : la date, puis le type de tournoi, ou l'organisateur
+// pour un tournoi dont je ne suis pas l'organisateur.
 function tournamentSubInfo(
-  tournament: { date: string; location?: string; ownerId: string | null },
-  withOrganizer = false,
+  tournament: Tournament,
+  showsOrganizer: boolean,
 ): string {
-  const parts = [formatDate(tournament.date)];
-  if (tournament.location) parts.push(tournament.location);
-  if (withOrganizer) {
-    const organizer = organizerName(tournament.ownerId);
-    if (organizer) parts.push(`Par ${organizer}`);
-  }
+  const parts = [formatShortDate(tournament.date, todayIsoDate)];
+  const organizer = showsOrganizer ? organizerName(tournament.ownerId) : null;
+  if (organizer) parts.push(`par\u00A0${organizer}`);
+  else if (tournament.format === "pools") parts.push("en poules");
   return parts.join(" · ");
 }
 
@@ -243,130 +302,79 @@ useHead({ title: "Pétankup — Gestion de tournois" });
       Chargement…
     </p>
 
-    <div
-      v-else-if="allEmpty"
-      class="flex flex-col items-center gap-3 py-8 text-center"
-    >
-      <BouleAvatar tone="steel" :size="64" />
-      <p class="text-[22px] tracking-[-0.03em] font-bold text-(--pk-ink)">
-        Aucun tournoi pour l'instant
-      </p>
-      <p class="text-sm text-(--pk-subtle)">
-        Créez votre premier tournoi, ou notez une partie
-      </p>
-      <!-- Deux entrées de création : tournoi et
-           match libre. Mêmes boutons que sur l'accueil rempli. -->
-      <div class="mt-2 grid w-full grid-cols-2 gap-2.75">
-        <UButton
-          to="/tournaments/new"
-          color="primary"
-          icon="i-lucide-plus"
-          block
-          size="lg"
-          class="gap-1.5 px-2"
-        >
-          Nouveau tournoi
-        </UButton>
-        <UButton
+    <div v-else class="space-y-3">
+      <template v-if="showsFirstTournamentGuide">
+        <CartePremierTournoi />
+
+        <NuxtLink
           to="/free-matches/new"
-          color="neutral"
-          icon="i-lucide-swords"
-          block
-          size="lg"
-          class="gap-1.5 px-2"
+          class="flex min-h-24 items-center gap-2 overflow-hidden rounded-(--pk-r-card) bg-(--pk-card) ps-1.5 pe-4.5 text-(--pk-ink)"
         >
-          Nouveau match
-        </UButton>
-      </div>
-    </div>
-
-    <div v-else class="space-y-6">
-      <!-- Deux entrées de création : tournoi et
-           match libre. Remplace le petit « Nouveau » de l'en-tête de section
-           (31 px, sous la cible tactile). -->
-      <div class="grid grid-cols-2 gap-2.75">
-        <UButton
-          to="/tournaments/new"
-          color="primary"
-          icon="i-lucide-plus"
-          block
-          size="lg"
-          class="gap-1.5 px-2"
-        >
-          Nouveau tournoi
-        </UButton>
-        <UButton
-          to="/free-matches/new"
-          color="neutral"
-          icon="i-lucide-swords"
-          block
-          size="lg"
-          class="gap-1.5 px-2"
-        >
-          Nouveau match
-        </UButton>
-      </div>
-
-      <section>
-        <h2
-          class="mb-3 text-[15px] font-semibold text-(--pk-subtle)"
-        >
-          Tous les tournois
-        </h2>
-        <ul v-if="!mineEmpty" class="space-y-2.75">
-          <li
-            v-for="tournament in sortedMyTournaments"
-            :key="tournament.id"
+          <img
+            :src="matchImage"
+            alt=""
+            width="840"
+            height="720"
+            class="w-26 shrink-0"
           >
+          <span class="min-w-0 flex-1">
+            <span class="block text-lg leading-tight font-bold">
+              Noter une simple partie
+            </span>
+            <span class="mt-0.5 block text-[15px] text-(--pk-subtle)">
+              Deux équipes, un score
+            </span>
+          </span>
+          <UIcon
+            name="i-lucide-chevron-right"
+            class="size-6 shrink-0 text-primary"
+          />
+        </NuxtLink>
+
+        <p
+          v-if="!hasInvitations"
+          class="px-3 pt-1 text-center text-[15px] leading-snug text-balance text-(--pk-subtle)"
+        >
+          Quelqu’un vous invite à un tournoi&nbsp;? L’invitation s’affichera ici.
+        </p>
+      </template>
+
+      <template v-else>
+        <CarteTournoiEnCours
+          v-if="tournamentInProgress"
+          :tournament="tournamentInProgress"
+          :progress="matchProgress"
+          :is-organizer="isOrganizerOfTournamentInProgress"
+        />
+
+        <div class="grid grid-cols-2 gap-3">
+          <TuileCreation
+            label="Nouveau tournoi"
+            to="/tournaments/new"
+            :image="podiumImage"
+          />
+          <TuileCreation
+            label="Simple partie"
+            to="/free-matches/new"
+            :image="matchImage"
+          />
+        </div>
+      </template>
+
+      <section
+        v-for="section in tournamentSections"
+        :key="section.title"
+        class="pt-3"
+      >
+        <h2 class="mb-2.5 px-1.5 text-[17px] font-semibold text-(--pk-ink)">
+          {{ section.title }}
+        </h2>
+        <ul class="space-y-2.5">
+          <li v-for="tournament in section.tournaments" :key="tournament.id">
             <NuxtLink :to="`/tournaments/${tournament.id}`" class="block">
               <CarteTournoi
-                :name="tournament.name"
-                :sub-info="tournamentSubInfo(tournament)"
-                :status="tournament.status"
-              />
-            </NuxtLink>
-          </li>
-        </ul>
-      </section>
-
-      <section v-if="!sharedEmpty">
-        <h2
-          class="mb-3 text-[15px] font-semibold text-(--pk-subtle)"
-        >
-          Partagés avec moi
-        </h2>
-        <ul class="space-y-2.75">
-          <li
-            v-for="tournament in sortedSharedTournaments"
-            :key="tournament.id"
-          >
-            <NuxtLink :to="`/tournaments/${tournament.id}`" class="block">
-              <CarteTournoi
-                :name="tournament.name"
-                :sub-info="tournamentSubInfo(tournament, true)"
-                :status="tournament.status"
-              />
-            </NuxtLink>
-          </li>
-        </ul>
-      </section>
-
-      <section v-if="!publicEmpty">
-        <h2
-          class="mb-3 text-[15px] font-semibold text-(--pk-subtle)"
-        >
-          Tournois publics
-        </h2>
-        <ul class="space-y-2.75">
-          <li
-            v-for="tournament in sortedPublicTournaments"
-            :key="tournament.id"
-          >
-            <NuxtLink :to="`/tournaments/${tournament.id}`" class="block">
-              <CarteTournoi
-                :name="tournament.name"
-                :sub-info="tournamentSubInfo(tournament, true)"
-                :status="tournament.status"
+                :tournament="tournament"
+                :sub-info="tournamentSubInfo(tournament, section.showsOrganizer)"
               />
             </NuxtLink>
           </li>

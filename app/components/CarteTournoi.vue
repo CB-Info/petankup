@@ -1,30 +1,41 @@
 <script setup lang="ts">
-import type { TournamentStatus } from "../types";
+import type { Tournament } from "../types";
 
-// Ligne d'un tournoi dans la liste de l'accueil : nom, sous-info, statut à
-// droite. Purement présentationnel : la sous-info (date · lieu, ou « En cours ·
-// 3/6 matchs ») est composée par l'écran.
-
+// Ligne d'un tournoi dans la liste de l'accueil : image, nom, sous-info, statut.
+// Purement présentationnel : la sous-info (date · lieu) est composée par l'écran.
 defineProps<{
-  name: string;
+  tournament: Tournament;
   subInfo: string;
-  status: TournamentStatus;
 }>();
+
+const { illustrationUrl } = useTournamentIllustration();
 </script>
 
 <template>
   <article
-    class="flex min-h-19 items-center gap-3 rounded-(--pk-r-card) bg-(--pk-card) px-4.5 py-3"
+    class="flex min-h-21 items-center gap-3.5 rounded-(--pk-r-card) bg-(--pk-card) py-2 ps-2 pe-4"
   >
+    <span class="w-20 shrink-0 overflow-hidden rounded-(--pk-r-sm) bg-(--pk-page)">
+      <img
+        :src="illustrationUrl(tournament)"
+        alt=""
+        width="840"
+        height="720"
+        class="w-full"
+      >
+    </span>
+
     <div class="min-w-0 flex-1">
-      <h3 class="truncate text-lg leading-tight font-semibold text-(--pk-ink)">
-        {{ name }}
+      <h3
+        class="line-clamp-2 text-lg leading-tight font-semibold text-(--pk-ink) wrap-anywhere"
+      >
+        {{ tournament.name }}
       </h3>
-      <p class="mt-0.5 truncate text-[15px] text-(--pk-subtle)">
+      <p class="mt-0.5 text-[15px] leading-snug wrap-anywhere text-(--pk-subtle)">
         {{ subInfo }}
       </p>
     </div>
 
-    <StatutBadge :statut="status" class="shrink-0" />
+    <StatutBadge :statut="tournament.status" class="shrink-0" />
   </article>
 </template>

@@ -1,5 +1,4 @@
 import type {
-  HeaderTournoi,
   HeaderMode,
   HeaderOnglet,
 } from "~/components/AppHeader.vue";
@@ -38,7 +37,6 @@ export interface AppHeaderState {
   tabs?: HeaderOnglet[];
   activeTab?: string;
   profileInitial?: string;
-  tournoi?: HeaderTournoi;
   actions?: HeaderAction[];
   menuItems?: HeaderMenuItem[];
   // Callbacks des emits. Stockés dans le state : acceptable UNIQUEMENT parce
@@ -46,7 +44,6 @@ export interface AppHeaderState {
   onProfile?: () => void;
   onClose?: () => void;
   onTabChange?: (tabId: string) => void;
-  onReprendre?: () => void;
 }
 
 export function useAppHeader() {
