@@ -101,7 +101,7 @@ async function sendImage() {
           v-else
           class="mx-auto aspect-4/5 h-[55dvh] max-w-full rounded-(--pk-r-md)"
         />
-        <p class="font-sans text-sm text-(--pk-subtle)">
+        <p class="text-sm text-(--pk-subtle)">
           Les noms des joueurs sont sur l'image. Une fois envoyée, elle ne peut
           plus être reprise.
         </p>
@@ -115,7 +115,6 @@ async function sendImage() {
           color="primary"
           icon="i-lucide-send"
           block
-          class="min-h-11"
           @click="sendImage"
         >
           Envoyer l'image
@@ -129,7 +128,6 @@ async function sendImage() {
           :variant="deviceCanSendImage ? 'outline' : 'solid'"
           icon="i-lucide-download"
           block
-          class="min-h-11"
         >
           Télécharger l'image
         </UButton>

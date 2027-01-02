@@ -78,69 +78,62 @@ Dashboard. Ne pas activer `enableManualLinking` pour l'instant.
 - Documenter ce que Nuxt UI fait déjà (initiales auto sur `UAvatar`
   quand `alt` est fourni, etc.) plutôt que de réimplémenter.
 
-## Charte graphique — « Nuit & Corail »
+## Charte graphique — « Atelier »
 
-Mode clair forcé (le dark mode est supprimé). L'identité repose sur un navy profond pour les en-têtes et écrans de célébration, un corail (clay) pour les actions, du doré pour les accents (avatars, podium, classement), sur des surfaces crème.
+Mode clair forcé (le dark mode est supprimé). Fond gris clair, grands blocs blancs très arrondis, sans ombre ni contour, texte presque noir, orange du cochonnet pour l'action principale. Un seul écran est noir : le podium, dit « de nuit », et l'image partagée qui le reprend.
 
-### Polices
+La refonte s'applique par étapes : https://claude.ai/artifact/78XGKWemfWsqEJq2dv11f8 (maquettes : https://claude.ai/artifact/EDmiQxS8J7w96w7nk5gXEm).
 
-Trois familles, déclarées en variables CSS (`main.css`) et exposées en utilitaires Tailwind :
+### Police
 
-- **`font-disp` = Archivo** — titres, kickers, labels, boutons, stats (bold/extrabold, souvent capitales + letter-spacing).
-- **`font-sans` = Hanken Grotesk** — corps de texte (police par défaut).
-- **`font-num` = Space Grotesk** — scores et gros chiffres tabulaires.
+Une seule famille, **Bricolage Grotesque** (`--font-sans`, utilisée par défaut). Titres en `font-bold` avec `tracking-[-0.03em]`, libellés en `font-semibold`. Pas de capitales ni de lettres espacées. Scores et colonnes de chiffres : `tabular-nums`.
 
 ### Couleurs de marque = tokens sémantiques Nuxt UI
 
-Mappées sur les rôles sémantiques dans `app/app.config.ts` (ne pas les redéfinir ailleurs) :
+Mappées sur les rôles sémantiques dans `app/app.config.ts` (ne pas les redéfinir ailleurs), avec leur rampe complète (50→950) dans `main.css` :
 
-- **primary = clay (corail) `#E0654E`** — actions principales, CTA, sélection active.
-- **secondary = gold (doré) `#E2B45A`** — avatars, accents podium/classement, kickers dorés.
-- **success = green `#2F7D5E`** — différentiels positifs, taux de victoire.
+- **primary = flame (orange)** — deux usages à ne pas mélanger. Aplat : `bg-primary-500` (`#FF5A1F`), toujours avec un texte `primary-950` ou `--pk-ink`, jamais blanc. Texte et icône sur fond clair : `text-primary`, qui vaut le 700 (`#B93A08`), seul lisible.
+- **secondary = gold (doré) `#E2B45A`** — première place du podium, rien d'autre.
+- **success = green** — écarts positifs, victoires.
 - **error = danger `#B23B45`** — erreurs, suppression.
 
-Ces quatre rôles ont leurs rampes complètes (50→950). **Ne jamais créer de tokens `--pk-clay` / `--pk-gold` / `--pk-green`** qui dupliqueraient les rôles sémantiques.
+**Ne jamais créer de tokens `--pk-*`** qui dupliqueraient ces rôles.
 
-### Navy, dégradés, neutres = variables `--pk-*` (dans `main.css`)
+### Surfaces et textes = variables `--pk-*` (dans `main.css`)
 
-Le navy est une couleur d'ambiance (pas de rampe sémantique). Variables `--pk-*`, à utiliser via `bg-(--pk-…)` / `text-(--pk-…)` :
+À utiliser via `bg-(--pk-…)` / `text-(--pk-…)` :
 
-**Navy & profondeur** — `--pk-navy: #1F2542` · `--pk-navy-top: #2B3357` · `--pk-navy-mid: #3B4570` · `--pk-navy-deep: #12152A`
+- `--pk-page: #E9ECEB` (fond) · `--pk-card: #FFFFFF` (cartes, champs) · `--pk-track: #D8DDDB` (rail des onglets, élément éteint)
+- `--pk-ink: #171A1C` (texte, et fond de ce qui est choisi ou en tête) · `--pk-subtle: #5A6167` (texte secondaire)
+- Podium de nuit seulement : `--pk-night` · `--pk-night-card` · `--pk-on-night` · `--pk-on-night-subtle` · `--pk-gold-rgb` (halos)
 
-**Surfaces claires** — `--pk-page: #F0ECE6` (fond) · `--pk-card: #FBF8F3` (cartes) · `--pk-cream: #FBF6EE` (crème) · `--pk-line: #E5E1D9` (bordures)
+### Rayons (tokens)
 
-**Texte** — `--pk-ink: #232231` (fort) · `--pk-subtle: #605E6E` (secondaire) · `--pk-muted: #97939E` (atténué)
+`--pk-r-panel: 32px` (grand bloc, fenêtre) · `--pk-r-card: 24px` (carte, ligne) · `--pk-r-md: 20px` (bouton, champ) · `--pk-r-sm: 16px` (petit élément). Pas d'ombre, sauf sur ce qui flotte (menus, fenêtres, toasts).
 
-**Texte sur navy** — `--pk-cream` · `--pk-on-navy-2: #A9C4CB` · `--pk-on-navy-3: #88A6AE` · `--pk-on-navy: #E6EEF0` (blanc froid système). Voiles : `--pk-on-navy-08` (onglet inactif) · `--pk-on-navy-10` (croix).
+### Boutons, champs, fenêtres
 
-**Dégradés navy (prêts)** — `--pk-grad-header` (en-têtes) · `--pk-grad-login` (connexion) · `--pk-grad-podium` (podium).
+Leur forme est donnée **une seule fois**, dans `app/app.config.ts`. Un écran choisit `color`, `variant` et `size`, puis la mise en page (marges, largeur) ; il ne redonne ni couleur, ni rayon, ni taille de texte.
 
-**Canaux RGB (ombres composées)** — `--pk-clay-rgb: 224 101 78` · `--pk-gold-rgb: 226 180 90` · `--pk-navy-rgb: 31 37 66`.
+- `color="primary"` — l'action principale de l'écran, orange. Une seule par écran, sauf dans une liste.
+- `color="neutral"` — bouton noir, pour l'autre action importante (« Terminer le tournoi », « Valider le score »).
+- `variant="ghost"` — annuler, action discrète. `variant="dashed"` — ajouter (« Ajouter une équipe »).
+- `color="light"` — bouton blanc, sur l'écran de nuit.
+- `size="xl"` (56 px) pour l'action principale, `lg` (52 px) dans une fenêtre, `md` (44 px) ailleurs.
 
-### Ombres & rayons (tokens)
+Contrôles à forme fixe (boutons ronds blancs et onglets de l'en-tête, boutons +/− du score) = `<button>` natifs.
 
-- Ombres : `--pk-shadow-card`, `--pk-shadow-card-lg`, `--pk-shadow-clay-sm`, `--pk-shadow-clay-lg`, `--pk-shadow-select-active`, `--pk-shadow-medallion` (liste exacte dans `main.css`).
-- Rayons : `--pk-r-header: 24px` · `--pk-r-panel: 18px` · `--pk-r-card: 16px` · `--pk-r-md: 12px` · `--pk-r-sm: 10px`.
+Choix sélectionné (`CarteSelection`) : contour intérieur noir de 3 px et coche. Onglets (`AppHeader`, `FiltrePilules`) : rail gris, onglet actif blanc.
 
-### Boutons
-
-`UButton` pour toute action (`color`/`variant`). Variantes custom déclarées **une seule fois** dans `app.config.ts` (scopées au bouton, pas des couleurs globales) :
-
-- `color="navy"` — bouton navy (ex. « Terminer le tournoi »).
-- `color="cream"` — bouton clair sur navy (Google, sheets/modales).
-- `variant="dashed"` (sur `color="primary"`) — bordure pointillée corail (« Ajouter une équipe », « Se déconnecter »).
-
-Contrôles **identitaires à état** (pastilles navy translucides, onglets actif/inactif, steppers meneur) = `<button>` natifs (le navy n'a pas de rampe 50→950 exprimable par `UButton`).
-
-### Composants Direction C (design system maison)
+### Composants maison
 
 `AppHeader`, `BouleAvatar` (+ util `medalTone`), `StatutBadge`, `CarteTournoi`, `CarteEquipe`, `ScoreboardEquipe`, `LigneClassement` (+ `LigneClassementEntete`), `CarteSelection`, `GoogleLogo`, `PremiereConnexion`, `PageLegale`, `LiensLegaux`, `ConfettisPodium`. **Audit Nuxt UI obligatoire avant tout nouveau composant maison.**
 
 ### Règles de couleur transverses
 
-- DIFF positif → `success` ; DIFF négatif → `primary` (corail), pas de token dédié.
-- Une seule source par couleur : utiliser le rôle sémantique s'il existe ; ne créer un `--pk-*` que pour navy/neutres/dégradés/ombres.
-- Orphelins (couleur hors palette dans une maquette) : mapper sur le token existant le plus proche ; nouveau token seulement après validation.
+- Écart positif → `success` ; écart négatif → `primary`, pas de token dédié.
+- Première place du classement : ligne noire, texte blanc.
+- Une seule source par couleur : le rôle sémantique s'il existe ; un `--pk-*` seulement pour une surface ou un texte ; nouveau token seulement après validation.
 
 ### Mobile-first
 
@@ -654,7 +647,7 @@ PAS pour la concision ni pour la performance d'écriture.
 - ❌ Skipper les tests Vitest pour les fonctions de `/utils`
 - ❌ Utiliser une autre lib de validation que Zod (pas Yup, pas Valibot,
   pas de validation manuelle dans UForm)
-- ❌ Utiliser `horizon-*` ou `sand-*` dans un fichier `.vue` — toujours
+- ❌ Utiliser `flame-*` ou `gold-*` dans un fichier `.vue` — toujours
   `primary-*` / `secondary-*`
 - ❌ Créer des variables CSS custom `--app-*` ou `--petankup-*` pour les
   neutres — utiliser les classes Nuxt UI (`bg-default`, `text-toned`, etc.)

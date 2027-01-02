@@ -89,10 +89,6 @@ function onSubmit() {
 
 // Styles partagés des champs (valeurs maquette : h 51, fond card, bordure
 // 1.5px line, radius 12, texte 15.5, placeholder muted).
-const FIELD_LABEL_CLASS =
-  "font-disp text-[10px] font-extrabold tracking-widest uppercase text-(--pk-muted)";
-const FIELD_BASE_CLASS =
-  "h-12.75 w-full rounded-(--pk-r-md) border-[1.5px] border-(--pk-line) bg-(--pk-card) px-3.5 font-sans text-[15.5px] text-(--pk-ink) placeholder:text-(--pk-muted)";
 </script>
 
 <template>
@@ -106,14 +102,11 @@ const FIELD_BASE_CLASS =
       label="Nom du tournoi"
       name="name"
       required
-      :ui="{ label: FIELD_LABEL_CLASS }"
     >
       <UInput
         v-model="state.name"
         placeholder="Ex : Tournoi de l'été"
-        variant="none"
         class="w-full"
-        :ui="{ base: FIELD_BASE_CLASS }"
       />
     </UFormField>
 
@@ -122,36 +115,24 @@ const FIELD_BASE_CLASS =
         label="Date"
         name="date"
         required
-        :ui="{ label: FIELD_LABEL_CLASS }"
       >
         <UInput
           v-model="state.date"
           type="date"
           icon="i-lucide-calendar"
-          variant="none"
           class="w-full"
-          :ui="{
-            base: `${FIELD_BASE_CLASS} ps-10.5`,
-            leadingIcon: 'size-4.5 text-(--pk-muted)',
-          }"
         />
       </UFormField>
 
       <UFormField
         label="Lieu"
         name="location"
-        :ui="{ label: FIELD_LABEL_CLASS }"
       >
         <UInput
           v-model="state.location"
           placeholder="Parc Bordelais"
           icon="i-lucide-map-pin"
-          variant="none"
           class="w-full"
-          :ui="{
-            base: `${FIELD_BASE_CLASS} ps-10.5`,
-            leadingIcon: 'size-4.5 text-(--pk-muted)',
-          }"
         />
       </UFormField>
     </div>
@@ -159,18 +140,13 @@ const FIELD_BASE_CLASS =
     <UFormField
       label="Description"
       name="description"
-      :ui="{ label: FIELD_LABEL_CLASS }"
     >
       <UTextarea
         v-model="state.description"
         placeholder="Notes, règles spéciales…"
         :maxlength="500"
         :rows="4"
-        variant="none"
         class="w-full"
-        :ui="{
-          base: `${FIELD_BASE_CLASS} h-auto py-2.75`,
-        }"
       />
     </UFormField>
 
@@ -179,7 +155,6 @@ const FIELD_BASE_CLASS =
       label="Visibilité"
       name="visibility"
       required
-      :ui="{ label: FIELD_LABEL_CLASS }"
     >
       <CarteSelection
         v-model="state.visibility"
@@ -193,7 +168,6 @@ const FIELD_BASE_CLASS =
       v-if="showsFormat"
       label="Format"
       name="format"
-      :ui="{ label: FIELD_LABEL_CLASS }"
     >
       <CarteSelection
         v-model="state.format"
@@ -209,8 +183,7 @@ const FIELD_BASE_CLASS =
       block
       :icon="submitIcon"
       :loading="isSubmitting"
-      class="h-13.5 gap-2.25 rounded-[14px] font-disp text-[14.5px] font-extrabold tracking-[0.03em] uppercase text-(--pk-cream) shadow-(--pk-shadow-clay-lg)"
-      :ui="{ leadingIcon: 'size-4.5' }"
+      size="xl"
     >
       {{ submitLabel }}
     </UButton>

@@ -14,11 +14,11 @@ describe('medalTone', () => {
     expect(medalTone(3)).toBe('bronze')
   })
 
-  it('returns horizon for rank 4', () => {
-    expect(medalTone(4)).toBe('horizon')
+  it('returns steel for rank 4', () => {
+    expect(medalTone(4)).toBe('steel')
   })
 
-  it('returns horizon beyond rank 4', () => {
-    expect(medalTone(5)).toBe('horizon')
+  it('returns steel beyond rank 4', () => {
+    expect(medalTone(5)).toBe('steel')
   })
 })

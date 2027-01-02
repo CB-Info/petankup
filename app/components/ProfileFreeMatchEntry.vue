@@ -60,28 +60,28 @@ const scoreline = computed(
 
 <template>
   <article
-    class="flex items-center gap-2.5 rounded-(--pk-r-card) bg-(--pk-card) p-3.5 shadow-(--pk-shadow-card-lg)"
+    class="flex items-center gap-2.5 rounded-(--pk-r-card) bg-(--pk-card) p-3.5"
   >
-    <BouleAvatar :tone="outcome.won ? 'gold' : 'horizon'" :size="40">
-      <span class="text-(--pk-navy)">{{ outcome.won ? 'V' : 'D' }}</span>
+    <BouleAvatar :tone="outcome.won ? 'gold' : 'steel'" :size="40">
+      <span class="text-(--pk-ink)">{{ outcome.won ? 'V' : 'D' }}</span>
     </BouleAvatar>
 
     <div class="min-w-0 flex-1">
-      <h3 class="truncate font-disp text-[15px] font-bold text-(--pk-ink)">
+      <h3 class="truncate text-[15px] font-bold text-(--pk-ink)">
         Match libre
       </h3>
-      <p class="mt-0.5 truncate font-sans text-xs text-(--pk-muted)">
+      <p class="mt-0.5 truncate text-sm text-(--pk-subtle)">
         {{ metaLine }}
       </p>
       <p
         v-if="opponentsLine"
-        class="mt-0.5 truncate font-sans text-xs text-(--pk-muted)"
+        class="mt-0.5 truncate text-sm text-(--pk-subtle)"
       >
         {{ opponentsLine }}
       </p>
       <p
         v-if="teammatesLine"
-        class="mt-0.5 truncate font-sans text-xs text-(--pk-muted)"
+        class="mt-0.5 truncate text-sm text-(--pk-subtle)"
       >
         {{ teammatesLine }}
       </p>
@@ -89,7 +89,7 @@ const scoreline = computed(
 
     <div class="flex shrink-0 flex-col items-end gap-1">
       <span
-        class="rounded-full px-2 py-0.5 font-disp text-[10.5px] font-extrabold"
+        class="rounded-full px-2 py-0.5 text-sm font-bold"
         :class="
           outcome.won
             ? 'bg-success-100 text-success-800'
@@ -98,7 +98,7 @@ const scoreline = computed(
       >
         {{ outcome.won ? 'Gagné' : 'Perdu' }}
       </span>
-      <p class="font-sans text-[11px] text-(--pk-muted) tabular-nums">
+      <p class="text-sm text-(--pk-subtle) tabular-nums">
         {{ scoreline }}
       </p>
     </div>
@@ -106,7 +106,7 @@ const scoreline = computed(
     <UIcon
       v-if="interactive"
       name="i-lucide-chevron-right"
-      class="size-4 shrink-0 text-(--pk-muted)"
+      class="size-4 shrink-0 text-(--pk-subtle)"
     />
   </article>
 </template>

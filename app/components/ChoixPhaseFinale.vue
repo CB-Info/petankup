@@ -33,7 +33,7 @@ function describeFormula(size: number): string {
 <template>
   <section class="space-y-2.75">
     <h2
-      class="font-disp text-[10px] font-extrabold tracking-widest uppercase text-(--pk-muted)"
+      class="text-[15px] font-semibold text-(--pk-subtle)"
     >
       Après les poules
     </h2>
@@ -44,7 +44,7 @@ function describeFormula(size: number): string {
       :columns="1"
       name="final-bracket-size"
     />
-    <p v-else class="font-sans text-sm text-(--pk-subtle)">
+    <p v-else class="text-sm text-(--pk-subtle)">
       {{ formatRoundName(bracketSize) }} : {{ describeFormula(bracketSize) }}.
     </p>
   </section>

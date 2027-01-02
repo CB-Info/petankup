@@ -1,18 +1,12 @@
 @import "tailwindcss";
 @import "@nuxt/ui";
 
-/* Thème « Nuit & Corail » (cf. CLAUDE.md > Charte graphique).
-   Rampes complètes 50→950 : la nuance 500 est ancrée sur le hex de marque,
-   les nuances claires sur les accents de la charte (soft / line / deep), le
-   reste est interpolé — Nuxt UI exige une rampe complète pour générer toutes
-   les variantes utilitaires. Mode clair uniquement (pas de mode sombre). */
+/* Thème « Atelier » (cf. CLAUDE.md > Charte graphique).
+   Nuxt UI exige une rampe complète 50→950 par couleur pour générer ses
+   variantes. Mode clair uniquement (pas de mode sombre). */
 @theme static {
-  /* Familles de polices, chargées par @nuxt/fonts (cf. nuxt.config.ts).
-     font-sans = corps (défaut), font-disp = titres / kickers / boutons / stats,
-     font-num = scores et gros chiffres tabulaires. */
-  --font-sans: "Hanken Grotesk", ui-sans-serif, system-ui, sans-serif;
-  --font-disp: "Archivo", ui-sans-serif, system-ui, sans-serif;
-  --font-num: "Space Grotesk", ui-monospace, monospace;
+  /* Une seule famille, chargée par @nuxt/fonts (cf. nuxt.config.ts). */
+  --font-sans: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
 
   /* Dévoilement du podium. `backwards` cache l'élément jusqu'à son tour ; le
      délai est posé en ligne (cf. usePodiumReveal). */
@@ -43,22 +37,23 @@
     }
   }
 
-  /* clay (corail) → utilisé comme `primary` dans app.config.ts.
-     500 = #E0654E ; 100 = soft #F8DDD4 ; 200 = line #EFB8A8. */
-  --color-clay-50: #FCF0EC;
-  --color-clay-100: #F8DDD4;
-  --color-clay-200: #EFB8A8;
-  --color-clay-300: #E89B85;
-  --color-clay-400: #E47E64;
-  --color-clay-500: #E0654E;
-  --color-clay-600: #CB5640;
-  --color-clay-700: #A8442F;
-  --color-clay-800: #863827;
-  --color-clay-900: #6B2F22;
-  --color-clay-950: #3A1611;
+  /* flame (orange du cochonnet) → utilisé comme `primary` dans app.config.ts.
+     500 = #FF5A1F, les aplats, toujours avec un texte 950 ; 700 = #B93A08,
+     l'orange des textes et des icônes, lisible sur fond clair. */
+  --color-flame-50: #FFF3EE;
+  --color-flame-100: #FFE3D8;
+  --color-flame-200: #FFC6B0;
+  --color-flame-300: #FFA784;
+  --color-flame-400: #FF8A5F;
+  --color-flame-500: #FF5A1F;
+  --color-flame-600: #DB4410;
+  --color-flame-700: #B93A08;
+  --color-flame-800: #8F2E09;
+  --color-flame-900: #6B250B;
+  --color-flame-950: #1A0800;
 
   /* gold (doré) → utilisé comme `secondary` dans app.config.ts.
-     500 = #E2B45A ; 700 = deep #B98A2E (texte sur fond doré). */
+     500 = #E2B45A. Réservé au podium : la première place. */
   --color-gold-50: #FBF6E9;
   --color-gold-100: #F5E9C7;
   --color-gold-200: #EDD9A0;
@@ -100,94 +95,46 @@
   --color-danger-950: #2F1013;
 }
 
-/* Override des variables sémantiques Nuxt UI v4 pour coller à la palette
-   chaude « Nuit & Corail » (cf. CLAUDE.md > Charte graphique > Neutres).
-   Utilisées dans les templates via les utilitaires Nuxt UI (`bg-default`,
-   `bg-elevated`, `text-default`, `text-toned`, `text-muted`,
-   `border-default`, etc.). Mode clair uniquement, pas de mode sombre. */
+/* Variables sémantiques de Nuxt UI v4, utilisées par ses composants et par les
+   utilitaires `bg-default`, `text-muted`, `border-default`, etc. */
 :root {
-  --ui-bg: #F0ECE6;
-  --ui-bg-elevated: #FBF8F3;
-  --ui-border: #E5E1D9;
-  --ui-text: #232231;
-  --ui-text-highlighted: #232231;
-  --ui-text-toned: #605E6E;
-  --ui-text-muted: #97939E;
-  --ui-text-dimmed: #97939E;
+  --ui-bg: #E9ECEB;
+  --ui-bg-elevated: #D8DDDB;
+  --ui-bg-inverted: #171A1C;
+  --ui-border: #D8DDDB;
+  --ui-border-accented: #C3CAC7;
+  --ui-text: #171A1C;
+  --ui-text-highlighted: #171A1C;
+  --ui-text-toned: #5A6167;
+  --ui-text-muted: #5A6167;
+  --ui-text-dimmed: #5A6167;
 
-  /* Navy & dégradés de marque. Hors tokens sémantiques Nuxt UI (le navy est
-     une ambiance, pas une couleur d'action) → variables CSS `--pk-*`
-     réutilisables par les écrans qui en ont besoin. */
-  --pk-navy: #1F2542;
-  --pk-navy-top: #2B3357;
-  --pk-navy-mid: #3B4570;
-  --pk-navy-deep: #12152A;
-  --pk-cream: #FBF6EE;
-  --pk-on-navy-2: #A9C4CB;
-  --pk-on-navy-3: #88A6AE;
+  /* `text-primary`, les contours et les icônes prennent l'orange foncé : le 500
+     est illisible en texte sur fond clair. Un aplat s'écrit `bg-primary-500`. */
+  --ui-primary: var(--ui-color-primary-700);
+  --ui-success: var(--ui-color-success-600);
 
-  --pk-grad-header: linear-gradient(
-    165deg,
-    var(--pk-navy-top),
-    var(--pk-navy) 72%,
-    var(--pk-navy-deep)
-  );
-  --pk-grad-podium: radial-gradient(
-    120% 60% at 50% 0%,
-    var(--pk-navy-mid),
-    var(--pk-navy) 50%,
-    var(--pk-navy-deep)
-  );
-  --pk-grad-login: radial-gradient(
-    120% 55% at 50% 0%,
-    var(--pk-navy-top),
-    var(--pk-navy) 52%,
-    var(--pk-navy-deep)
-  );
+  /* Surfaces et textes. Les couleurs de marque restent sur les rôles
+     sémantiques Nuxt UI, jamais doublées ici. */
+  --pk-page: #E9ECEB;
+  --pk-card: #FFFFFF;
+  --pk-track: #D8DDDB; /* rail des onglets, point éteint */
+  --pk-line: #D8DDDB;
+  --pk-ink: #171A1C;
+  --pk-subtle: #5A6167;
 
-  /* Surfaces & neutres (Direction C) — alias d'usage pour les valeurs CSS des
-     composants d'assemblage (bordures, fonds dans des contextes où les
-     utilitaires sémantiques Nuxt UI ne s'appliquent pas, ex. border du
-     médaillon VS). Les couleurs de MARQUE (clay/gold/green) restent sur les
-     tokens sémantiques Nuxt UI — pas de --pk-clay/gold/green. */
-  --pk-page: #F0ECE6;
-  --pk-card: #FBF8F3;
-  --pk-line: #E5E1D9;
-  --pk-ink: #232231;
-  --pk-subtle: #605E6E;
-  --pk-muted: #97939E;
+  /* Podium de nuit : le seul écran noir, et l'image partagée. */
+  --pk-night: #060809;
+  --pk-night-card: #15191C;
+  --pk-on-night: #FFFFFF;
+  --pk-on-night-subtle: #A5ADB4;
 
-  /* Texte sur navy — compléments du socle (--pk-cream / --pk-on-navy-2/3).
-     --pk-on-navy est un blanc système froid (status bar, croix), DISTINCT
-     du cream. */
-  --pk-on-navy: #E6EEF0;
-  --pk-on-navy-08: rgb(255 255 255 / 0.08); /* voile onglet inactif */
-  --pk-on-navy-10: rgb(255 255 255 / 0.1); /* voile bouton croix */
+  /* Canaux du doré (#E2B45A), pour les halos translucides du podium. */
+  --pk-gold-rgb: 226 180 90;
 
-  /* Canaux RGB pour ombres composées. --pk-clay-rgb ré-exprime le corail
-     UNIQUEMENT parce qu'une ombre rgb(... / alpha) a besoin des canaux —
-     usage ombre, pas remplissage (pas un doublon du token primary). */
-  --pk-clay-rgb: 224 101 78;
-  --pk-shadow-rgb: 18 21 42;
-  --pk-gold-rgb: 226 180 90; /* #E2B45A — ombre dorée du leader du classement */
-  --pk-navy-rgb: 31 37 66; /* #1F2542 — D du leader en navy 60% */
-
-  /* Ombres composées */
-  --pk-shadow-card: 0 6px 16px -12px rgb(var(--pk-shadow-rgb) / 0.45);
-  --pk-shadow-card-lg: 0 6px 16px -12px rgb(var(--pk-shadow-rgb) / 0.5);
-  --pk-shadow-clay-sm: 0 16px 30px -16px rgb(var(--pk-clay-rgb) / 0.5);
-  --pk-shadow-clay-lg: 0 16px 30px -14px rgb(var(--pk-clay-rgb) / 0.7);
-  --pk-shadow-medallion: 0 8px 16px -6px rgb(0 0 0 / 0.4);
-  /* Cartes de sélection (CarteSelection) : flottement doux inactif,
-     terracotta actif. Géométries maquette ; couleurs ramenées aux canaux
-     RGB du système (pas de rgba orphelin). */
-  --pk-shadow-select-active: 0 12px 24px -14px rgb(var(--pk-clay-rgb) / 0.5);
-  --pk-shadow-select-inactive: 0 4px 12px -10px rgb(var(--pk-shadow-rgb) / 0.3);
-
-  /* Rayons */
-  --pk-r-header: 24px;
-  --pk-r-panel: 18px;
-  --pk-r-card: 16px;
-  --pk-r-md: 12px;
-  --pk-r-sm: 10px;
+  /* Rayons : grand bloc, carte ou ligne, bouton ou champ, petit élément. */
+  --pk-r-panel: 32px;
+  --pk-r-card: 24px;
+  --pk-r-md: 20px;
+  --pk-r-sm: 16px;
 }

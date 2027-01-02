@@ -15,19 +15,19 @@ const emit = defineEmits<{
 
 <template>
   <article
-    class="space-y-3 rounded-(--pk-r-card) border border-(--pk-line) bg-(--pk-card) p-3.5 shadow-(--pk-shadow-card-lg)"
+    class="space-y-3 rounded-(--pk-r-card) bg-(--pk-card) p-3.5"
   >
     <div class="space-y-1">
-      <p class="font-sans text-sm text-(--pk-subtle)">
+      <p class="text-sm text-(--pk-subtle)">
         {{ kicker }}
       </p>
-      <h3 class="font-disp text-[16.5px] font-bold tracking-[-0.01em] text-(--pk-ink)">
+      <h3 class="text-[17px] font-bold tracking-[-0.03em] text-(--pk-ink)">
         {{ title }}
       </h3>
       <p
         v-for="detail in details"
         :key="detail"
-        class="font-sans text-sm text-(--pk-subtle)"
+        class="text-sm text-(--pk-subtle)"
       >
         {{ detail }}
       </p>
@@ -41,7 +41,6 @@ const emit = defineEmits<{
         :loading="pendingAnswer === 'refuse'"
         :disabled="pendingAnswer !== null"
         :aria-label="`Refuser : ${title}`"
-        class="h-11 rounded-[12px] font-disp text-[13px] font-extrabold tracking-[0.02em] uppercase"
         @click="emit('refuse')"
       >
         Refuser
@@ -52,7 +51,6 @@ const emit = defineEmits<{
         :loading="pendingAnswer === 'accept'"
         :disabled="pendingAnswer !== null"
         :aria-label="`Accepter : ${title}`"
-        class="h-11 rounded-[12px] font-disp text-[13px] font-extrabold tracking-[0.02em] uppercase text-(--pk-cream)"
         @click="emit('accept')"
       >
         Accepter

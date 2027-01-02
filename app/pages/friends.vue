@@ -277,13 +277,11 @@ async function retryLoadFriendships() {
   }
 }
 
-const FIELD_BASE_CLASS =
-  "h-12.75 w-full rounded-(--pk-r-md) border-[1.5px] border-(--pk-line) bg-(--pk-card) px-3.5 font-sans text-[15.5px] text-(--pk-ink) placeholder:text-(--pk-muted)";
 const PERSON_ROW_CLASS =
-  "flex items-center gap-3 rounded-[14px] border-[1.5px] border-(--pk-line) bg-(--pk-card) px-3.5 py-2.75 shadow-(--pk-shadow-card)";
+  "flex items-center gap-3 rounded-(--pk-r-md) bg-(--pk-card) px-3.5 py-2.75";
 const PERSON_NAME_CLASS =
-  "min-w-0 flex-1 truncate font-sans text-[15px] font-semibold text-(--pk-ink)";
-const STATUS_MENTION_CLASS = "font-sans text-xs text-(--pk-subtle)";
+  "min-w-0 flex-1 truncate text-[15px] font-semibold text-(--pk-ink)";
+const STATUS_MENTION_CLASS = "text-sm text-(--pk-subtle)";
 </script>
 
 <template>
@@ -293,7 +291,7 @@ const STATUS_MENTION_CLASS = "font-sans text-xs text-(--pk-subtle)";
          rafraîchissements et les actions (pas de clignotement). -->
     <p
       v-if="friendshipBundle === null && lastLoadFriendshipsError === null"
-      class="py-16 text-center font-sans text-sm text-(--pk-subtle)"
+      class="py-16 text-center text-sm text-(--pk-subtle)"
     >
       Chargement…
     </p>
@@ -302,17 +300,18 @@ const STATUS_MENTION_CLASS = "font-sans text-xs text-(--pk-subtle)";
       v-else-if="friendshipBundle === null"
       class="flex flex-col items-center gap-3 py-16 text-center"
     >
-      <h2 class="font-disp text-[19px] font-extrabold text-(--pk-ink)">
+      <h2 class="text-[22px] tracking-[-0.03em] font-bold text-(--pk-ink)">
         Amis indisponibles
       </h2>
-      <p class="font-sans text-sm text-(--pk-subtle)">
+      <p class="text-sm text-(--pk-subtle)">
         Vérifiez votre connexion et réessayez.
       </p>
       <UButton
         color="primary"
         block
         :loading="isRetrying"
-        class="mt-2 h-13 rounded-[13px] font-disp text-[15px] font-extrabold tracking-[0.02em] uppercase text-(--pk-cream)"
+        size="xl"
+        class="mt-2"
         @click="retryLoadFriendships"
       >
         Réessayer
@@ -328,7 +327,7 @@ const STATUS_MENTION_CLASS = "font-sans text-xs text-(--pk-subtle)";
           :error="searchInlineError ?? undefined"
           :ui="{
             label:
-              'font-disp text-[10px] font-extrabold tracking-widest uppercase text-(--pk-muted)',
+              'text-[15px] font-semibold text-(--pk-subtle)',
           }"
         >
           <div class="flex gap-2">
@@ -336,19 +335,15 @@ const STATUS_MENTION_CLASS = "font-sans text-xs text-(--pk-subtle)";
               v-model="searchInput"
               placeholder="Pseudo exact"
               icon="i-lucide-search"
-              variant="none"
               class="min-w-0 flex-1"
-              :ui="{
-                base: `${FIELD_BASE_CLASS} ps-10.5`,
-                leadingIcon: 'size-4.5 text-(--pk-muted)',
-              }"
             />
             <UButton
               type="submit"
-              color="navy"
+              color="neutral"
               :loading="isSearching"
               :disabled="!canSearch"
-              class="h-12.75 shrink-0 rounded-(--pk-r-md) px-4 font-disp text-[12.5px] font-extrabold tracking-[0.03em] uppercase"
+              size="lg"
+              class="shrink-0 px-4"
             >
               Rechercher
             </UButton>
@@ -359,7 +354,7 @@ const STATUS_MENTION_CLASS = "font-sans text-xs text-(--pk-subtle)";
              adaptée. Introuvable = phrase neutre, jamais une erreur. -->
         <p
           v-if="searchOutcome === 'not_found'"
-          class="font-sans text-sm text-(--pk-subtle)"
+          class="text-sm text-(--pk-subtle)"
         >
           Aucun compte ne porte ce pseudo.
         </p>
@@ -368,8 +363,8 @@ const STATUS_MENTION_CLASS = "font-sans text-xs text-(--pk-subtle)";
           v-else-if="searchOutcome !== 'idle' && searchResult !== null"
           :class="PERSON_ROW_CLASS"
         >
-          <BouleAvatar tone="horizon" :size="40">
-            <span class="text-(--pk-navy)">
+          <BouleAvatar tone="steel" :size="40">
+            <span class="text-(--pk-ink)">
               {{ searchResult.displayName.charAt(0).toUpperCase() }}
             </span>
           </BouleAvatar>
@@ -414,7 +409,7 @@ const STATUS_MENTION_CLASS = "font-sans text-xs text-(--pk-subtle)";
             v-if="searchOutcome === 'none'"
             color="primary"
             :loading="isSubmittingSearchRequest"
-            class="h-11 shrink-0 rounded-[12px] px-3.5 font-disp text-[11.5px] font-extrabold tracking-[0.03em] uppercase text-(--pk-cream)"
+            class="shrink-0 px-3.5"
             @click="requestFromSearch(searchResult)"
           >
             Envoyer une demande
@@ -423,7 +418,7 @@ const STATUS_MENTION_CLASS = "font-sans text-xs text-(--pk-subtle)";
             v-else-if="searchOutcome === 'request_received'"
             color="primary"
             :loading="isActionPending(searchResult.userId, 'accept')"
-            class="h-11 shrink-0 rounded-[12px] px-3.5 font-disp text-[11.5px] font-extrabold tracking-[0.03em] uppercase text-(--pk-cream)"
+            class="shrink-0 px-3.5"
             @click="acceptRequest(searchResult)"
           >
             Accepter
@@ -433,7 +428,7 @@ const STATUS_MENTION_CLASS = "font-sans text-xs text-(--pk-subtle)";
             variant="ghost"
             color="neutral"
             :loading="isActionPending(searchResult.userId, 'cancel')"
-            class="h-11 shrink-0 font-disp text-[11.5px] font-extrabold tracking-[0.03em] uppercase"
+            class="shrink-0"
             @click="cancelSentRequest(searchResult)"
           >
             Annuler
@@ -443,7 +438,7 @@ const STATUS_MENTION_CLASS = "font-sans text-xs text-(--pk-subtle)";
             variant="ghost"
             color="neutral"
             :loading="isActionPending(searchResult.userId, 'unblock')"
-            class="h-11 shrink-0 font-disp text-[11.5px] font-extrabold tracking-[0.03em] uppercase"
+            class="shrink-0"
             @click="unblock(searchResult)"
           >
             Débloquer
@@ -460,8 +455,8 @@ const STATUS_MENTION_CLASS = "font-sans text-xs text-(--pk-subtle)";
           :key="friend.userId"
           :class="PERSON_ROW_CLASS"
         >
-          <BouleAvatar tone="gold" :size="40">
-            <span class="text-(--pk-navy)">
+          <BouleAvatar tone="steel" :size="40">
+            <span class="text-(--pk-ink)">
               {{ friend.displayName.charAt(0).toUpperCase() }}
             </span>
           </BouleAvatar>
@@ -476,7 +471,7 @@ const STATUS_MENTION_CLASS = "font-sans text-xs text-(--pk-subtle)";
             variant="ghost"
             color="error"
             :loading="isActionPending(friend.userId, 'remove')"
-            class="h-11 shrink-0 font-disp text-[11.5px] font-extrabold tracking-[0.03em] uppercase"
+            class="shrink-0"
             @click="askRemoval(friend)"
           >
             Retirer
@@ -485,7 +480,7 @@ const STATUS_MENTION_CLASS = "font-sans text-xs text-(--pk-subtle)";
       </ul>
       <p
         v-else-if="activeTab === 'friends'"
-        class="py-8 text-center font-sans text-sm text-(--pk-subtle)"
+        class="py-8 text-center text-sm text-(--pk-subtle)"
       >
         Aucun ami pour l'instant. Recherchez un joueur par son pseudo pour
         envoyer une demande.
@@ -502,8 +497,8 @@ const STATUS_MENTION_CLASS = "font-sans text-xs text-(--pk-subtle)";
           :class="PERSON_ROW_CLASS"
           class="flex-wrap"
         >
-          <BouleAvatar tone="horizon" :size="40">
-            <span class="text-(--pk-navy)">
+          <BouleAvatar tone="steel" :size="40">
+            <span class="text-(--pk-ink)">
               {{ request.displayName.charAt(0).toUpperCase() }}
             </span>
           </BouleAvatar>
@@ -518,7 +513,7 @@ const STATUS_MENTION_CLASS = "font-sans text-xs text-(--pk-subtle)";
             variant="ghost"
             color="neutral"
             :disabled="isActionPending(request.userId)"
-            class="h-11 shrink-0 font-disp text-[11.5px] font-extrabold tracking-[0.03em] uppercase"
+            class="shrink-0"
             @click="askBlock(request)"
           >
             Bloquer
@@ -528,7 +523,7 @@ const STATUS_MENTION_CLASS = "font-sans text-xs text-(--pk-subtle)";
               color="primary"
               :loading="isActionPending(request.userId, 'accept')"
               :disabled="isActionPending(request.userId)"
-              class="h-11 justify-center rounded-[12px] px-3.5 font-disp text-[11.5px] font-extrabold tracking-[0.03em] uppercase text-(--pk-cream)"
+              class="justify-center px-3.5"
               @click="acceptRequest(request)"
             >
               Accepter
@@ -538,7 +533,7 @@ const STATUS_MENTION_CLASS = "font-sans text-xs text-(--pk-subtle)";
               color="neutral"
               :loading="isActionPending(request.userId, 'refuse')"
               :disabled="isActionPending(request.userId)"
-              class="h-11 justify-center font-disp text-[11.5px] font-extrabold tracking-[0.03em] uppercase"
+              class="justify-center"
               @click="refuseRequest(request)"
             >
               Refuser
@@ -548,7 +543,7 @@ const STATUS_MENTION_CLASS = "font-sans text-xs text-(--pk-subtle)";
       </ul>
       <p
         v-else-if="activeTab === 'received'"
-        class="py-8 text-center font-sans text-sm text-(--pk-subtle)"
+        class="py-8 text-center text-sm text-(--pk-subtle)"
       >
         Aucune demande reçue.
       </p>
@@ -563,8 +558,8 @@ const STATUS_MENTION_CLASS = "font-sans text-xs text-(--pk-subtle)";
           :key="request.userId"
           :class="PERSON_ROW_CLASS"
         >
-          <BouleAvatar tone="horizon" :size="40">
-            <span class="text-(--pk-navy)">
+          <BouleAvatar tone="steel" :size="40">
+            <span class="text-(--pk-ink)">
               {{ request.displayName.charAt(0).toUpperCase() }}
             </span>
           </BouleAvatar>
@@ -579,7 +574,7 @@ const STATUS_MENTION_CLASS = "font-sans text-xs text-(--pk-subtle)";
             variant="ghost"
             color="neutral"
             :loading="isActionPending(request.userId, 'cancel')"
-            class="h-11 shrink-0 font-disp text-[11.5px] font-extrabold tracking-[0.03em] uppercase"
+            class="shrink-0"
             @click="cancelSentRequest(request)"
           >
             Annuler
@@ -588,14 +583,14 @@ const STATUS_MENTION_CLASS = "font-sans text-xs text-(--pk-subtle)";
       </ul>
       <p
         v-else-if="activeTab === 'sent'"
-        class="py-8 text-center font-sans text-sm text-(--pk-subtle)"
+        class="py-8 text-center text-sm text-(--pk-subtle)"
       >
         Aucune demande envoyée.
       </p>
 
       <section v-if="friendshipBundle.blocked.length > 0" class="space-y-2.5 pt-3">
         <h2
-          class="font-disp text-[10px] font-extrabold tracking-widest uppercase text-(--pk-muted)"
+          class="text-[15px] font-semibold text-(--pk-subtle)"
         >
           Joueurs bloqués
         </h2>
@@ -616,7 +611,7 @@ const STATUS_MENTION_CLASS = "font-sans text-xs text-(--pk-subtle)";
               variant="ghost"
               color="neutral"
               :loading="isActionPending(player.userId, 'unblock')"
-              class="h-11 shrink-0 font-disp text-[11.5px] font-extrabold tracking-[0.03em] uppercase"
+              class="shrink-0"
               @click="unblock(player)"
             >
               Débloquer

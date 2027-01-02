@@ -419,7 +419,7 @@ const PREVIEW_EXIT_ACTIONS: ButtonProps[] = [
     to: "/account",
     color: "neutral",
     variant: "outline",
-    class: "h-11 justify-center font-disp text-[12.5px] font-extrabold tracking-[0.03em] uppercase",
+    class: "h-11 justify-center text-sm font-bold ",
   },
 ];
 
@@ -454,7 +454,7 @@ useHead({
       v-if="profileIsNotFound"
       class="flex flex-col items-center gap-3 py-16 text-center"
     >
-      <h2 class="font-disp text-[19px] font-extrabold text-(--pk-ink)">
+      <h2 class="text-[22px] tracking-[-0.03em] font-bold text-(--pk-ink)">
         Profil introuvable
       </h2>
       <UButton
@@ -469,7 +469,7 @@ useHead({
 
     <p
       v-else-if="isLoadingProfile"
-      class="py-16 text-center font-sans text-sm text-(--pk-subtle)"
+      class="py-16 text-center text-sm text-(--pk-subtle)"
     >
       Chargement du profil…
     </p>
@@ -478,16 +478,17 @@ useHead({
       v-else-if="lastLoadProfileBundleError || identityUnavailable"
       class="flex flex-col items-center gap-3 py-16 text-center"
     >
-      <h2 class="font-disp text-[19px] font-extrabold text-(--pk-ink)">
+      <h2 class="text-[22px] tracking-[-0.03em] font-bold text-(--pk-ink)">
         Impossible de charger le profil
       </h2>
-      <p class="font-sans text-sm text-(--pk-subtle)">
+      <p class="text-sm text-(--pk-subtle)">
         Vérifiez votre connexion et réessayez.
       </p>
       <UButton
         color="primary"
         block
-        class="mt-2 h-13 rounded-[13px] font-disp text-[15px] font-extrabold tracking-[0.02em] uppercase text-(--pk-cream)"
+        size="xl"
+        class="mt-2"
         @click="retryLoadProfile"
       >
         Réessayer
@@ -511,8 +512,8 @@ useHead({
         :ui="{
           root: 'rounded-(--pk-r-card) bg-(--pk-card) px-3.5 py-3',
           icon: 'size-5 text-primary',
-          title: 'font-disp text-[13px] font-extrabold text-(--pk-ink)',
-          description: 'font-sans text-[13px] text-(--pk-subtle) opacity-100',
+          title: 'text-sm font-bold text-(--pk-ink)',
+          description: 'text-sm text-(--pk-subtle) opacity-100',
         }"
       />
 
@@ -522,15 +523,15 @@ useHead({
            en ami. -->
       <div class="flex flex-col items-center gap-3 pt-2 text-center">
         <BouleAvatar
-          tone="gold"
+          tone="steel"
           :size="96"
           :aria-label="`Profil de ${profile.displayName}`"
         >
-          <span class="text-(--pk-navy)">
+          <span class="text-(--pk-ink)">
             {{ profile.displayName.charAt(0).toUpperCase() }}
           </span>
         </BouleAvatar>
-        <h2 class="font-disp text-[19px] font-extrabold text-(--pk-ink)">
+        <h2 class="text-[22px] tracking-[-0.03em] font-bold text-(--pk-ink)">
           {{ profile.displayName }}
         </h2>
         <UButton
@@ -539,8 +540,7 @@ useHead({
           color="primary"
           variant="soft"
           icon="i-lucide-pencil"
-          class="h-9.5 rounded-full bg-primary-100 px-4.5 font-disp text-[12.5px] font-extrabold tracking-[0.04em] uppercase"
-          :ui="{ leadingIcon: 'size-3.5' }"
+          class="bg-primary-100 px-4.5"
         >
           Modifier mes infos
         </UButton>
@@ -554,7 +554,7 @@ useHead({
             class="flex items-center gap-2.5"
           >
             <span
-              class="inline-flex items-center gap-1.5 rounded-full bg-(--pk-cream) px-3 py-1.5 font-disp text-[11px] font-extrabold tracking-[0.06em] uppercase text-(--pk-subtle)"
+              class="inline-flex items-center gap-1.5 rounded-full bg-(--pk-card) px-3 py-1.5 text-sm font-bold text-(--pk-subtle)"
             >
               <UIcon name="i-lucide-check" class="size-3.5" />
               Amis
@@ -563,7 +563,6 @@ useHead({
               variant="ghost"
               color="error"
               :loading="isActionPending(userId, 'remove')"
-              class="h-11 font-disp text-[11.5px] font-extrabold tracking-[0.03em] uppercase"
               @click="isRemovalModalOpen = true"
             >
               Retirer
@@ -574,12 +573,11 @@ useHead({
             v-else-if="friendshipStatus === 'request_sent'"
             class="flex items-center gap-2.5"
           >
-            <span class="font-sans text-sm text-(--pk-subtle)">Demande envoyée</span>
+            <span class="text-sm text-(--pk-subtle)">Demande envoyée</span>
             <UButton
               variant="ghost"
               color="neutral"
               :loading="isActionPending(userId, 'cancel')"
-              class="h-11 font-disp text-[11.5px] font-extrabold tracking-[0.03em] uppercase"
               @click="cancelFromProfile"
             >
               Annuler la demande
@@ -590,13 +588,13 @@ useHead({
             v-else-if="friendshipStatus === 'request_received'"
             class="flex flex-col items-center gap-2"
           >
-            <span class="font-sans text-sm text-(--pk-subtle)">Vous a envoyé une demande</span>
+            <span class="text-sm text-(--pk-subtle)">Vous a envoyé une demande</span>
             <div class="flex gap-1.5">
               <UButton
                 color="primary"
                 :loading="isActionPending(userId, 'accept')"
                 :disabled="isActionPending(userId)"
-                class="h-11 rounded-[12px] px-4 font-disp text-[11.5px] font-extrabold tracking-[0.03em] uppercase text-(--pk-cream)"
+                class="px-4"
                 @click="acceptFromProfile"
               >
                 Accepter
@@ -606,7 +604,6 @@ useHead({
                 color="neutral"
                 :loading="isActionPending(userId, 'refuse')"
                 :disabled="isActionPending(userId)"
-                class="h-11 font-disp text-[11.5px] font-extrabold tracking-[0.03em] uppercase"
                 @click="refuseFromProfile"
               >
                 Refuser
@@ -618,7 +615,7 @@ useHead({
             v-else-if="friendshipStatus === 'none'"
             color="primary"
             :loading="isSubmittingFriendRequest"
-            class="h-11 rounded-full px-4.5 font-disp text-[12.5px] font-extrabold tracking-[0.04em] uppercase text-(--pk-cream)"
+            class="px-4.5"
             @click="requestFromProfile(profile.displayName)"
           >
             Envoyer une demande
@@ -628,12 +625,11 @@ useHead({
             v-else-if="friendshipStatus === 'blocked'"
             class="flex items-center gap-2.5"
           >
-            <span class="font-sans text-sm text-(--pk-subtle)">Vous avez bloqué ce joueur</span>
+            <span class="text-sm text-(--pk-subtle)">Vous avez bloqué ce joueur</span>
             <UButton
               variant="ghost"
               color="neutral"
               :loading="isActionPending(userId, 'unblock')"
-              class="h-11 font-disp text-[11.5px] font-extrabold tracking-[0.03em] uppercase"
               @click="unblockFromProfile"
             >
               Débloquer
@@ -646,7 +642,6 @@ useHead({
             color="neutral"
             icon="i-lucide-ban"
             :disabled="isActionPending(userId)"
-            class="h-11 font-disp text-[11.5px] font-extrabold tracking-[0.03em] uppercase"
             @click="isBlockModalOpen = true"
           >
             Bloquer
@@ -658,7 +653,6 @@ useHead({
           variant="ghost"
           color="neutral"
           icon="i-lucide-flag"
-          class="h-11 font-disp text-[11.5px] font-extrabold tracking-[0.03em] uppercase"
           @click="reportProfile(profile.displayName)"
         >
           Signaler
@@ -682,8 +676,8 @@ useHead({
         :ui="{
           root: 'rounded-(--pk-r-card) bg-(--pk-card) px-3.5 py-3',
           icon: 'size-5 text-primary',
-          title: 'font-disp text-[13px] font-extrabold text-(--pk-ink)',
-          description: 'font-sans text-[13px] text-(--pk-subtle) opacity-100',
+          title: 'text-sm font-bold text-(--pk-ink)',
+          description: 'text-sm text-(--pk-subtle) opacity-100',
         }"
       />
 
@@ -695,7 +689,7 @@ useHead({
 
       <section v-if="!contentIsRestricted" class="space-y-3">
         <h2
-          class="font-disp text-[10px] font-extrabold tracking-widest uppercase text-(--pk-muted)"
+          class="text-[15px] font-semibold text-(--pk-subtle)"
         >
           Journal de bord
         </h2>
@@ -768,7 +762,7 @@ useHead({
             </template>
           </li>
         </ul>
-        <p v-else class="font-sans text-sm text-(--pk-subtle)">
+        <p v-else class="text-sm text-(--pk-subtle)">
           {{ journalEmptyMessage }}
         </p>
       </section>

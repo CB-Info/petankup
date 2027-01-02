@@ -23,7 +23,7 @@
 - **Cycle de vie protégé en base** : le lancement d'un tournoi est une seule opération (tout ou rien), et aucun match ne peut exister sur un Brouillon.
 - **Refus annoncés** : une écriture refusée par la base n'est plus présentée comme un succès, et un code technique de la base ne s'affiche plus à l'écran.
 - **Intégration continue** : lint, typecheck, tests et build sur chaque PR, obligatoires pour fusionner dans `develop` et `master`.
-- **Design** : « Nuit & Corail » sur tous les écrans, en-tête unifié dans le layout.
+- **Design** : « Atelier » sur tous les écrans (refonte en cours, étape 1 sur 6), en-tête unifié dans le layout.
 
 ---
 

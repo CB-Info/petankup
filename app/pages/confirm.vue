@@ -77,7 +77,7 @@ useHead({ title: "Connexion en cours — Pétankup" });
 
     <UCard v-else class="w-full max-w-md">
       <template #header>
-        <h1 class="text-xl font-semibold text-primary-900">Lien invalide</h1>
+        <h1 class="text-xl font-semibold text-(--pk-ink)">Lien invalide</h1>
       </template>
 
       <div class="space-y-4">

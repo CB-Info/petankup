@@ -45,18 +45,18 @@ const emit = defineEmits<{
 
 <template>
   <article
-    class="overflow-hidden rounded-(--pk-r-card) border border-(--pk-line) bg-(--pk-card) shadow-(--pk-shadow-card-lg)"
+    class="overflow-hidden rounded-(--pk-r-card) bg-(--pk-card)"
   >
-    <div class="flex h-16.25 items-center gap-3 px-3.5 py-3.25">
+    <div class="flex min-h-19 items-center gap-3 py-3 ps-4.5 pe-3">
       <div class="min-w-0 flex-1">
         <h3
-          class="truncate font-disp text-[16.5px] font-bold tracking-[-0.01em] text-(--pk-ink)"
+          class="truncate text-lg leading-tight font-semibold text-(--pk-ink)"
         >
           {{ name }}
         </h3>
         <!-- Rendu au repos identique à l'ancienne string jointe par « · » ;
              seule l'interactivité s'ajoute sur les joueurs à compte. -->
-        <p class="mt-0.5 truncate font-sans text-[12.5px] text-(--pk-muted)">
+        <p class="mt-0.5 truncate text-[15px] text-(--pk-subtle)">
           <template
             v-for="(player, playerIndex) in players"
             :key="playerIndex"
@@ -83,8 +83,7 @@ const emit = defineEmits<{
           variant="ghost"
           square
           :aria-label="`Modifier l'équipe ${name}`"
-          class="size-9 justify-center rounded-[10px] border border-(--pk-line) bg-(--pk-page) text-(--pk-subtle)"
-          :ui="{ leadingIcon: 'size-3.75' }"
+          class="size-11 justify-center rounded-full bg-(--pk-page)"
           @click="emit('edit')"
         />
         <UButton
@@ -94,8 +93,7 @@ const emit = defineEmits<{
           square
           :disabled="deleteDisabled"
           :aria-label="`Supprimer l'équipe ${name}`"
-          class="size-9 justify-center rounded-[10px] bg-error-100"
-          :ui="{ leadingIcon: 'size-3.75' }"
+          class="size-11 justify-center rounded-full"
           @click="emit('delete')"
         />
       </div>

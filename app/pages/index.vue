@@ -218,17 +218,18 @@ useHead({ title: "Pétankup — Gestion de tournois" });
       v-if="homeError"
       class="flex flex-col items-center gap-3 py-16 text-center"
     >
-      <h2 class="font-disp text-[19px] font-extrabold text-(--pk-ink)">
+      <h2 class="text-[22px] tracking-[-0.03em] font-bold text-(--pk-ink)">
         Impossible de charger les tournois
       </h2>
-      <p class="font-sans text-sm text-(--pk-subtle)">
+      <p class="text-sm text-(--pk-subtle)">
         Vérifiez votre connexion et réessayez.
       </p>
       <UButton
         color="primary"
         block
         :loading="isRetrying"
-        class="mt-2 h-13 rounded-[13px] font-disp text-[15px] font-extrabold tracking-[0.02em] uppercase text-(--pk-cream)"
+        size="xl"
+        class="mt-2"
         @click="retryLoadTournaments"
       >
         Réessayer
@@ -237,7 +238,7 @@ useHead({ title: "Pétankup — Gestion de tournois" });
 
     <p
       v-else-if="!hasFetchedTournaments"
-      class="py-16 text-center font-sans text-sm text-(--pk-subtle)"
+      class="py-16 text-center text-sm text-(--pk-subtle)"
     >
       Chargement…
     </p>
@@ -246,14 +247,14 @@ useHead({ title: "Pétankup — Gestion de tournois" });
       v-else-if="allEmpty"
       class="flex flex-col items-center gap-3 py-8 text-center"
     >
-      <BouleAvatar tone="gold" :size="64" />
-      <p class="font-disp text-[19px] font-extrabold text-(--pk-ink)">
+      <BouleAvatar tone="steel" :size="64" />
+      <p class="text-[22px] tracking-[-0.03em] font-bold text-(--pk-ink)">
         Aucun tournoi pour l'instant
       </p>
-      <p class="font-sans text-sm text-(--pk-subtle)">
+      <p class="text-sm text-(--pk-subtle)">
         Créez votre premier tournoi, ou notez une partie
       </p>
-      <!-- Deux entrées de création, à hauteur tactile (h-13) : tournoi et
+      <!-- Deux entrées de création : tournoi et
            match libre. Mêmes boutons que sur l'accueil rempli. -->
       <div class="mt-2 grid w-full grid-cols-2 gap-2.75">
         <UButton
@@ -261,18 +262,18 @@ useHead({ title: "Pétankup — Gestion de tournois" });
           color="primary"
           icon="i-lucide-plus"
           block
-          class="h-13 rounded-[13px] font-disp text-[13px] font-extrabold tracking-[0.02em] uppercase text-(--pk-cream)"
-          :ui="{ leadingIcon: 'size-4.5' }"
+          size="lg"
+          class="gap-1.5 px-2"
         >
           Nouveau tournoi
         </UButton>
         <UButton
           to="/free-matches/new"
-          color="navy"
+          color="neutral"
           icon="i-lucide-swords"
           block
-          class="h-13 rounded-[13px] font-disp text-[13px] font-extrabold tracking-[0.02em] uppercase"
-          :ui="{ leadingIcon: 'size-4.5' }"
+          size="lg"
+          class="gap-1.5 px-2"
         >
           Nouveau match
         </UButton>
@@ -280,7 +281,7 @@ useHead({ title: "Pétankup — Gestion de tournois" });
     </div>
 
     <div v-else class="space-y-6">
-      <!-- Deux entrées de création, à hauteur tactile (h-13) : tournoi et
+      <!-- Deux entrées de création : tournoi et
            match libre. Remplace le petit « Nouveau » de l'en-tête de section
            (31 px, sous la cible tactile). -->
       <div class="grid grid-cols-2 gap-2.75">
@@ -289,18 +290,18 @@ useHead({ title: "Pétankup — Gestion de tournois" });
           color="primary"
           icon="i-lucide-plus"
           block
-          class="h-13 rounded-[13px] font-disp text-[13px] font-extrabold tracking-[0.02em] uppercase text-(--pk-cream)"
-          :ui="{ leadingIcon: 'size-4.5' }"
+          size="lg"
+          class="gap-1.5 px-2"
         >
           Nouveau tournoi
         </UButton>
         <UButton
           to="/free-matches/new"
-          color="navy"
+          color="neutral"
           icon="i-lucide-swords"
           block
-          class="h-13 rounded-[13px] font-disp text-[13px] font-extrabold tracking-[0.02em] uppercase"
-          :ui="{ leadingIcon: 'size-4.5' }"
+          size="lg"
+          class="gap-1.5 px-2"
         >
           Nouveau match
         </UButton>
@@ -308,7 +309,7 @@ useHead({ title: "Pétankup — Gestion de tournois" });
 
       <section>
         <h2
-          class="mb-3 font-disp text-[11px] font-extrabold tracking-[0.14em] uppercase text-(--pk-subtle)"
+          class="mb-3 text-[15px] font-semibold text-(--pk-subtle)"
         >
           Tous les tournois
         </h2>
@@ -330,7 +331,7 @@ useHead({ title: "Pétankup — Gestion de tournois" });
 
       <section v-if="!sharedEmpty">
         <h2
-          class="mb-3 font-disp text-[11px] font-extrabold tracking-[0.14em] uppercase text-(--pk-subtle)"
+          class="mb-3 text-[15px] font-semibold text-(--pk-subtle)"
         >
           Partagés avec moi
         </h2>
@@ -352,7 +353,7 @@ useHead({ title: "Pétankup — Gestion de tournois" });
 
       <section v-if="!publicEmpty">
         <h2
-          class="mb-3 font-disp text-[11px] font-extrabold tracking-[0.14em] uppercase text-(--pk-subtle)"
+          class="mb-3 text-[15px] font-semibold text-(--pk-subtle)"
         >
           Tournois publics
         </h2>

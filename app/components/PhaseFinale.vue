@@ -53,13 +53,13 @@ function askScore(match: TournamentMatch | null) {
 
 <template>
   <section class="space-y-4">
-    <h2 class="font-disp text-[16.5px] font-extrabold text-(--pk-ink)">
+    <h2 class="text-[17px] font-bold text-(--pk-ink)">
       Phase finale
     </h2>
 
     <section v-for="round in rounds" :key="round.key" class="space-y-2.75">
       <h3
-        class="font-disp text-[10px] font-extrabold tracking-widest uppercase text-(--pk-muted)"
+        class="text-[15px] font-semibold text-(--pk-subtle)"
       >
         {{ round.title }}
       </h3>
@@ -67,7 +67,7 @@ function askScore(match: TournamentMatch | null) {
         <li v-for="slot in round.slots" :key="slot.name" class="space-y-1">
           <p
             v-if="round.slots.length > 1"
-            class="font-sans text-xs text-(--pk-subtle)"
+            class="text-sm text-(--pk-subtle)"
           >
             {{ slot.name }}
           </p>
@@ -92,17 +92,18 @@ function askScore(match: TournamentMatch | null) {
           variant="ghost"
           block
           :loading="isCancelling"
-          class="h-12 rounded-[14px] font-disp text-[13px] font-extrabold tracking-[0.04em] uppercase text-(--pk-subtle)"
+          size="lg"
+          class="text-(--pk-subtle)"
           @click="emit('cancel')"
         >
           Annuler la phase finale
         </UButton>
-        <p class="text-center font-sans text-xs text-(--pk-muted)">
+        <p class="text-center text-sm text-(--pk-subtle)">
           Pour corriger un score de poule. Possible tant qu'aucun match de phase
           finale n'a de score.
         </p>
       </template>
-      <p v-else class="text-center font-sans text-xs text-(--pk-muted)">
+      <p v-else class="text-center text-sm text-(--pk-subtle)">
         Un score se corrige tant que le match suivant n'a pas de score. Pour
         revenir plus loin, effacez d'abord le score du match suivant.
       </p>

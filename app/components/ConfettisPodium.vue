@@ -10,8 +10,8 @@ const pieces = buildConfettiPieces(CONFETTI_COUNT);
 
 const TONE_CLASSES = {
   gold: "bg-secondary",
-  clay: "bg-primary",
-  cream: "bg-(--pk-cream)",
+  orange: "bg-primary-500",
+  white: "bg-white",
 };
 </script>
 

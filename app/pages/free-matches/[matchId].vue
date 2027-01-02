@@ -321,7 +321,7 @@ watchEffect(() => {
   setHeader({
     mode: "interne",
     back: headerBackLink.value,
-    kicker: "● Match libre",
+    kicker: "Match libre",
     title: formatLabel.value,
     subtitle: headerSubtitle.value,
     actions: buildHeaderActions(),
@@ -341,17 +341,18 @@ useHead(() => ({
       v-if="matchIsNotFound"
       class="flex flex-col items-center gap-3 py-16 text-center"
     >
-      <h2 class="font-disp text-[19px] font-extrabold text-(--pk-ink)">
+      <h2 class="text-[22px] tracking-[-0.03em] font-bold text-(--pk-ink)">
         Match introuvable
       </h2>
-      <p class="font-sans text-sm text-(--pk-subtle)">
+      <p class="text-sm text-(--pk-subtle)">
         Ce match n'existe pas ou ne vous est pas visible.
       </p>
       <UButton
         to="/"
         color="primary"
         block
-        class="mt-2 h-13 rounded-[13px] font-disp text-[15px] font-extrabold tracking-[0.02em] uppercase text-(--pk-cream)"
+        size="xl"
+        class="mt-2"
       >
         Retour à l'accueil
       </UButton>
@@ -359,7 +360,7 @@ useHead(() => ({
 
     <p
       v-else-if="isLoadingDetail"
-      class="py-16 text-center font-sans text-sm text-(--pk-subtle)"
+      class="py-16 text-center text-sm text-(--pk-subtle)"
     >
       Chargement…
     </p>
@@ -368,16 +369,17 @@ useHead(() => ({
       v-else-if="detailError"
       class="flex flex-col items-center gap-3 py-16 text-center"
     >
-      <h2 class="font-disp text-[19px] font-extrabold text-(--pk-ink)">
+      <h2 class="text-[22px] tracking-[-0.03em] font-bold text-(--pk-ink)">
         Impossible de charger le match
       </h2>
-      <p class="font-sans text-sm text-(--pk-subtle)">
+      <p class="text-sm text-(--pk-subtle)">
         Vérifiez votre connexion et réessayez.
       </p>
       <UButton
         color="primary"
         block
-        class="mt-2 h-13 rounded-[13px] font-disp text-[15px] font-extrabold tracking-[0.02em] uppercase text-(--pk-cream)"
+        size="xl"
+        class="mt-2"
         @click="retryLoadDetail"
       >
         Réessayer
@@ -387,7 +389,6 @@ useHead(() => ({
         variant="ghost"
         color="neutral"
         block
-        class="h-11"
       >
         Retour à l'accueil
       </UButton>
@@ -406,7 +407,7 @@ useHead(() => ({
 
       <section class="space-y-2.75">
         <h2
-          class="font-disp text-[11px] font-extrabold tracking-[0.14em] uppercase text-(--pk-subtle)"
+          class="text-[15px] font-semibold text-(--pk-subtle)"
         >
           Joueurs
         </h2>

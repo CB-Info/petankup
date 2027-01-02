@@ -14,8 +14,7 @@ const CONTENT_WIDTH = IMAGE_WIDTH - 2 * SIDE_MARGIN;
 const CHAMPIONS_BOULE = { centerY: 455, diameter: 290 };
 const RUNNER_UP_ROW = { firstTop: 868, height: 122, gap: 18 };
 
-const TITLE_FONT = "Archivo";
-const BODY_FONT = "Hanken Grotesk";
+const IMAGE_FONT = "Bricolage Grotesque";
 
 // Tracés de l'icône « trophy » de Lucide, la même qu'à l'écran (grille de 24).
 const TROPHY_PATHS = [
@@ -26,7 +25,7 @@ const TROPHY_PATHS = [
 const TROPHY_GRID_SIZE = 24;
 
 type Palette = Record<
-  "navyMid" | "navy" | "navyDeep" | "cream" | "onNavy" | "gold" | "goldGlow",
+  "night" | "nightCard" | "text" | "subtleText" | "ink" | "gold" | "goldGlow",
   string
 >;
 
@@ -37,7 +36,6 @@ type TextLine = {
   maxWidth: number;
   align: CanvasTextAlign;
   color: string;
-  font: string;
   weight: number;
   largestFontSize: number;
   smallestFontSize: number;
@@ -72,12 +70,10 @@ async function drawPodiumImage(content: PodiumImageContent): Promise<Blob> {
 // Le texte est donné, car une police est découpée par jeux de caractères. Si le
 // réseau manque, l'image reste lisible avec la police du téléphone.
 async function loadImageFonts(content: PodiumImageContent): Promise<void> {
-  const writtenText = `CHAMPIONS PÉTANKUP 123 … ${JSON.stringify(content)}`;
+  const writtenText = `Champions Pétankup 123 … ${JSON.stringify(content)}`;
   await Promise.allSettled([
-    document.fonts.load(`800 40px "${TITLE_FONT}"`, writtenText),
-    document.fonts.load(`900 40px "${TITLE_FONT}"`, writtenText),
-    document.fonts.load(`500 40px "${BODY_FONT}"`, writtenText),
-    document.fonts.load(`600 40px "${BODY_FONT}"`, writtenText),
+    document.fonts.load(`500 40px "${IMAGE_FONT}"`, writtenText),
+    document.fonts.load(`700 40px "${IMAGE_FONT}"`, writtenText),
   ]);
 }
 
@@ -86,31 +82,19 @@ function readPalette(): Palette {
   const rootStyle = getComputedStyle(document.documentElement);
   const readVariable = (name: string) => rootStyle.getPropertyValue(name).trim();
   return {
-    navyMid: readVariable("--pk-navy-mid"),
-    navy: readVariable("--pk-navy"),
-    navyDeep: readVariable("--pk-navy-deep"),
-    cream: readVariable("--pk-cream"),
-    onNavy: readVariable("--pk-on-navy"),
+    night: readVariable("--pk-night"),
+    nightCard: readVariable("--pk-night-card"),
+    text: readVariable("--pk-on-night"),
+    subtleText: readVariable("--pk-on-night-subtle"),
+    ink: readVariable("--pk-ink"),
     gold: readVariable("--color-gold-500"),
     goldGlow: readVariable("--pk-gold-rgb").split(" ").join(", "),
   };
 }
 
-// Même dégradé que --pk-grad-podium : une ellipse, donc un cercle étiré.
 function drawBackground(context: CanvasRenderingContext2D, palette: Palette) {
-  const horizontalRadius = IMAGE_WIDTH * 1.2;
-  const verticalRadius = IMAGE_HEIGHT * 0.6;
-  const gradient = context.createRadialGradient(0, 0, 0, 0, 0, horizontalRadius);
-  gradient.addColorStop(0, palette.navyMid);
-  gradient.addColorStop(0.5, palette.navy);
-  gradient.addColorStop(1, palette.navyDeep);
-  context.save();
-  context.translate(CENTER_X, 0);
-  context.scale(1, verticalRadius / horizontalRadius);
-  context.fillStyle = gradient;
-  const heightBeforeScaling = IMAGE_HEIGHT * (horizontalRadius / verticalRadius);
-  context.fillRect(-CENTER_X, 0, IMAGE_WIDTH, heightBeforeScaling);
-  context.restore();
+  context.fillStyle = palette.night;
+  context.fillRect(0, 0, IMAGE_WIDTH, IMAGE_HEIGHT);
 }
 
 function drawHeading(
@@ -122,23 +106,22 @@ function drawHeading(
     x: CENTER_X,
     maxWidth: CONTENT_WIDTH,
     align: "center" as const,
-    font: TITLE_FONT,
   };
   drawTextLine(context, {
     ...centeredLine,
-    text: tournamentName.toLocaleUpperCase("fr-FR"),
+    text: tournamentName,
     baselineY: 108,
     color: palette.gold,
-    weight: 800,
+    weight: 700,
     largestFontSize: 36,
     smallestFontSize: 26,
   });
   drawTextLine(context, {
     ...centeredLine,
-    text: "CHAMPIONS",
+    text: "Champions",
     baselineY: 240,
-    color: palette.cream,
-    weight: 900,
+    color: palette.text,
+    weight: 700,
     largestFontSize: 140,
     smallestFontSize: 100,
   });
@@ -162,9 +145,8 @@ function drawChampions(
     ...centeredLine,
     text: champions.teamName,
     baselineY: 714,
-    color: palette.cream,
-    font: TITLE_FONT,
-    weight: 800,
+    color: palette.text,
+    weight: 700,
     largestFontSize: 72,
     smallestFontSize: 44,
   });
@@ -172,9 +154,8 @@ function drawChampions(
     ...centeredLine,
     text: champions.playerNames,
     baselineY: 780,
-    color: palette.onNavy,
-    font: BODY_FONT,
-    weight: 600,
+    color: palette.subtleText,
+    weight: 500,
     largestFontSize: 38,
     smallestFontSize: 28,
   });
@@ -212,9 +193,9 @@ function drawRunnerUp(
   const bouleCenterX = SIDE_MARGIN + 28 + bouleDiameter / 2;
   const textLeft = SIDE_MARGIN + 128;
 
-  context.fillStyle = "rgba(255, 255, 255, 0.07)";
+  context.fillStyle = palette.nightCard;
   context.beginPath();
-  context.roundRect(SIDE_MARGIN, top, CONTENT_WIDTH, height, 28);
+  context.roundRect(SIDE_MARGIN, top, CONTENT_WIDTH, height, 40);
   context.fill();
 
   drawBoule(context, medalTone(team.rank), bouleCenterX, top + height / 2, bouleDiameter);
@@ -224,9 +205,8 @@ function drawRunnerUp(
     baselineY: top + height / 2 + 12,
     maxWidth: bouleDiameter,
     align: "center",
-    color: palette.navy,
-    font: TITLE_FONT,
-    weight: 800,
+    color: palette.ink,
+    weight: 700,
     largestFontSize: 34,
     smallestFontSize: 34,
   });
@@ -240,9 +220,8 @@ function drawRunnerUp(
     ...leftAlignedLine,
     text: team.teamName,
     baselineY: top + 55,
-    color: palette.cream,
-    font: TITLE_FONT,
-    weight: 800,
+    color: palette.text,
+    weight: 700,
     largestFontSize: 38,
     smallestFontSize: 30,
   });
@@ -250,8 +229,7 @@ function drawRunnerUp(
     ...leftAlignedLine,
     text: team.playerNames,
     baselineY: top + 95,
-    color: palette.onNavy,
-    font: BODY_FONT,
+    color: palette.subtleText,
     weight: 500,
     largestFontSize: 30,
     smallestFontSize: 26,
@@ -265,14 +243,13 @@ function drawFooter(
 ) {
   const baselineY = IMAGE_HEIGHT - 64;
   drawTextLine(context, {
-    text: "PÉTANKUP",
+    text: "Pétankup",
     x: SIDE_MARGIN,
     baselineY,
     maxWidth: 300,
     align: "left",
-    color: palette.cream,
-    font: TITLE_FONT,
-    weight: 900,
+    color: palette.text,
+    weight: 700,
     largestFontSize: 40,
     smallestFontSize: 40,
   });
@@ -282,9 +259,8 @@ function drawFooter(
     baselineY,
     maxWidth: 600,
     align: "right",
-    color: palette.onNavy,
-    font: BODY_FONT,
-    weight: 600,
+    color: palette.subtleText,
+    weight: 500,
     largestFontSize: 30,
     smallestFontSize: 24,
   });
@@ -292,7 +268,7 @@ function drawFooter(
 
 function drawTextLine(context: CanvasRenderingContext2D, line: TextLine) {
   const useFontSize = (fontSize: number) => {
-    context.font = `${line.weight} ${fontSize}px "${line.font}", sans-serif`;
+    context.font = `${line.weight} ${fontSize}px "${IMAGE_FONT}", sans-serif`;
   };
   const fitted = fitTextOnOneLine({
     text: line.text,
@@ -350,7 +326,7 @@ function drawTrophy(
   context.save();
   context.translate(centerX - size / 2, centerY - size / 2);
   context.scale(size / TROPHY_GRID_SIZE, size / TROPHY_GRID_SIZE);
-  context.strokeStyle = palette.navy;
+  context.strokeStyle = palette.ink;
   context.lineWidth = 2;
   context.lineCap = "round";
   context.lineJoin = "round";

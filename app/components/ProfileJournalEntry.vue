@@ -52,22 +52,22 @@ const pointDifferentialClass = computed(() =>
 
 <template>
   <article
-    class="flex items-center gap-2.5 rounded-(--pk-r-card) bg-(--pk-card) p-3.5 shadow-(--pk-shadow-card-lg)"
+    class="flex items-center gap-2.5 rounded-(--pk-r-card) bg-(--pk-card) p-3.5"
   >
     <BouleAvatar :tone="medalTone(result.finalRank)" :size="40">
-      <span class="text-(--pk-navy)">{{ result.finalRank }}</span>
+      <span class="text-(--pk-ink)">{{ result.finalRank }}</span>
     </BouleAvatar>
 
     <div class="min-w-0 flex-1">
-      <h3 class="truncate font-disp text-[15px] font-bold text-(--pk-ink)">
+      <h3 class="truncate text-[15px] font-bold text-(--pk-ink)">
         {{ result.tournamentName }}
       </h3>
-      <p class="mt-0.5 truncate font-sans text-xs text-(--pk-muted)">
+      <p class="mt-0.5 truncate text-sm text-(--pk-subtle)">
         {{ formatDate(result.tournamentDate) }} · {{ result.teamName }}
       </p>
       <p
         v-if="teammatesLine"
-        class="mt-0.5 truncate font-sans text-xs text-(--pk-muted)"
+        class="mt-0.5 truncate text-sm text-(--pk-subtle)"
       >
         {{ teammatesLine }}
       </p>
@@ -75,7 +75,7 @@ const pointDifferentialClass = computed(() =>
 
     <div class="flex shrink-0 flex-col items-end gap-1">
       <span
-        class="rounded-full px-2 py-0.5 font-disp text-[10.5px] font-extrabold"
+        class="rounded-full px-2 py-0.5 text-sm font-bold"
         :class="
           result.finalRank === 1
             ? 'bg-secondary-100 text-secondary-800'
@@ -84,7 +84,7 @@ const pointDifferentialClass = computed(() =>
       >
         {{ rankLabel(result.finalRank) }}
       </span>
-      <p class="font-sans text-[11px] text-(--pk-muted) tabular-nums">
+      <p class="text-sm text-(--pk-subtle) tabular-nums">
         {{ result.wins }}V · {{ result.losses }}D ·
         <span :class="pointDifferentialClass">{{
           pointDifferentialLabel
@@ -95,7 +95,7 @@ const pointDifferentialClass = computed(() =>
     <UIcon
       v-if="interactive"
       name="i-lucide-chevron-right"
-      class="size-4 shrink-0 text-(--pk-muted)"
+      class="size-4 shrink-0 text-(--pk-subtle)"
     />
   </article>
 </template>

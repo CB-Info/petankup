@@ -199,7 +199,7 @@ const tabItems = [
   { label: "Classement", slot: "ranking" as const },
 ];
 
-// Onglets du header navy : AppHeader attend { id, label } ; les ids
+// Onglets du header : AppHeader attend { id, label } ; les ids
 // reprennent les indices string de l'activeTab existant (manipulé par
 // startTournament pour basculer vers Matchs au lancement).
 const headerTabs = tabItems.map((tab, index) => ({
@@ -802,7 +802,7 @@ watchEffect(() => {
     mode: "interne",
     back: isVisitorWithoutAccount.value ? undefined : headerBackLink.value,
     actions: buildHeaderActions(),
-    kicker: `● ${statusLabel.value}`,
+    kicker: statusLabel.value,
     title: tournament.name,
     subtitle: headerSubtitle.value,
     tabs: headerTabs,
@@ -824,7 +824,7 @@ useHead(() => ({
 <template>
   <div>
     <div v-if="isLoadingDetail" class="py-12 text-center">
-      <p class="font-sans text-sm text-(--pk-subtle)">Chargement du tournoi…</p>
+      <p class="text-sm text-(--pk-subtle)">Chargement du tournoi…</p>
     </div>
 
     <!-- Garde finale : on n'affiche le contenu que si le tournoi en
@@ -835,7 +835,7 @@ useHead(() => ({
       v-else-if="!currentTournament || currentTournament.id !== tournamentId"
       class="space-y-4 py-12 text-center"
     >
-      <h1 class="font-disp text-[19px] font-extrabold text-(--pk-ink)">
+      <h1 class="text-[22px] tracking-[-0.03em] font-bold text-(--pk-ink)">
         {{
           isVisitorWithoutAccount
             ? "Ce tournoi est privé ou n'existe pas"
@@ -843,13 +843,13 @@ useHead(() => ({
         }}
       </h1>
       <template v-if="isVisitorWithoutAccount">
-        <p class="font-sans text-sm text-(--pk-subtle)">
+        <p class="text-sm text-(--pk-subtle)">
           Si vous y êtes invité, connectez-vous pour l'ouvrir.
         </p>
         <UButton
           color="primary"
           block
-          class="h-12 rounded-[14px] font-disp text-[13.5px] font-extrabold tracking-[0.04em] uppercase"
+          size="lg"
           @click="goToLoginThenComeBack"
         >
           Se connecter
@@ -871,7 +871,7 @@ useHead(() => ({
       <div v-if="activeTab === '0'" class="space-y-4">
         <div class="flex items-center justify-between">
           <h2
-            class="font-disp text-[10px] font-extrabold tracking-widest uppercase text-(--pk-muted)"
+            class="text-[15px] font-semibold text-(--pk-subtle)"
           >
             {{ teams.length }} équipes inscrites
           </h2>
@@ -879,12 +879,12 @@ useHead(() => ({
 
         <div
           v-if="teams.length === 0"
-          class="space-y-1 rounded-(--pk-r-card) border border-dashed border-(--pk-line) bg-(--pk-card) p-6 text-center"
+          class="space-y-1 rounded-(--pk-r-card) bg-(--pk-card) p-6 text-center"
         >
-          <h3 class="font-disp text-[16.5px] font-extrabold text-(--pk-ink)">
+          <h3 class="text-[17px] font-bold text-(--pk-ink)">
             Aucune équipe pour l'instant
           </h3>
-          <p class="font-sans text-sm text-(--pk-subtle)">
+          <p class="text-sm text-(--pk-subtle)">
             Ajoutez les équipes participantes au tournoi
           </p>
         </div>
@@ -904,7 +904,7 @@ useHead(() => ({
 
         <p
           v-if="lockedTeamsNotice !== null"
-          class="font-sans text-sm text-(--pk-subtle)"
+          class="text-sm text-(--pk-subtle)"
         >
           {{ lockedTeamsNotice }}
         </p>
@@ -916,8 +916,7 @@ useHead(() => ({
           icon="i-lucide-plus"
           block
           :disabled="!canAddOrDeleteTeams"
-          class="h-13 gap-2 rounded-[14px] font-disp text-[13.5px] font-extrabold tracking-[0.04em] uppercase"
-          :ui="{ leadingIcon: 'size-4' }"
+          size="xl"
           @click="openCreateForm"
         >
           Ajouter une équipe
@@ -940,12 +939,12 @@ useHead(() => ({
             color="primary"
             block
             :loading="isStartingTournament"
-            class="h-13.5 rounded-[14px] font-disp text-[14.5px] font-extrabold tracking-[0.03em] uppercase text-(--pk-cream) shadow-(--pk-shadow-clay-lg)"
+            size="xl"
             @click="startTournament"
           >
             Lancer le tournoi
           </UButton>
-          <p class="text-center font-sans text-xs text-(--pk-muted)">
+          <p class="text-center text-sm text-(--pk-subtle)">
             {{
               tournamentHasPools
                 ? "Les poules sont tirées au sort au lancement. Vous ne pourrez plus ajouter ni supprimer d'équipe ensuite."
@@ -958,7 +957,7 @@ useHead(() => ({
           v-else-if="
             tournamentStatus === 'draft' && isOwner && tournamentHasPools
           "
-          class="text-center font-sans text-sm text-(--pk-subtle)"
+          class="text-center text-sm text-(--pk-subtle)"
         >
           Un tournoi en poules se lance à partir de
           {{ minimumTeamCount }} équipes.
@@ -973,18 +972,18 @@ useHead(() => ({
           v-if="
             tournamentStatus === 'draft' && isOwner && !hasEnoughTeamsToStart
           "
-          class="rounded-(--pk-r-card) border border-dashed border-(--pk-line) bg-(--pk-card) p-6 text-center"
+          class="rounded-(--pk-r-card) bg-(--pk-card) p-6 text-center"
         >
-          <p class="font-sans text-sm text-(--pk-subtle)">
+          <p class="text-sm text-(--pk-subtle)">
             Ajoutez au moins {{ minimumTeamCount }} équipes pour lancer le tournoi.
           </p>
         </div>
 
         <div
           v-else-if="tournamentStatus === 'draft'"
-          class="rounded-(--pk-r-card) border border-dashed border-(--pk-line) bg-(--pk-card) p-6 text-center"
+          class="rounded-(--pk-r-card) bg-(--pk-card) p-6 text-center"
         >
-          <p class="font-sans text-sm text-(--pk-subtle)">
+          <p class="text-sm text-(--pk-subtle)">
             Le tournoi n'a pas encore démarré.
           </p>
         </div>
@@ -1016,7 +1015,7 @@ useHead(() => ({
           />
           <p
             v-if="finalPhaseIsLaunched && canScore"
-            class="font-sans text-sm text-(--pk-subtle)"
+            class="text-sm text-(--pk-subtle)"
           >
             La phase finale est lancée : les scores de poule ne sont plus
             modifiables.
@@ -1026,7 +1025,7 @@ useHead(() => ({
             :key="sheet.poolNumber"
             class="space-y-3"
           >
-            <h2 class="font-disp text-[16.5px] font-extrabold text-(--pk-ink)">
+            <h2 class="text-[17px] font-bold text-(--pk-ink)">
               {{ formatPoolName(sheet.poolNumber) }}
             </h2>
             <ManchesMatchs
@@ -1052,9 +1051,9 @@ useHead(() => ({
       <div v-else-if="activeTab === '2'" class="space-y-4">
         <div
           v-if="!showsRanking"
-          class="rounded-(--pk-r-card) border border-dashed border-(--pk-line) bg-(--pk-card) p-6 text-center"
+          class="rounded-(--pk-r-card) bg-(--pk-card) p-6 text-center"
         >
-          <p class="font-sans text-sm text-(--pk-subtle)">
+          <p class="text-sm text-(--pk-subtle)">
             Le classement apparaîtra après le premier match.
           </p>
         </div>
@@ -1072,7 +1071,7 @@ useHead(() => ({
               @launch="launchFinalPhaseThenShowMatches"
             />
             <section v-else-if="ranking.length > 0" class="space-y-2">
-              <h2 class="font-disp text-[16.5px] font-extrabold text-(--pk-ink)">
+              <h2 class="text-[17px] font-bold text-(--pk-ink)">
                 Classement final
               </h2>
               <LigneClassementEntete />
@@ -1086,7 +1085,7 @@ useHead(() => ({
                 :diff="entry.pointDifference"
               />
             </section>
-            <p v-else class="font-sans text-sm text-(--pk-subtle)">
+            <p v-else class="text-sm text-(--pk-subtle)">
               La phase finale se joue dans l'onglet Matchs. Le classement final
               apparaîtra après la finale et la petite finale.
             </p>
@@ -1119,7 +1118,7 @@ useHead(() => ({
             />
             <p
               v-else-if="pendingMatchCount > 0 && !tournamentHasPools"
-              class="text-center font-sans text-xs text-(--pk-muted)"
+              class="text-center text-sm text-(--pk-subtle)"
             >
               {{ pendingMatchCount }}
               {{
@@ -1132,9 +1131,9 @@ useHead(() => ({
 
           <div
             v-else-if="tournamentIsCompleted"
-            class="space-y-3 rounded-(--pk-r-card) border border-(--pk-line) bg-(--pk-card) p-4 text-center"
+            class="space-y-3 rounded-(--pk-r-card) bg-(--pk-card) p-4 text-center"
           >
-            <p class="font-sans text-sm text-(--pk-subtle)">
+            <p class="text-sm text-(--pk-subtle)">
               Tournoi terminé le
               {{ formatDate(currentTournament.updatedAt) }}
             </p>
@@ -1144,7 +1143,7 @@ useHead(() => ({
               color="primary"
               icon="i-lucide-trophy"
               block
-              class="h-12 rounded-(--pk-r-md) font-disp text-[13px] font-extrabold tracking-[0.04em] uppercase"
+              size="lg"
             >
               Voir les résultats
             </UButton>

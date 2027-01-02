@@ -5,7 +5,7 @@
 <template>
   <nav
     aria-label="Informations légales"
-    class="flex flex-wrap justify-center gap-x-5 font-sans text-sm text-(--pk-subtle)"
+    class="flex flex-wrap justify-center gap-x-5 text-sm text-(--pk-subtle)"
   >
     <NuxtLink
       to="/conditions"
