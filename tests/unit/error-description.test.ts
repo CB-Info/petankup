@@ -13,7 +13,18 @@ describe('errorDescription', () => {
 
   it('keeps a real sentence as it is', () => {
     expect(errorDescription(new Error('Profil introuvable.'))).toBe('Profil introuvable.')
-    expect(errorDescription(new Error('Failed to fetch'))).toBe('Failed to fetch')
+  })
+
+  it.each([
+    'TypeError: Failed to fetch',
+    'TypeError: Load failed',
+    'The network connection was lost.',
+    'The Internet connection appears to be offline.',
+    'NetworkError when attempting to fetch resource.',
+  ])('explains the network failure "%s" in French', (browserMessage) => {
+    expect(errorDescription(new Error(browserMessage))).toBe(
+      'Connexion impossible. Vérifiez votre réseau, puis réessayez.',
+    )
   })
 
   it('stays generic without a message or for something that is not an Error', () => {
