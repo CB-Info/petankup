@@ -38,7 +38,7 @@ function onTabChange(emittedValue: string | number) {
       list: 'w-full rounded-(--pk-r-md) bg-(--pk-track) p-1',
       indicator: 'rounded-(--pk-r-sm) bg-(--pk-card)',
       trigger:
-        'min-h-11 justify-center text-[15px] text-(--pk-ink) data-[state=active]:font-bold data-[state=active]:text-(--pk-ink) data-[state=inactive]:text-(--pk-ink)',
+        'min-h-11 justify-center px-1 text-[15px] text-(--pk-ink) data-[state=active]:font-bold data-[state=active]:text-(--pk-ink) data-[state=inactive]:text-(--pk-ink)',
     }"
     @update:model-value="onTabChange"
   />

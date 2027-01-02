@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Les chiffres d'un joueur, en deux blocs. Les matchs additionnent les tournois
-// et les simples parties, ou montrent l'un des deux ; une source absente donne
+// et les matchs libres, ou montrent l'un des deux ; une source absente donne
 // des zéros (statsForSource). Les tournois ne se combinent pas.
 import podiumImage from "~/assets/illustrations/podium.webp";
 import type { UserFreeMatchStats, UserStats } from "../types";
@@ -26,7 +26,7 @@ const statsSource = ref<StatsSource>("combined");
 const STATS_SOURCE_OPTIONS: Array<{ value: StatsSource; label: string }> = [
   { value: "combined", label: "Tout" },
   { value: "tournaments", label: "Tournois" },
-  { value: "free_matches", label: "Parties" },
+  { value: "free_matches", label: "Matchs libres" },
 ];
 
 const visibleStats = computed(() =>

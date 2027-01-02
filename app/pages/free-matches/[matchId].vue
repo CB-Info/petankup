@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Page d'une simple partie (match libre) : un bloc par équipe, avec ses joueurs
+// Page d'un match libre : un bloc par équipe, avec ses joueurs
 // et son score, celui des vainqueurs en orange — pseudo live si le profil est
 // visible, sinon snapshot ; joueurs à compte en lien vers leur profil —,
 // date et visibilité dans le header ; suppression par le créateur seul.
@@ -156,7 +156,7 @@ const VISIBILITY_LABELS: Record<FreeMatchVisibility, string> = {
 
 const formatLabel = computed(() => {
   const format = freeMatch.value ? freeMatchFormatOf(freeMatch.value.players) : null;
-  return format === null ? "Simple partie" : FREE_MATCH_FORMAT_LABELS[format];
+  return format === null ? "Match libre" : FREE_MATCH_FORMAT_LABELS[format];
 });
 
 const details = computed(() =>
@@ -348,7 +348,7 @@ watchEffect(() => {
   setHeader({
     mode: "interne",
     back: headerBackLink.value,
-    title: "Simple partie",
+    title: "Match libre",
     illustration: matchImage,
     actions: buildHeaderActions(),
   });
@@ -357,7 +357,7 @@ watchEffect(() => {
 useHead(() => ({
   title: freeMatch.value
     ? `${formatLabel.value} — Pétankup`
-    : "Simple partie — Pétankup",
+    : "Match libre — Pétankup",
 }));
 </script>
 

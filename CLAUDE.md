@@ -129,11 +129,11 @@ Choix sélectionné (`CarteSelection`) : contour intérieur noir de 3 px et coch
 
 Un brouillon n'a pas d'onglets, seulement ses équipes. Ensuite : « En jeu » (la manche à jouer, `listMatchesToPlayNow`, puis le classement ; l'onglet s'appelle « Classement » une fois terminé), « Matchs », « Équipes ».
 
-### Profil, amis, simple partie
+### Profil, amis, match libre
 
 - Un titre n'est écrit qu'une fois, dans l'en-tête. Les gestes rares (retirer un ami, bloquer, signaler) sont dans son menu « ⋯ », sur le profil du joueur.
 - Un joueur se montre par `UAvatar` (initiale), jamais par une photo.
-- À l'écran, un match libre s'appelle « Simple partie ». Celui qui la note est toujours dans le camp A, « Mon équipe ».
+- À l'écran, un match hors tournoi s'appelle « Match libre », jamais « Simple partie ». Celui qui le note est toujours dans le camp A, « Mon équipe ».
 
 ### Illustrations
 
@@ -146,7 +146,7 @@ Images 3D sur fond transparent dans `app/assets/illustrations/`, une par type de
 ### Règles de couleur transverses
 
 - Écart de points : en noir, avec son signe (`formatPointDifference`).
-- Vainqueur d'un match : bloc orange (saisie du score, page d'une simple partie).
+- Vainqueur d'un match : bloc orange (saisie du score, page d'un match libre).
 - Première place du classement : ligne noire, texte blanc.
 - Une seule source par couleur : le rôle sémantique s'il existe ; un `--pk-*` seulement pour une surface ou un texte ; nouveau token seulement après validation.
 

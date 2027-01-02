@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// Une simple partie dans le journal de bord, du point de vue du joueur : gagnée
-// ou perdue, et ses points d'abord.
+// Un match libre dans le journal de bord, du point de vue du joueur : gagné
+// ou perdu, et ses points d'abord.
 //
 // `teammateNames` / `opponentNames` : noms déjà résolus par la page. Une partie
 // que le visiteur ne peut pas ouvrir arrive avec des listes vides : ni noms, ni
@@ -31,7 +31,7 @@ const outcome = computed(() => freeMatchOutcomeOf(props.freeMatch));
 
 const title = computed(() => {
   const format = freeMatchFormatForSideCount(props.freeMatch.opponents.length);
-  return format === null ? "Simple partie" : FREE_MATCH_FORMAT_LABELS[format];
+  return format === null ? "Match libre" : FREE_MATCH_FORMAT_LABELS[format];
 });
 
 const details = computed(() =>
