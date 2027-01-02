@@ -396,7 +396,6 @@ useHead(() => ({
 
     <div v-else-if="freeMatch" class="space-y-5">
       <ScoreboardEquipe
-        mode="liste"
         team-a-name="Camp A"
         team-b-name="Camp B"
         :score-a="freeMatch.scoreA"

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { RankedTeam } from "./TableauClassement.vue";
 import type { Team } from "../types";
 import type { PoolSheet } from "../utils/pool-phase";
 
@@ -25,36 +26,32 @@ function teamName(teamId: string): string {
 const composition = computed(() =>
   props.sheet.standings.map((standing) => teamName(standing.teamId)).join(" · "),
 );
+
+const rankedTeams = computed<RankedTeam[]>(() =>
+  props.sheet.standings.map((standing) => ({
+    teamId: standing.teamId,
+    teamName: teamName(standing.teamId),
+    rank: standing.poolRank,
+    wins: standing.wins,
+    pointDifference: standing.pointDifference,
+    isQualified: props.qualifiedTeamIds.includes(standing.teamId),
+  })),
+);
 </script>
 
 <template>
-  <section class="space-y-2">
-    <h2 class="text-[17px] font-bold text-(--pk-ink)">
+  <TableauClassement
+    v-if="hasAnyCompletedMatch"
+    :title="formatPoolName(sheet.poolNumber)"
+    :teams="rankedTeams"
+  />
+  <section v-else class="rounded-(--pk-r-panel) bg-(--pk-card) p-5">
+    <h2 class="text-[23px] leading-tight font-bold tracking-[-0.03em] text-(--pk-ink)">
       {{ formatPoolName(sheet.poolNumber) }}
     </h2>
-
-    <template v-if="hasAnyCompletedMatch">
-      <LigneClassementEntete />
-      <LigneClassement
-        v-for="standing in sheet.standings"
-        :key="standing.teamId"
-        :rank="standing.poolRank"
-        :team-name="teamName(standing.teamId)"
-        :wins="standing.wins"
-        :losses="standing.losses"
-        :diff="standing.pointDifference"
-        :is-qualified="qualifiedTeamIds.includes(standing.teamId)"
-      />
-    </template>
-
-    <div
-      v-else
-      class="space-y-1 rounded-(--pk-r-card) bg-(--pk-card) p-4"
-    >
-      <p class="text-sm text-(--pk-ink)">{{ composition }}</p>
-      <p class="text-sm text-(--pk-subtle)">
-        Aucun match joué pour l'instant.
-      </p>
-    </div>
+    <p class="mt-2 text-base text-(--pk-ink) wrap-anywhere">{{ composition }}</p>
+    <p class="mt-1 text-[15px] text-(--pk-subtle)">
+      Aucun match joué pour l'instant.
+    </p>
   </section>
 </template>

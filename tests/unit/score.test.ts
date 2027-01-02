@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import {
   WINNING_SCORE,
   clampScoreToInputBounds,
+  describeScoreEntry,
+  findWinningSide,
   validateMatchScore,
 } from '../../app/utils/score'
 
@@ -72,5 +74,23 @@ describe('clampScoreToInputBounds', () => {
     [99, 13],
   ])('clamps %i to %i (input bounds [0, 13])', (rawScore, clampedScore) => {
     expect(clampScoreToInputBounds(rawScore)).toBe(clampedScore)
+  })
+})
+
+describe('saisie du score', () => {
+  it('désigne le gagnant dès que le score est final', () => {
+    expect(findWinningSide(13, 8)).toBe('A')
+    expect(findWinningSide(0, 13)).toBe('B')
+    expect(findWinningSide(12, 8)).toBeNull()
+    expect(findWinningSide(13, 13)).toBeNull()
+  })
+
+  it('dit ce qu’il manque, puis le vainqueur', () => {
+    expect(describeScoreEntry(4, 8, 'Les Cagoles', 'Les Tireurs'))
+      .toBe('Le premier à 13 points gagne.')
+    expect(describeScoreEntry(13, 13, 'Les Cagoles', 'Les Tireurs'))
+      .toBe('Une seule équipe peut avoir 13 points.')
+    expect(describeScoreEntry(8, 13, 'Les Cagoles', 'Les Tireurs'))
+      .toBe('Vainqueur : Les Tireurs.')
   })
 })

@@ -36,6 +36,7 @@ export interface AppHeaderState {
   closable?: boolean;
   tabs?: HeaderOnglet[];
   activeTab?: string;
+  illustration?: string;
   profileInitial?: string;
   actions?: HeaderAction[];
   menuItems?: HeaderMenuItem[];

@@ -43,14 +43,13 @@ function winnerSide(match: TournamentMatch): "A" | "B" | null {
     >
       <component
         :is="headingTag"
-        class="text-[15px] font-semibold text-(--pk-subtle)"
+        class="px-1.5 text-[17px] font-semibold text-(--pk-ink)"
       >
         Manche {{ roundGroup.roundNumber }}
       </component>
       <ul class="space-y-2.75">
         <li v-for="match in roundGroup.matches" :key="match.id">
           <ScoreboardEquipe
-            mode="liste"
             :team-a-name="teamName(match.teamAId)"
             :team-b-name="teamName(match.teamBId)"
             :score-a="match.scoreA"

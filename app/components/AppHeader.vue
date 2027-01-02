@@ -29,6 +29,8 @@ const props = withDefaults(
     closable?: boolean;
     tabs?: HeaderOnglet[];
     activeTab?: string;
+    /** Image à droite du titre (page d'un tournoi). */
+    illustration?: string;
     /** Initiale du bouton de compte (mode accueil). */
     profileInitial?: string;
   }>(),
@@ -41,6 +43,7 @@ const props = withDefaults(
     closable: false,
     tabs: undefined,
     activeTab: undefined,
+    illustration: undefined,
     profileInitial: undefined,
   },
 );
@@ -69,15 +72,19 @@ const titleIsBesideBack = computed(
     !props.kicker &&
     !props.subtitle &&
     !hasTabs.value &&
+    !props.illustration &&
     !slots.actions,
 );
+
+// À côté de l'image, un long nom se resserre pour tenir en quelques lignes.
+const titleIsLong = computed(() => (props.title ?? "").length > 24);
 
 const ROUND_BUTTON_CLASS =
   "inline-flex size-12 shrink-0 items-center justify-center rounded-full bg-(--pk-card) text-(--pk-ink)";
 </script>
 
 <template>
-  <header class="px-4 pt-[calc(env(safe-area-inset-top)+0.75rem)]">
+  <header class="overflow-x-clip px-4 pt-[calc(env(safe-area-inset-top)+0.75rem)]">
     <template v-if="isAccueil">
       <div class="flex items-center justify-between gap-3 ps-1.5">
         <h1
@@ -97,7 +104,7 @@ const ROUND_BUTTON_CLASS =
     </template>
 
     <template v-else>
-      <div v-if="topRowVisible" class="flex items-center gap-2.5">
+      <div v-if="topRowVisible" class="relative z-10 flex items-center gap-2.5">
         <NuxtLink
           v-if="back"
           :to="back.to"
@@ -126,8 +133,26 @@ const ROUND_BUTTON_CLASS =
         </div>
       </div>
 
+      <div v-if="illustration" class="relative mt-1 flex min-h-44 items-end pb-3">
+        <img
+          :src="illustration"
+          alt=""
+          width="840"
+          height="720"
+          class="pointer-events-none absolute -top-11.5 -right-8.5 w-59"
+        >
+        <h1
+          class="relative w-[60%] ps-1.5 font-bold tracking-[-0.03em] text-(--pk-ink) wrap-anywhere"
+          :class="
+            titleIsLong ? 'text-[27px] leading-[1.02]' : 'text-[37px] leading-[0.98]'
+          "
+        >
+          {{ title }}
+        </h1>
+      </div>
+
       <div
-        v-if="!titleIsBesideBack"
+        v-else-if="!titleIsBesideBack"
         class="px-1.5"
         :class="topRowVisible ? 'mt-4' : ''">
         <p v-if="kicker" class="mb-1 text-[15px] text-(--pk-subtle)">
@@ -145,7 +170,8 @@ const ROUND_BUTTON_CLASS =
 
       <nav
         v-if="hasTabs"
-        class="mt-4.5 flex gap-1 rounded-(--pk-r-md) bg-(--pk-track) p-1"
+        class="flex gap-1 rounded-(--pk-r-md) bg-(--pk-track) p-1"
+        :class="illustration ? '' : 'mt-4.5'"
       >
         <button
           v-for="tab in tabs"

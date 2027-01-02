@@ -53,13 +53,13 @@ function askScore(match: TournamentMatch | null) {
 
 <template>
   <section class="space-y-4">
-    <h2 class="text-[17px] font-bold text-(--pk-ink)">
+    <h2 class="px-1.5 text-[23px] font-bold tracking-[-0.03em] text-(--pk-ink)">
       Phase finale
     </h2>
 
     <section v-for="round in rounds" :key="round.key" class="space-y-2.75">
       <h3
-        class="text-[15px] font-semibold text-(--pk-subtle)"
+        class="px-1.5 text-[17px] font-semibold text-(--pk-ink)"
       >
         {{ round.title }}
       </h3>
@@ -67,12 +67,11 @@ function askScore(match: TournamentMatch | null) {
         <li v-for="slot in round.slots" :key="slot.name" class="space-y-1">
           <p
             v-if="round.slots.length > 1"
-            class="text-sm text-(--pk-subtle)"
+            class="px-1.5 text-sm text-(--pk-subtle)"
           >
             {{ slot.name }}
           </p>
           <ScoreboardEquipe
-            mode="liste"
             :team-a-name="sideName(slot.sideA)"
             :team-b-name="sideName(slot.sideB)"
             :score-a="slot.match?.scoreA ?? null"

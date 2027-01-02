@@ -27,7 +27,6 @@ import { FreeMatchError } from "../../types";
 import {
   FREE_MATCH_FORMAT_LABELS,
   emptySlot,
-  leadingSideOf,
   moveCreatorToSide,
   playersPerSide,
   resizeSide,
@@ -266,10 +265,6 @@ const scoreForDisplayB = computed(() =>
   state.scoreB === "" ? null : Number(state.scoreB),
 );
 
-const leadingSide = computed(() =>
-  leadingSideOf(parseScore(state.scoreA), parseScore(state.scoreB)),
-);
-
 function setScore(side: FreeMatchSide, value: string) {
   if (side === "A") state.scoreA = value;
   else state.scoreB = value;
@@ -306,15 +301,14 @@ const schema = computed(() =>
 
 const form = useTemplateRef<Form<FreeMatchSchema>>("form");
 
-// Le CTA vit dans ScoreboardEquipe (bouton simple, pas un submit) : il
-// déclenche la soumission du formulaire, qui valide puis appelle onSubmit.
+// Bouton simple, pas un submit : la touche Entrée dans un champ de joueur ne doit
+// pas enregistrer le match.
 function submitForm() {
   void form.value?.submit();
 }
 
-// L'erreur de score est rendue sous les cartes de score (slot
-// before-validate) plutôt que par un UFormField, dont le message tomberait
-// sous le CTA.
+// L'erreur de score est rendue sous les blocs de score plutôt que par un
+// UFormField, dont le message tomberait trop bas.
 const scoreErrorMessage = computed(
   () => form.value?.getErrors("score")[0]?.message ?? null,
 );
@@ -485,81 +479,83 @@ useHead({ title: "Nouveau match — Pétankup" });
 
       <div>
         <p class="mb-2 text-[15px] font-semibold text-(--pk-ink)">Score final</p>
-        <ScoreboardEquipe
-          mode="saisie"
-          editable
+        <SaisieScore
           team-a-name="Camp A"
           team-b-name="Camp B"
           :score-a="scoreForDisplayA"
           :score-b="scoreForDisplayB"
-          :leading-side="leadingSide"
-          validate-label="Enregistrer le match"
-          :validate-loading="isSubmitting"
           @set-score="setScore"
-          @validate="submitForm"
+        />
+        <p
+          v-if="scoreErrorMessage"
+          class="mb-3 text-center text-sm text-error"
         >
-          <template #before-validate>
-            <p
-              v-if="scoreErrorMessage"
-              class="mb-3 text-center text-sm text-error"
-            >
-              {{ scoreErrorMessage }}
-            </p>
+          {{ scoreErrorMessage }}
+        </p>
 
-            <UCollapsible v-model:open="optionsOpen" :unmount-on-hide="false">
-              <UButton
-                type="button"
-                variant="ghost"
-                color="neutral"
-                block
-                :trailing-icon="
-                  optionsOpen ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'
-                "
-                class="text-(--pk-subtle)"
+        <UCollapsible v-model:open="optionsOpen" :unmount-on-hide="false">
+          <UButton
+            type="button"
+            variant="ghost"
+            color="neutral"
+            block
+            :trailing-icon="
+              optionsOpen ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'
+            "
+            class="text-(--pk-subtle)"
+          >
+            Plus d'options
+          </UButton>
+
+          <template #content>
+            <div class="space-y-4 pt-3">
+              <UFormField
+                label="Date du match"
+                name="playedOn"
               >
-                Plus d'options
-              </UButton>
+                <UInput
+                  v-model="state.playedOn"
+                  type="date"
+                  :max="todayLocalIso"
+                  icon="i-lucide-calendar"
+                  class="w-full"
+                  @update:model-value="markPlayedOnTouched"
+                />
+              </UFormField>
 
-              <template #content>
-                <div class="space-y-4 pt-3">
-                  <UFormField
-                    label="Date du match"
-                    name="playedOn"
-                  >
-                    <UInput
-                      v-model="state.playedOn"
-                      type="date"
-                      :max="todayLocalIso"
-                      icon="i-lucide-calendar"
-                      class="w-full"
-                      @update:model-value="markPlayedOnTouched"
-                    />
-                  </UFormField>
-
-                  <UFormField
-                    label="Visibilité"
-                    name="visibility"
-                  >
-                    <CarteSelection
-                      v-model="state.visibility"
-                      :options="visibilityOptions"
-                      :columns="2"
-                      name="visibility"
-                    />
-                  </UFormField>
-                </div>
-              </template>
-            </UCollapsible>
-
-            <UAlert
-              v-if="formError"
-              color="error"
-              variant="soft"
-              :description="formError"
-              class="mt-3"
-            />
+              <UFormField
+                label="Visibilité"
+                name="visibility"
+              >
+                <CarteSelection
+                  v-model="state.visibility"
+                  :options="visibilityOptions"
+                  :columns="2"
+                  name="visibility"
+                />
+              </UFormField>
+            </div>
           </template>
-        </ScoreboardEquipe>
+        </UCollapsible>
+
+        <UAlert
+          v-if="formError"
+          color="error"
+          variant="soft"
+          :description="formError"
+          class="mt-3"
+        />
+        <UButton
+          type="button"
+          color="neutral"
+          block
+          size="xl"
+          class="mt-4"
+          :loading="isSubmitting"
+          @click="submitForm"
+        >
+          Enregistrer le match
+        </UButton>
       </div>
     </UForm>
   </div>
