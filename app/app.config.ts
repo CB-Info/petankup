@@ -8,6 +8,11 @@
 const FIELD_BASE_CLASS =
   'min-h-13 rounded-(--pk-r-md) bg-(--pk-card) text-base text-(--pk-ink) ring-0 placeholder:text-(--pk-subtle)'
 
+// Champ où l'on écrit, posé sur la page grise : contour noir, comme un choix
+// sélectionné.
+const FOCUSED_FIELD_CLASS =
+  'focus-visible:ring-0 focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-(--pk-ink)'
+
 // Listes déroulantes et menus : blancs, pour se détacher de la page grise.
 const FLOATING_LIST_CLASS = 'rounded-(--pk-r-md) bg-(--pk-card)'
 
@@ -88,7 +93,7 @@ export default defineAppConfig({
         {
           size: 'xl',
           variant: 'outline',
-          class: 'min-h-14.5 px-4.5 text-[17px] font-semibold md:text-[17px]',
+          class: `min-h-14.5 px-4.5 text-[17px] font-semibold md:text-[17px] ${FOCUSED_FIELD_CLASS}`,
         },
         { leading: true, variant: 'outline', class: 'ps-11' },
         { trailing: true, variant: 'outline', class: 'pe-11' },
@@ -97,7 +102,7 @@ export default defineAppConfig({
     textarea: {
       variants: { variant: { outline: `${FIELD_BASE_CLASS} py-3.5` } },
       compoundVariants: [
-        { variant: 'outline', class: 'px-4 md:text-base' },
+        { variant: 'outline', class: `px-4 md:text-base ${FOCUSED_FIELD_CLASS}` },
       ],
     },
     selectMenu: {

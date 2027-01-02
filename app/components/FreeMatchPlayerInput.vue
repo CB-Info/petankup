@@ -76,8 +76,18 @@ function onInput(value: string | number) {
   emit('update:displayName', String(value))
 }
 
-async function lookupAccount() {
-  if (props.userId !== null || isLookingUp.value) return
+// Une seule recherche à la fois : qui en redemande une attend celle en cours.
+let lookupInProgress: Promise<void> | null = null
+
+function lookupAccount(): Promise<void> {
+  lookupInProgress ??= searchAccountByName().finally(() => {
+    lookupInProgress = null
+  })
+  return lookupInProgress
+}
+
+async function searchAccountByName() {
+  if (props.userId !== null) return
   const normalizedName = normalizedDisplayName.value
   if (normalizedName === '') return
   if (lastLookup.value?.normalizedName === normalizedName) return
@@ -107,6 +117,17 @@ function inviteAccount() {
 function cancelInvitation() {
   emit('update:userId', null)
 }
+
+// Le compte que le joueur pourrait encore inviter, une fois la recherche
+// finie. Demandé avant de replier la question, où la proposition disparaîtrait.
+async function findAccountToInvite(): Promise<AccountMatch | null> {
+  await lookupAccount()
+  const canBeInvited
+    = props.userId === null && !foundAccountIsAlreadyInMatch.value
+  return canBeInvited ? foundAccount.value : null
+}
+
+defineExpose({ findAccountToInvite })
 </script>
 
 <template>

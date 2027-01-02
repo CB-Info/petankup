@@ -49,3 +49,11 @@ export function formatChosenDay(
 export function toLocalIsoDate(date: Date): string {
   return date.toLocaleDateString('en-CA')
 }
+
+// Jour décalé d'un nombre de jours. Calcul en UTC : un changement d'heure ne
+// fait ni sauter ni doubler un jour.
+export function shiftIsoDate(isoDate: string, dayCount: number): string {
+  const shiftedDate = new Date(`${isoDate}T00:00:00Z`)
+  shiftedDate.setUTCDate(shiftedDate.getUTCDate() + dayCount)
+  return shiftedDate.toISOString().slice(0, 10)
+}

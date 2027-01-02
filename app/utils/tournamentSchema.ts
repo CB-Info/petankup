@@ -7,6 +7,7 @@ import { z } from 'zod'
 export const tournamentSchema = z.object({
   name: z
     .string()
+    .trim()
     .min(2, 'Le nom doit contenir au moins 2 caractères')
     .max(100, 'Le nom ne peut pas dépasser 100 caractères'),
   date: z.string().min(1, 'La date est requise'),

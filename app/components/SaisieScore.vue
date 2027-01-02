@@ -10,6 +10,8 @@ const props = defineProps<{
   teamBName: string;
   scoreA: number | null;
   scoreB: number | null;
+  /** Blocs bas, pour un écran qui montre aussi autre chose. */
+  isCompact?: boolean;
 }>();
 
 const emit = defineEmits<{ "set-score": [side: ScoreSide, value: string] }>();
@@ -32,6 +34,7 @@ const message = computed(() =>
   <div class="flex flex-col gap-2.5">
     <BlocScore
       class="flex-1"
+      :is-compact="isCompact"
       :name="teamAName"
       :score="scoreA"
       :is-winner="winningSide === 'A'"
@@ -39,6 +42,7 @@ const message = computed(() =>
     />
     <BlocScore
       class="flex-1"
+      :is-compact="isCompact"
       :name="teamBName"
       :score="scoreB"
       :is-winner="winningSide === 'B'"
@@ -46,7 +50,11 @@ const message = computed(() =>
     />
     <p
       aria-live="polite"
-      class="px-2 py-1 text-center text-base text-(--pk-subtle) wrap-anywhere"
+      :class="
+        isCompact
+          ? 'sr-only'
+          : 'px-2 py-1 text-center text-base text-(--pk-subtle) wrap-anywhere'
+      "
     >
       {{ message }}
     </p>
